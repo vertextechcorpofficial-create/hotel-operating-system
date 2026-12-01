@@ -474,15 +474,7 @@ export default function TransportConciergeModule() {
             Dispatch Active
           </span>
           <span className="text-foreground/90">
-            Connected to{" "}
-            <strong>
-              reservations_hos ({data.meta.reservationsSource})
-            </strong>
-            , <strong>guest_charges_hos</strong>, and{" "}
-            <strong>
-              transport_bookings_hos ({data.meta.directusBookingsMode})
-            </strong>
-            .
+            Live concierge dispatch &amp; guest folio billing active.
             {delayedFlights.length > 0 ? (
               <>
                 {" "}
@@ -547,7 +539,7 @@ export default function TransportConciergeModule() {
                   : "border-transparent font-medium text-muted-foreground hover:text-foreground"
               }`}
             >
-              <span>Posted Folio Charges (guest_charges_hos)</span>
+              <span>Posted Folio Charges</span>
               <span
                 className={`text-[11px] px-2 py-0.5 rounded-full font-semibold ${
                   activeTab === "folios"

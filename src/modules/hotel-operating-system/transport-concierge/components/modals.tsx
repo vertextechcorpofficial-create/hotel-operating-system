@@ -216,7 +216,7 @@ export function BookingModal({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block font-semibold text-foreground mb-1">
-                Reservation / Guest Source (reservations_hos)
+                Reservation / Guest Source
               </label>
               <select
                 value={reservationId}

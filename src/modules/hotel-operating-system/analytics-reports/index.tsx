@@ -125,7 +125,7 @@ export default function AnalyticsReportsModule() {
         data.startDate === data.endDate ? data.startDate : `${data.startDate}_to_${data.endDate}`;
       showFloatingToast(
         "Excel Workbook Generated",
-        `Exported "HOS_Revenue_Analytics_${rangeLabel}.xlsx" using ExcelJS engine (${data.ledger.length} folio records included).`
+        `Exported "HOS_Revenue_Analytics_${rangeLabel}.xlsx" (${data.ledger.length} folio records included).`
       );
     } catch {
       toast.error("Failed to generate Excel workbook.");
@@ -144,7 +144,7 @@ export default function AnalyticsReportsModule() {
         data.startDate === data.endDate ? data.startDate : `${data.startDate}_${data.endDate}`;
       showFloatingToast(
         "Night Audit PDF Generated",
-        `Exported "HOS_Night_Audit_${fileRange}.pdf" using jsPDF engine (${data.ledger.length} folio records included).`
+        `Exported "HOS_Night_Audit_${fileRange}.pdf" (${data.ledger.length} folio records included).`
       );
     } catch {
       toast.error("Failed to generate Night Audit PDF.");
@@ -164,7 +164,7 @@ export default function AnalyticsReportsModule() {
           data.startDate === data.endDate ? data.startDate : `${data.startDate}_${data.endDate}`;
         showFloatingToast(
           "Night Audit PDF Generated",
-          `Exported "HOS_Night_Audit_${fileRange}.pdf" using jsPDF engine (${data.ledger.length} folio records included).`
+          `Exported "HOS_Night_Audit_${fileRange}.pdf" (${data.ledger.length} folio records included).`
         );
       }
       setSignedOffLocally(true);
@@ -181,19 +181,19 @@ export default function AnalyticsReportsModule() {
     : data?.auditStatusLabel || "Open (Current Business Day)";
 
   return (
-    <div className="p-2 sm:p-4 space-y-5 max-w-[1600px] w-full mx-auto text-slate-800">
+    <div className="p-2 sm:p-4 space-y-5 max-w-[1600px] w-full mx-auto text-foreground">
       {/* Floating Export Toast (Matching Canvas Reference) */}
       {exportToast && (
-        <div className="fixed bottom-5 right-5 z-50 bg-slate-900 text-white px-4 py-3 rounded-xl shadow-lg border border-slate-700 flex items-start gap-3 max-w-md">
+        <div className="fixed bottom-5 right-5 z-50 bg-slate-900 dark:bg-card text-white dark:text-foreground px-4 py-3 rounded-xl shadow-lg border border-slate-700 dark:border-border flex items-start gap-3 max-w-md">
           <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0 mt-0.5" />
           <div className="text-xs">
-            <div className="font-semibold text-white">{exportToast.title}</div>
-            <div className="text-slate-300 mt-0.5">{exportToast.message}</div>
+            <div className="font-semibold text-white dark:text-foreground">{exportToast.title}</div>
+            <div className="text-slate-300 dark:text-muted-foreground mt-0.5">{exportToast.message}</div>
           </div>
           <button
             type="button"
             onClick={() => setExportToast(null)}
-            className="text-slate-400 hover:text-white"
+            className="text-slate-400 hover:text-white dark:text-muted-foreground dark:hover:text-foreground"
           >
             <X className="w-4 h-4" />
           </button>
@@ -204,12 +204,12 @@ export default function AnalyticsReportsModule() {
       <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
         <div>
           <div className="flex items-center gap-2.5">
-            <BarChart3 className="w-6 h-6 text-[#2563EB] shrink-0" />
-            <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
+            <BarChart3 className="w-6 h-6 text-[#2563EB] dark:text-blue-400 shrink-0" />
+            <h1 className="text-xl sm:text-2xl font-bold text-foreground tracking-tight">
               Revenue Analytics &amp; Manager Reports
             </h1>
           </div>
-          <p className="text-xs text-slate-500 mt-1">
+          <p className="text-xs text-muted-foreground mt-1">
             Monitor core hospitality KPIs (ADR, RevPAR, Occupancy, ALOS), reconcile folio &amp; PayMongo settlements, and export Night Audit summaries.
           </p>
         </div>
@@ -219,7 +219,7 @@ export default function AnalyticsReportsModule() {
             type="button"
             onClick={() => setSignOffOpen(true)}
             disabled={loading || !data}
-            className="px-3.5 py-2 rounded-lg text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 shadow-sm flex items-center gap-2 transition-all disabled:opacity-60"
+            className="px-3.5 py-2 rounded-lg text-xs font-semibold bg-card border border-border text-foreground hover:bg-muted shadow-sm flex items-center gap-2 transition-all disabled:opacity-60"
           >
             <Clock className="w-3.5 h-3.5 text-amber-500" />
             Night Audit Sign-Off
@@ -253,14 +253,14 @@ export default function AnalyticsReportsModule() {
       <KpiCards kpis={data?.kpis ?? null} loading={loading} />
 
       {/* Filter Queue Bar */}
-      <div className="bg-white rounded-xl border border-slate-200 px-4 py-3 flex flex-wrap items-center justify-between gap-3 shadow-sm">
+      <div className="bg-card rounded-xl border border-border px-4 py-3 flex flex-wrap items-center justify-between gap-3 shadow-sm">
         <div className="flex flex-wrap items-center gap-3">
-          <span className="flex items-center gap-1.5 text-xs font-medium text-slate-500">
-            <Filter className="w-3.5 h-3.5 text-slate-400" />
+          <span className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+            <Filter className="w-3.5 h-3.5 text-muted-foreground" />
             Report Period:
           </span>
 
-          <div className="flex items-center bg-slate-100 p-0.5 rounded-lg border border-slate-200/80">
+          <div className="flex items-center bg-muted p-0.5 rounded-lg border border-border">
             {(
               [
                 { id: "today", label: "Night Audit (Today)" },
@@ -274,8 +274,8 @@ export default function AnalyticsReportsModule() {
                 onClick={() => setPeriod(opt.id)}
                 className={`px-3 py-1.5 rounded-md text-xs font-medium transition-all ${
                   period === opt.id
-                    ? "bg-white text-slate-900 shadow-sm font-semibold"
-                    : "text-slate-600 hover:text-slate-900"
+                    ? "bg-card text-foreground shadow-sm font-semibold"
+                    : "text-muted-foreground hover:text-foreground"
                 }`}
               >
                 {opt.label}
@@ -290,28 +290,28 @@ export default function AnalyticsReportsModule() {
                 value={customStart}
                 max={customEnd || todayStr}
                 onChange={(e) => setCustomStart(e.target.value)}
-                className="px-2.5 py-1.5 border border-slate-200 rounded-lg text-slate-700 bg-white focus:outline-none focus:border-blue-500"
+                className="px-2.5 py-1.5 border border-border rounded-lg text-foreground bg-background dark:bg-card focus:outline-none focus:border-blue-500"
               />
-              <span className="text-slate-400">to</span>
+              <span className="text-muted-foreground">to</span>
               <input
                 type="date"
                 value={customEnd}
                 min={customStart}
                 max={todayStr}
                 onChange={(e) => setCustomEnd(e.target.value)}
-                className="px-2.5 py-1.5 border border-slate-200 rounded-lg text-slate-700 bg-white focus:outline-none focus:border-blue-500"
+                className="px-2.5 py-1.5 border border-border rounded-lg text-foreground bg-background dark:bg-card focus:outline-none focus:border-blue-500"
               />
             </div>
           )}
         </div>
 
         <div className="flex flex-wrap items-center gap-3 text-xs">
-          <span className="px-2.5 py-1 rounded-full bg-blue-50 text-blue-700 font-medium border border-blue-100">
+          <span className="px-2.5 py-1 rounded-full bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300 font-medium border border-blue-100 dark:border-blue-900">
             Status: {effectiveStatusLabel}
           </span>
-          <span className="font-semibold text-slate-700">
+          <span className="font-semibold text-muted-foreground">
             Gross Revenue:{" "}
-            <span className="text-slate-900 font-bold">
+            <span className="text-foreground font-bold tabular-nums">
               {formatCurrency(data?.grossRevenue ?? 0)}
             </span>
           </span>
@@ -320,7 +320,7 @@ export default function AnalyticsReportsModule() {
             onClick={() => fetchAnalytics(period, customStart, customEnd)}
             disabled={loading}
             title="Refresh analytics"
-            className="p-1.5 rounded-md border border-slate-200 bg-white text-slate-500 hover:bg-slate-50 disabled:opacity-50"
+            className="p-1.5 rounded-md border border-border bg-card text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-50"
           >
             <RotateCcw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
           </button>
@@ -329,7 +329,7 @@ export default function AnalyticsReportsModule() {
 
       {/* API Error Banner */}
       {error && (
-        <div className="flex items-center justify-between gap-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-800">
+        <div className="flex items-center justify-between gap-4 rounded-xl border border-rose-200 dark:border-rose-900 bg-rose-50 dark:bg-rose-950/50 px-4 py-3 text-xs text-rose-800 dark:text-rose-200">
           <div className="flex items-center gap-2">
             <AlertCircle className="h-4 w-4 shrink-0" />
             <span>{error}</span>
@@ -337,7 +337,7 @@ export default function AnalyticsReportsModule() {
           <button
             type="button"
             onClick={() => fetchAnalytics(period, customStart, customEnd)}
-            className="px-3 py-1.5 rounded-lg bg-white border border-rose-200 font-semibold hover:bg-rose-100"
+            className="px-3 py-1.5 rounded-lg bg-card border border-rose-200 dark:border-rose-800 font-semibold hover:bg-rose-100 dark:hover:bg-rose-900/60"
           >
             Retry
           </button>
@@ -352,18 +352,18 @@ export default function AnalyticsReportsModule() {
 
       {/* Executive Night Audit Summary Modal */}
       {signOffOpen && data && (
-        <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-[1px] flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl border border-slate-200 shadow-xl max-w-md w-full p-6 space-y-4">
+        <div className="fixed inset-0 z-50 bg-slate-900/50 dark:bg-black/60 backdrop-blur-[1px] flex items-center justify-center p-4">
+          <div className="bg-card rounded-2xl border border-border shadow-xl max-w-md w-full p-6 space-y-4">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <div className="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center">
+                <div className="w-8 h-8 rounded-lg bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 flex items-center justify-center">
                   <FileText className="w-4 h-4" />
                 </div>
                 <div>
-                  <h3 className="text-sm font-bold text-slate-900">
+                  <h3 className="text-sm font-bold text-foreground">
                     Executive Night Audit Summary
                   </h3>
-                  <p className="text-[11px] text-slate-500">
+                  <p className="text-[11px] text-muted-foreground">
                     {data.startDate === data.endDate
                       ? `Night Audit (${data.startDate})`
                       : `${data.startDate} to ${data.endDate}`}
@@ -373,35 +373,35 @@ export default function AnalyticsReportsModule() {
               <button
                 type="button"
                 onClick={() => setSignOffOpen(false)}
-                className="text-slate-400 hover:text-slate-600"
+                className="text-muted-foreground hover:text-foreground"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="bg-slate-50 rounded-xl p-3.5 border border-slate-200/80 space-y-2 text-xs">
+            <div className="bg-muted/40 rounded-xl p-3.5 border border-border space-y-2 text-xs">
               <div className="flex justify-between">
-                <span className="text-slate-500">Occupancy Rate:</span>
-                <span className="font-bold text-slate-900">
+                <span className="text-muted-foreground">Occupancy Rate:</span>
+                <span className="font-bold text-foreground tabular-nums">
                   {data.kpis.occupancyRate.value.toFixed(1)}%
                 </span>
               </div>
               <div className="flex justify-between">
-                <span className="text-slate-500">ADR / RevPAR:</span>
-                <span className="font-bold text-slate-900">
+                <span className="text-muted-foreground">ADR / RevPAR:</span>
+                <span className="font-bold text-foreground tabular-nums">
                   {formatCurrency(data.kpis.adr.value)} / {formatCurrency(data.kpis.revpar.value)}
                 </span>
               </div>
               <div className="flex justify-between">
-                <span className="text-slate-500">Room Charges vs. Incidentals:</span>
-                <span className="font-semibold text-slate-800">
+                <span className="text-muted-foreground">Room Charges vs. Incidentals:</span>
+                <span className="font-semibold text-foreground tabular-nums">
                   {formatCurrency(data.roomChargesTotal)} /{" "}
                   {formatCurrency(data.incidentalsTotal)}
                 </span>
               </div>
-              <div className="border-t border-slate-200 pt-2 flex justify-between text-sm">
-                <span className="font-bold text-slate-700">Total Reconciled Revenue:</span>
-                <span className="font-extrabold text-[#2563EB]">
+              <div className="border-t border-border pt-2 flex justify-between text-sm">
+                <span className="font-bold text-foreground">Total Reconciled Revenue:</span>
+                <span className="font-extrabold text-[#2563EB] dark:text-blue-400 tabular-nums">
                   {formatCurrency(data.grossRevenue)}
                 </span>
               </div>
@@ -412,7 +412,7 @@ export default function AnalyticsReportsModule() {
                 type="button"
                 onClick={() => setSignOffOpen(false)}
                 disabled={signingOff}
-                className="px-3.5 py-2 rounded-lg text-xs font-medium text-slate-600 hover:bg-slate-100"
+                className="px-3.5 py-2 rounded-lg text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
               >
                 Cancel
               </button>

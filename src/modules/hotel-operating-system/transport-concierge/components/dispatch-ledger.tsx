@@ -294,7 +294,7 @@ export function DispatchLedger({
                 Select a booking row
               </p>
               <p className="text-[11px] text-muted-foreground mt-1">
-                Inspect flight info, update trip status, post to guest_charges_hos,
+                Inspect flight info, update trip status, post to guest folio,
                 or view audit logs.
               </p>
             </div>

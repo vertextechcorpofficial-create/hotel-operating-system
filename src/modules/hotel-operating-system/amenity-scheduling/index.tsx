@@ -296,7 +296,7 @@ export default function AmenitySchedulingModule() {
         const isWalkIn = json.data.billingMode === "walkin";
         toast.success(
           `Session Completed! ₱${json.data.price.toLocaleString()} ${
-            isWalkIn ? "settled via POS" : "auto-posted to guest_charges_hos"
+            isWalkIn ? "settled via POS" : "auto-posted to guest folio"
           }.`
         );
       } else {
@@ -434,9 +434,6 @@ export default function AmenitySchedulingModule() {
             <h1 className="text-2xl font-extrabold tracking-tight text-foreground">
               Spa, Wellness &amp; Amenity Slot Booking
             </h1>
-            <span className="px-2 py-0.5 text-[11px] font-semibold rounded-full bg-muted text-muted-foreground border border-border">
-              Priority: P3 • Phase 4
-            </span>
           </div>
           <p className="text-xs sm:text-sm text-muted-foreground mt-1">
             Reserve capacity-limited spa therapists, massage suites, cabanas,

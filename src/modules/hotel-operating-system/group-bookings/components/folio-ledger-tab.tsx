@@ -13,7 +13,7 @@ export function FolioLedgerTab({ folioPostings }: FolioLedgerTabProps) {
         <div className="flex items-center justify-between pb-3 border-b border-border">
           <div>
             <h2 className="text-sm font-bold text-foreground">
-              Master Folio &amp; Split-Billing Ledger (folios_hos)
+              Master Folio &amp; Split-Billing Ledger
             </h2>
             <p className="text-xs text-muted-foreground">
               Tracks Master Folio room/tax settlements, individual incidental

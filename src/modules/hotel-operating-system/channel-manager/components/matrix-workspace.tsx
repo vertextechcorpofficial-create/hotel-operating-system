@@ -104,7 +104,7 @@ export function MatrixWorkspace({
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div>
             <h2 className="text-sm font-bold text-foreground">
-              Connected Distribution Channels (ota_channels_hos)
+              Connected Distribution Channels
             </h2>
             <p className="text-xs text-muted-foreground">
               Toggle channel status (Active / Paused / Disconnected) and monitor
@@ -350,7 +350,7 @@ export function MatrixWorkspace({
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-border">
           <div>
             <h3 className="text-sm font-bold text-foreground">
-              Ingested OTA Reservations &amp; Modifications (reservations_hos)
+              Ingested OTA Reservations &amp; Modifications
             </h3>
             <p className="text-xs text-muted-foreground">
               Idempotent external booking ID checks prevent duplicate entries and

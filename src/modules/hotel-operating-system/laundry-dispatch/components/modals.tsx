@@ -333,7 +333,7 @@ export function FoliosDrawerModal({
         <div className="flex items-center justify-between border-b border-border pb-3">
           <div>
             <h3 className="text-base font-bold text-foreground">
-              Billing &amp; Folios Ledger (folios_hos)
+              Billing &amp; Folios Ledger
             </h3>
             <p className="text-xs text-muted-foreground">
               Live automated charges from Valet Laundry and connected HOS

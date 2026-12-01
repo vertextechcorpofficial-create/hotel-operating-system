@@ -73,7 +73,7 @@ export function SyncLogsTab({
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-border">
           <div>
             <h2 className="text-sm font-bold text-foreground">
-              Channel Sync Audit Logs (channel_sync_logs_hos)
+              Channel Sync Audit Logs
             </h2>
             <p className="text-xs text-muted-foreground">
               Tracks Queued → Synced / Failed / Retrying states, stop-sell

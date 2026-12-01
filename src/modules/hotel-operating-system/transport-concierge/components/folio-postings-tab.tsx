@@ -11,11 +11,7 @@ export function FolioPostingsTab({ folioPostings }: FolioPostingsTabProps) {
     <section className="p-5 space-y-4">
       <div>
         <h2 className="text-sm font-bold text-foreground">
-          Folio &amp; Settlement Postings (
-          <code className="text-xs text-[#1a73e8] dark:text-blue-400">
-            guest_charges_hos
-          </code>
-          )
+          Folio &amp; Settlement Postings
         </h2>
         <p className="text-xs text-muted-foreground">
           Itemized transport charges posted to active in-house guest folios or

@@ -38,7 +38,7 @@ export function KpiCards({ dayBookings }: KpiCardsProps) {
             {formatPhp(postedRevenue)}
           </div>
           <span className="text-[11px] text-muted-foreground mt-1 block">
-            Synced to guest_charges_hos this shift
+            Synced to guest folios this shift
           </span>
         </div>
         <div className="w-9 h-9 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">

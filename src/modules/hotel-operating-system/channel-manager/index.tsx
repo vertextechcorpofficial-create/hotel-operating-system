@@ -297,9 +297,6 @@ export default function ChannelManagerModule() {
             <h1 className="text-2xl font-extrabold tracking-tight text-foreground">
               OTA Channel &amp; Inventory Sync Manager
             </h1>
-            <span className="px-2 py-0.5 text-[11px] font-semibold rounded-full bg-blue-50 dark:bg-blue-950/50 text-[#1a68ff] dark:text-blue-300 border border-blue-200 dark:border-blue-800">
-              Priority: P1 • Phase 2
-            </span>
           </div>
           <p className="text-xs sm:text-sm text-muted-foreground mt-1">
             Centralize room availability, rate parity, allocation caps,

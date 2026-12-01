@@ -27,7 +27,7 @@ export function CatalogLedgerTab({
         <div className="flex items-center justify-between pb-4 border-b border-border">
           <div>
             <h2 className="text-sm font-bold text-foreground">
-              Resource &amp; Therapist Catalog (amenity_resources_hos)
+              Resource &amp; Therapist Catalog
             </h2>
             <p className="text-xs text-muted-foreground">
               Deactivating a resource preserves all historical bookings while
@@ -71,8 +71,7 @@ export function CatalogLedgerTab({
         <div className="flex items-center justify-between pb-4 border-b border-border">
           <div>
             <h2 className="text-sm font-bold text-foreground">
-              Automated Room Folio Postings (guest_charges_hos) &amp; POS
-              Settlements
+              Automated Room Folio Postings &amp; POS Settlements
             </h2>
             <p className="text-xs text-muted-foreground">
               Completed sessions automatically post to guest room folios unless

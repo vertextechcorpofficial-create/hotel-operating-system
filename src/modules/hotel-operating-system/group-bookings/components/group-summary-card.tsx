@@ -134,7 +134,7 @@ export function GroupSummaryCard({
           onClick={() => onSettleMasterFolio(group.id)}
           className="w-full bg-card hover:bg-muted text-foreground font-semibold text-xs py-2.5 px-4 rounded-xl border border-border transition disabled:opacity-50"
         >
-          Reconcile &amp; Post to folios_hos
+          Reconcile &amp; Post to Master Folio
         </button>
       </div>
 

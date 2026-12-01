@@ -317,9 +317,6 @@ export default function LaundryDispatchModule() {
             <h1 className="text-2xl font-extrabold tracking-tight text-foreground">
               Laundry &amp; Valet Dry-Cleaning Tracker
             </h1>
-            <span className="px-2 py-0.5 text-[11px] font-semibold rounded-full bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
-              P2 • Phase 3
-            </span>
           </div>
           <p className="text-xs sm:text-sm text-muted-foreground mt-1">
             Track billable guest valet garments, Express/Standard SLA timers,

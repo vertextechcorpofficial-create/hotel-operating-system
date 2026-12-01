@@ -288,7 +288,7 @@ export function QuickReservationPanel({
             <span>Billing Routing</span>
             <span className="font-semibold text-foreground">
               {billingMode === "inhouse"
-                ? "Auto-Post to guest_charges_hos"
+                ? "Auto-Post to Guest Folio"
                 : "POS Cash/Card Walk-In"}
             </span>
           </div>
@@ -346,12 +346,8 @@ export function QuickReservationPanel({
         </div>
 
         <p className="text-[11px] text-muted-foreground italic text-center leading-relaxed">
-          Submitting locks physical rooms &amp; staff in{" "}
-          <code className="font-mono text-foreground/80">
-            amenity_bookings_hos
-          </code>{" "}
-          and queues charge routing to{" "}
-          <code className="font-mono text-foreground/80">guest_charges_hos</code>.
+          Submitting locks physical rooms &amp; staff schedules and queues
+          automated guest folio billing.
         </p>
       </form>
     </div>

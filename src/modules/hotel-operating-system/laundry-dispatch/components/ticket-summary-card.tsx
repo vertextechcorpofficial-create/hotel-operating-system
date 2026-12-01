@@ -87,7 +87,7 @@ export function TicketSummaryCard({
               {isLinen
                 ? "Disabled (Bulk Linen)"
                 : order.billedToFolio
-                ? "Posted to folios_hos ✓"
+                ? "Posted to Guest Folio ✓"
                 : "Pending Ready/Delivery"}
             </span>
           </div>
@@ -121,7 +121,7 @@ export function TicketSummaryCard({
               onClick={() => onPostToFolio(order.id)}
               className="w-full py-2.5 rounded-xl bg-[#1a68ff] hover:bg-[#1557d6] text-white text-xs font-semibold transition disabled:opacity-50"
             >
-              Post Charge to Guest Folio (folios_hos)
+              Post Charge to Guest Folio
             </button>
           ) : null}
 
@@ -169,9 +169,8 @@ export function TicketSummaryCard({
         </div>
 
         <p className="text-[11px] text-muted-foreground italic text-center mt-4 leading-relaxed">
-          Valet charges auto-post to{" "}
-          <code className="font-mono text-foreground">folios_hos</code> once
-          marked Ready/Delivered. Billed tickets cannot be deleted.
+          Valet charges auto-post to the guest folio once marked
+          Ready/Delivered. Billed tickets cannot be deleted.
         </p>
       </div>
     </div>

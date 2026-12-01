@@ -244,7 +244,7 @@ export function NewGroupBlockModal({
       <div className="bg-card text-card-foreground rounded-2xl border border-border shadow-xl max-w-lg w-full p-6 space-y-4">
         <div className="flex items-center justify-between pb-3 border-b border-border">
           <h3 className="text-base font-bold text-foreground">
-            Create New Group Block (group_blocks_hos)
+            Create New Group Block
           </h3>
           <button
             type="button"

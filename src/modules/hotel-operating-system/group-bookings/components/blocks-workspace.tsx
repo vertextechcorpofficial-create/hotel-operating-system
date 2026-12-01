@@ -84,7 +84,7 @@ export function BlocksWorkspace({
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <h2 className="text-sm font-bold text-foreground">
-              Active Group Allotments (group_blocks_hos)
+              Active Group Allotments
             </h2>
             <p className="text-xs text-muted-foreground">
               Filter by company, arrival date, or block lifecycle state.
@@ -409,8 +409,7 @@ export function BlocksWorkspace({
                       className="py-8 text-center text-muted-foreground"
                     >
                       No named guests imported yet. Click &ldquo;Import CSV
-                      Rooming List&rdquo; to generate linked reservations_hos
-                      entries.
+                      Rooming List&rdquo; to generate linked guest reservations.
                     </td>
                   </tr>
                 ) : (

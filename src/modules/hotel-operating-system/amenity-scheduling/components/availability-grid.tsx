@@ -156,9 +156,6 @@ export function AvailabilityGrid({
           <span className="text-xs font-semibold text-foreground">
             Click any open slot to lock room + therapist simultaneously
           </span>
-          <span className="text-[11px] text-muted-foreground font-mono">
-            Collection: amenity_bookings_hos
-          </span>
         </div>
 
         <div className="overflow-x-auto">
@@ -302,7 +299,7 @@ export function AvailabilityGrid({
             </h3>
             <p className="text-xs text-muted-foreground">
               Enforces valid state transitions: Reserved → Checked In → In Session
-              → Completed (Auto-posts to guest_charges_hos)
+              → Completed (Auto-posts to guest folio)
             </p>
           </div>
           <span className="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-blue-50 dark:bg-blue-950/60 text-[#1a68ff] dark:text-blue-300">

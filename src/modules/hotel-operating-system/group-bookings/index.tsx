@@ -334,9 +334,6 @@ export default function GroupBookingsModule() {
             <h1 className="text-2xl font-extrabold tracking-tight text-foreground">
               Group Blocks &amp; Rooming List Manager
             </h1>
-            <span className="px-2 py-0.5 text-[11px] font-semibold rounded-full bg-blue-50 dark:bg-blue-950/50 text-[#1a68ff] dark:text-blue-300 border border-blue-200 dark:border-blue-800">
-              Priority: P1 • Phase 2
-            </span>
           </div>
           <p className="text-xs sm:text-sm text-muted-foreground mt-1">
             Manage high-volume room allotments (5–50+ rooms), enforce inventory
@@ -483,7 +480,7 @@ export default function GroupBookingsModule() {
                   action: "settle_master_folio",
                 });
                 if (res) {
-                  toast.success("Master Folio reconciled and posted to folios_hos.");
+                  toast.success("Master Folio reconciled and posted.");
                 }
               })();
             }}

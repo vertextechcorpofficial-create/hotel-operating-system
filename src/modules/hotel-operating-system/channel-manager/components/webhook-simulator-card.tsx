@@ -308,13 +308,8 @@ export function WebhookSimulatorCard({
         </div>
 
         <p className="text-[11px] text-muted-foreground italic text-center leading-relaxed">
-          Validates auth tokens, room mappings, and external IDs before writing
-          to <code className="font-mono text-foreground">reservations_hos</code>{" "}
-          &amp;{" "}
-          <code className="font-mono text-foreground">
-            channel_sync_logs_hos
-          </code>
-          .
+          Validates auth tokens, room mappings, and external IDs before
+          recording reservations and sync audit logs.
         </p>
       </form>
     </div>
