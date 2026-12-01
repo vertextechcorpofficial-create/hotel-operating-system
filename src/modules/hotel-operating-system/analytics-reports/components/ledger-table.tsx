@@ -173,7 +173,7 @@ export function LedgerTable({ rows, loading }: LedgerTableProps) {
                     </td>
                     <td className="py-3.5 px-4 whitespace-nowrap">
                       <span
-                        className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${row.category === "Room Charge"
+                        className={`px-2.5 py-0.5 rounded-full whitespace-nowrap text-[11px] font-semibold ${row.category === "Room Charge"
                           ? "bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300"
                           : "bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300"
                           }`}

@@ -306,7 +306,7 @@ export default function AnalyticsReportsModule() {
         </div>
 
         <div className="flex flex-wrap items-center gap-3 text-xs">
-          <span className="px-2.5 py-1 rounded-full bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300 font-medium border border-blue-100 dark:border-blue-900">
+          <span className="px-2.5 py-1 rounded-full whitespace-nowrap bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300 font-medium border border-blue-100 dark:border-blue-900">
             Status: {effectiveStatusLabel}
           </span>
           <span className="font-semibold text-muted-foreground">

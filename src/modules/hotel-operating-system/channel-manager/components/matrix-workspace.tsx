@@ -386,7 +386,7 @@ export function MatrixWorkspace({
                       {r.guestName}
                     </span>
                     <span
-                      className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${
+                      className={`px-2 py-0.5 rounded-full whitespace-nowrap shrink-0 text-[10px] font-semibold ${
                         r.status === "Confirmed"
                           ? "bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300"
                           : "bg-red-50 dark:bg-red-950/50 text-red-700 dark:text-red-300"

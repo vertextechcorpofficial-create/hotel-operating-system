@@ -229,8 +229,8 @@ export function TicketsWorkspace({
                           ? "Non-Billable"
                           : `₱${total.toLocaleString()}`}
                       </td>
-                      <td className="py-3 px-3">
-                        <span className="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-muted text-foreground border border-border/60">
+                      <td className="py-3 px-3 whitespace-nowrap">
+                        <span className="px-2.5 py-1 rounded-full whitespace-nowrap shrink-0 text-[11px] font-semibold bg-muted text-foreground border border-border/60">
                           {o.status}
                         </span>
                       </td>

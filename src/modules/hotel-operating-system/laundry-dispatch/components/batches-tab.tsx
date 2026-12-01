@@ -60,7 +60,7 @@ export function BatchesTab({
                     {b.eta}
                   </div>
                 </div>
-                <span className="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-purple-50 dark:bg-purple-950/50 text-purple-800 dark:text-purple-300 border border-purple-200 dark:border-purple-800 self-start sm:self-center">
+                <span className="px-2.5 py-1 rounded-full whitespace-nowrap shrink-0 text-[11px] font-semibold bg-purple-50 dark:bg-purple-950/50 text-purple-800 dark:text-purple-300 border border-purple-200 dark:border-purple-800 self-start sm:self-center">
                   {b.status}
                 </span>
               </div>

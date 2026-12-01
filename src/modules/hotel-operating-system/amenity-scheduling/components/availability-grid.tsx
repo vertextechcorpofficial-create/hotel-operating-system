@@ -302,7 +302,7 @@ export function AvailabilityGrid({
               → Completed (Auto-posts to guest folio)
             </p>
           </div>
-          <span className="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-blue-50 dark:bg-blue-950/60 text-[#1a68ff] dark:text-blue-300">
+          <span className="text-[11px] font-semibold px-2.5 py-1 rounded-full whitespace-nowrap shrink-0 bg-blue-50 dark:bg-blue-950/60 text-[#1a68ff] dark:text-blue-300">
             Atomic Slot Locking Active
           </span>
         </div>
@@ -336,7 +336,7 @@ export function AvailabilityGrid({
                         {b.id}
                       </span>
                       <span
-                        className={`px-2 py-0.5 rounded-full text-[11px] font-semibold border ${getAmenityStatusBadgeClasses(
+                        className={`px-2.5 py-0.5 rounded-full whitespace-nowrap shrink-0 text-[11px] font-semibold border ${getAmenityStatusBadgeClasses(
                           b.status
                         )}`}
                       >

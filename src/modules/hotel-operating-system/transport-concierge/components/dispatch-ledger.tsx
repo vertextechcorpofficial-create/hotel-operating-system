@@ -154,9 +154,9 @@ export function DispatchLedger({
         {/* Ledger Table */}
         <div className="xl:col-span-8 border border-border rounded-xl overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
+            <table className="w-full min-w-[740px] text-left border-collapse">
               <thead>
-                <tr className="bg-muted/60 border-b border-border text-xs font-semibold text-foreground">
+                <tr className="bg-muted/60 border-b border-border text-xs font-semibold text-foreground whitespace-nowrap">
                   <th className="py-3 px-4">Time / ID</th>
                   <th className="py-3 px-4">Guest &amp; Folio</th>
                   <th className="py-3 px-4">Service &amp; Flight</th>
@@ -240,16 +240,16 @@ export function DispatchLedger({
                           </div>
                         )}
                       </td>
-                      <td className="py-3 px-4 align-top">
+                      <td className="py-3 px-4 align-top whitespace-nowrap">
                         <span
-                          className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold border ${getStatusBadgeClasses(
+                          className={`inline-flex items-center whitespace-nowrap shrink-0 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${getStatusBadgeClasses(
                             b.status
                           )}`}
                         >
                           {b.status}
                         </span>
                       </td>
-                      <td className="py-3 px-4 align-top text-right">
+                      <td className="py-3 px-4 align-top text-right whitespace-nowrap">
                         <div className="font-semibold text-foreground">
                           ₱{Number(b.rate).toLocaleString()}
                         </div>
@@ -398,7 +398,7 @@ function DetailInspector({
               {b.id}
             </span>
             <span
-              className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold border ${getStatusBadgeClasses(
+              className={`inline-flex items-center whitespace-nowrap shrink-0 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${getStatusBadgeClasses(
                 b.status
               )}`}
             >

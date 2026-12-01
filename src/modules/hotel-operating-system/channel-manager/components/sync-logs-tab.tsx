@@ -107,7 +107,7 @@ export function SyncLogsTab({
                       {l.logId}
                     </span>
                     <span
-                      className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border ${
+                      className={`px-2 py-0.5 rounded-full whitespace-nowrap shrink-0 text-[10px] font-semibold border ${
                         LOG_STATUS_BADGE[l.status] || ""
                       }`}
                     >

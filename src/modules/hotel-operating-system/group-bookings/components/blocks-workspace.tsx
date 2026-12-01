@@ -176,7 +176,7 @@ export function BlocksWorkspace({
                       </h3>
                     </div>
                     <span
-                      className={`px-2 py-0.5 rounded-full text-[10px] font-semibold shrink-0 ${badgeCls}`}
+                      className={`px-2.5 py-0.5 rounded-full whitespace-nowrap text-[10px] font-semibold shrink-0 ${badgeCls}`}
                     >
                       {g.status}
                     </span>

@@ -381,7 +381,7 @@ export function FoliosDrawerModal({
                       ? `-₱${Math.abs(f.amount).toLocaleString()}`
                       : `₱${f.amount.toLocaleString()}`}
                   </div>
-                  <span className="inline-block px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300">
+                  <span className="inline-block px-2 py-0.5 rounded-full whitespace-nowrap text-[10px] font-semibold bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300">
                     {f.status}
                   </span>
                 </div>
