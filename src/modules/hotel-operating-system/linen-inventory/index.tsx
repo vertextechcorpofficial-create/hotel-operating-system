@@ -380,7 +380,7 @@ export default function LinenInventoryModule() {
               }`}
             >
               <span>Lost &amp; Found Registry</span>
-              <span className="bg-muted text-muted-foreground text-[11px] px-2 py-0.5 rounded-full font-semibold tabular-nums">
+              <span className="bg-muted text-muted-foreground text-[11px] px-2 py-0.5 rounded-full font-semibold tabular-nums whitespace-nowrap shrink-0">
                 {data?.lostAndFound.length ?? 0}
               </span>
             </button>
@@ -394,7 +394,7 @@ export default function LinenInventoryModule() {
               }`}
             >
               <span>Amenity &amp; Linen Stock</span>
-              <span className="bg-muted text-muted-foreground text-[11px] px-2 py-0.5 rounded-full font-semibold tabular-nums">
+              <span className="bg-muted text-muted-foreground text-[11px] px-2 py-0.5 rounded-full font-semibold tabular-nums whitespace-nowrap shrink-0">
                 {data?.inventory.length ?? 0}
               </span>
             </button>

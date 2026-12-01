@@ -473,7 +473,7 @@ export default function PosServicesModule() {
             >
               <ClipboardList className="w-3.5 h-3.5" />
               <span>Fulfillment Queue</span>
-              <span className="bg-blue-50 dark:bg-blue-950/60 text-[#1a68ff] dark:text-blue-300 text-[11px] px-2 py-0.5 rounded-full font-semibold tabular-nums">
+              <span className="bg-blue-50 dark:bg-blue-950/60 text-[#1a68ff] dark:text-blue-300 text-[11px] px-2 py-0.5 rounded-full font-semibold tabular-nums whitespace-nowrap shrink-0">
                 {data?.orders.filter((o) =>
                   ["Ordered", "Preparing", "Out for Delivery"].includes(
                     o.status
