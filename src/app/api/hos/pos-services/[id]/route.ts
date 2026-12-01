@@ -1,0 +1,192 @@
+import { NextResponse } from "next/server";
+import { z } from "zod";
+import {
+  canCancelOrdered,
+  canVoidAfterPrep,
+  formatPhp,
+  getManilaTimestampString,
+  ORDER_FLOW,
+} from "@/modules/hotel-operating-system/pos-services/lib/pos-engine";
+import {
+  getAuthActor,
+  getPosStore,
+} from "@/modules/hotel-operating-system/pos-services/lib/pos-store";
+import type {
+  PosRole,
+  ServiceOrderStatus,
+} from "@/modules/hotel-operating-system/pos-services/types";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+const roleEnum = z.enum([
+  "Front Desk / F&B",
+  "Kitchen / Runner",
+  "Manager / Supervisor",
+  "QA Auditor",
+]);
+
+const patchSchema = z.discriminatedUnion("action", [
+  z.object({
+    action: z.literal("advance"),
+    role: roleEnum,
+    targetStatus: z.enum([
+      "Ordered",
+      "Preparing",
+      "Out for Delivery",
+      "Delivered to Room",
+    ]),
+  }),
+  z.object({
+    action: z.literal("cancel_or_void"),
+    role: roleEnum,
+    targetAction: z.enum(["Cancelled", "Voided"]),
+    reason: z.string().trim().min(2).max(240),
+  }),
+]);
+
+export async function PATCH(
+  request: Request,
+  context: { params: Promise<{ id: string }> }
+) {
+  const actor = await getAuthActor();
+  if (!actor) {
+    return NextResponse.json(
+      { success: false, error: "Unauthorized" },
+      { status: 401 }
+    );
+  }
+
+  const { id } = await context.params;
+  const store = getPosStore();
+  const order = store.orders.find((o) => o.id === id);
+  if (!order) {
+    return NextResponse.json(
+      { success: false, error: "Service order not found" },
+      { status: 404 }
+    );
+  }
+
+  let body: unknown;
+  try {
+    body = await request.json();
+  } catch {
+    return NextResponse.json(
+      { success: false, error: "Invalid JSON payload" },
+      { status: 400 }
+    );
+  }
+
+  const parsed = patchSchema.safeParse(body);
+  if (!parsed.success) {
+    return NextResponse.json(
+      {
+        success: false,
+        error: parsed.error.issues[0]?.message || "Invalid input",
+      },
+      { status: 400 }
+    );
+  }
+
+  const ts = getManilaTimestampString();
+  const payload = parsed.data;
+  const role = payload.role as PosRole;
+
+  if (payload.action === "advance") {
+    const currentIdx = ORDER_FLOW.indexOf(order.status);
+    const targetIdx = ORDER_FLOW.indexOf(
+      payload.targetStatus as ServiceOrderStatus
+    );
+    if (currentIdx === -1 || targetIdx !== currentIdx + 1) {
+      return NextResponse.json(
+        { success: false, error: "Invalid status transition blocked." },
+        { status: 400 }
+      );
+    }
+
+    order.status = payload.targetStatus;
+    order.auditLog.push({
+      timestamp: ts,
+      actor: role,
+      action: `Status → ${payload.targetStatus}`,
+      detail: `Progressed from ${ORDER_FLOW[currentIdx]} to ${payload.targetStatus}.`,
+    });
+
+    return NextResponse.json({
+      success: true,
+      message: `${order.id} updated to "${payload.targetStatus}".`,
+      data: order,
+    });
+  }
+
+  // cancel_or_void
+  if (payload.targetAction === "Voided" && !canVoidAfterPrep(role)) {
+    return NextResponse.json(
+      {
+        success: false,
+        error:
+          "Supervisor approval required to void orders after preparation.",
+      },
+      { status: 403 }
+    );
+  }
+  if (payload.targetAction === "Cancelled" && !canCancelOrdered(role)) {
+    return NextResponse.json(
+      { success: false, error: "Role not authorized to cancel orders." },
+      { status: 403 }
+    );
+  }
+
+  let revId = "";
+  if (order.settlementType === "room" && order.folioId) {
+    revId = `REV-${9001 + store.folioItems.length}`;
+    store.folioItems.unshift({
+      id: revId,
+      folioId: order.folioId,
+      room: order.room,
+      orderId: order.id,
+      description: `${payload.targetAction.toUpperCase()} REVERSAL: ${order.id} (${payload.reason})`,
+      amount: -order.total,
+      timestamp: ts,
+      isReversal: true,
+    });
+  } else {
+    revId = `REV-SL-${5001 + store.shiftEntries.length}`;
+    store.shiftEntries.unshift({
+      id: revId,
+      orderId: order.id,
+      guest: order.guestName,
+      paymentMode: `${order.paymentMode} Refund`,
+      description: `${payload.targetAction.toUpperCase()} REFUND: ${order.id} (${payload.reason})`,
+      amount: -order.total,
+      timestamp: ts,
+      isReversal: true,
+    });
+  }
+
+  if (payload.targetAction === "Cancelled") {
+    order.items.forEach((line) => {
+      const cat = store.catalog.find((c) => c.sku === line.sku);
+      if (cat && cat.tracked && cat.stock !== null) {
+        cat.stock += line.qty;
+      }
+    });
+  }
+
+  order.status = payload.targetAction;
+  order.reversalRef = revId;
+  order.auditLog.push({
+    timestamp: ts,
+    actor: role,
+    action: `${payload.targetAction} & Reversed`,
+    detail: `Reason: ${payload.reason}. Reversing entry ${revId} (-${formatPhp(
+      order.total
+    )}).`,
+  });
+
+  return NextResponse.json({
+    success: true,
+    message: `${order.id} marked ${payload.targetAction}. Reversal ${revId} posted.`,
+    data: order,
+  });
+}
