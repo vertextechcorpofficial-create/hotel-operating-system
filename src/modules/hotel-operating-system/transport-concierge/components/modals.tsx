@@ -221,7 +221,7 @@ export function BookingModal({
               <select
                 value={reservationId}
                 onChange={(e) => handleReservationChange(e.target.value)}
-                className="w-full rounded-lg border border-border bg-background text-foreground px-3 py-2 text-xs focus:outline-none focus:border-[#1a73e8]"
+                className="w-full rounded-lg border border-border bg-background text-foreground px-3 py-2 text-xs focus:outline-none focus:border-[#1a73e8] dark:[&>option]:bg-card dark:[&>option]:text-foreground"
               >
                 {reservations.map((r) => (
                   <option key={r.id} value={r.id}>
@@ -240,7 +240,7 @@ export function BookingModal({
                 value={guestName}
                 onChange={(e) => setGuestName(e.target.value)}
                 placeholder="Enter guest name"
-                className="w-full rounded-lg border border-border bg-background text-foreground px-3 py-2 text-xs focus:outline-none focus:border-[#1a73e8]"
+                className="w-full rounded-lg border border-border bg-background text-foreground px-3 py-2 text-xs focus:outline-none focus:border-[#1a73e8] dark:[&>option]:bg-card dark:[&>option]:text-foreground"
               />
             </div>
           </div>
@@ -293,7 +293,7 @@ export function BookingModal({
                 onChange={(e) =>
                   handleServiceTypeChange(e.target.value as ServiceType)
                 }
-                className="w-full rounded-lg border border-border bg-background text-foreground px-3 py-2 text-xs focus:outline-none focus:border-[#1a73e8]"
+                className="w-full rounded-lg border border-border bg-background text-foreground px-3 py-2 text-xs focus:outline-none focus:border-[#1a73e8] dark:[&>option]:bg-card dark:[&>option]:text-foreground"
               >
                 <option value="Airport Pickup">Airport Pickup</option>
                 <option value="Airport Drop-off">Airport Drop-off</option>
@@ -322,7 +322,7 @@ export function BookingModal({
                 onChange={(e) =>
                   setFlightStatus(e.target.value as FlightStatus)
                 }
-                className="w-full rounded-lg border border-border bg-background text-foreground px-3 py-2 text-xs focus:outline-none focus:border-[#1a73e8]"
+                className="w-full rounded-lg border border-border bg-background text-foreground px-3 py-2 text-xs focus:outline-none focus:border-[#1a73e8] dark:[&>option]:bg-card dark:[&>option]:text-foreground"
               >
                 <option value="On Time">On Time</option>
                 <option value="Delayed (+45m)">Delayed (+45m)</option>
@@ -343,7 +343,7 @@ export function BookingModal({
                 required
                 value={date}
                 onChange={(e) => setDate(e.target.value)}
-                className="w-full rounded-lg border border-border bg-background text-foreground px-3 py-2 text-xs focus:outline-none focus:border-[#1a73e8]"
+                className="w-full rounded-lg border border-border bg-background text-foreground px-3 py-2 text-xs focus:outline-none focus:border-[#1a73e8] dark:[&>option]:bg-card dark:[&>option]:text-foreground"
               />
             </div>
             <div>
@@ -355,7 +355,7 @@ export function BookingModal({
                 required
                 value={pickupTime}
                 onChange={(e) => setPickupTime(e.target.value)}
-                className="w-full rounded-lg border border-border bg-background text-foreground px-3 py-2 text-xs focus:outline-none focus:border-[#1a73e8]"
+                className="w-full rounded-lg border border-border bg-background text-foreground px-3 py-2 text-xs focus:outline-none focus:border-[#1a73e8] dark:[&>option]:bg-card dark:[&>option]:text-foreground"
               />
             </div>
             <div>
@@ -370,7 +370,7 @@ export function BookingModal({
                 step={15}
                 value={durationMins}
                 onChange={(e) => setDurationMins(Number(e.target.value))}
-                className="w-full rounded-lg border border-border bg-background text-foreground px-3 py-2 text-xs focus:outline-none focus:border-[#1a73e8]"
+                className="w-full rounded-lg border border-border bg-background text-foreground px-3 py-2 text-xs focus:outline-none focus:border-[#1a73e8] dark:[&>option]:bg-card dark:[&>option]:text-foreground"
               />
             </div>
             <div>
@@ -384,7 +384,7 @@ export function BookingModal({
                 max={15}
                 value={pax}
                 onChange={(e) => setPax(Number(e.target.value))}
-                className="w-full rounded-lg border border-border bg-background text-foreground px-3 py-2 text-xs focus:outline-none focus:border-[#1a73e8]"
+                className="w-full rounded-lg border border-border bg-background text-foreground px-3 py-2 text-xs focus:outline-none focus:border-[#1a73e8] dark:[&>option]:bg-card dark:[&>option]:text-foreground"
               />
             </div>
           </div>
@@ -400,7 +400,7 @@ export function BookingModal({
                 value={pickupLocation}
                 onChange={(e) => setPickupLocation(e.target.value)}
                 placeholder="e.g. NAIA Terminal 1 VIP Bay"
-                className="w-full rounded-lg border border-border bg-background text-foreground px-3 py-2 text-xs focus:outline-none focus:border-[#1a73e8]"
+                className="w-full rounded-lg border border-border bg-background text-foreground px-3 py-2 text-xs focus:outline-none focus:border-[#1a73e8] dark:[&>option]:bg-card dark:[&>option]:text-foreground"
               />
             </div>
             <div>
@@ -413,7 +413,7 @@ export function BookingModal({
                 value={dropoffLocation}
                 onChange={(e) => setDropoffLocation(e.target.value)}
                 placeholder="e.g. VOS Grand Hotel Main Lobby"
-                className="w-full rounded-lg border border-border bg-background text-foreground px-3 py-2 text-xs focus:outline-none focus:border-[#1a73e8]"
+                className="w-full rounded-lg border border-border bg-background text-foreground px-3 py-2 text-xs focus:outline-none focus:border-[#1a73e8] dark:[&>option]:bg-card dark:[&>option]:text-foreground"
               />
             </div>
           </div>
@@ -435,7 +435,7 @@ export function BookingModal({
                 <select
                   value={vehicleId}
                   onChange={(e) => setVehicleId(e.target.value)}
-                  className="w-full rounded-lg border border-border bg-background text-foreground px-3 py-2 text-xs focus:outline-none focus:border-[#1a73e8]"
+                  className="w-full rounded-lg border border-border bg-background text-foreground px-3 py-2 text-xs focus:outline-none focus:border-[#1a73e8] dark:[&>option]:bg-card dark:[&>option]:text-foreground"
                 >
                   <option value="">-- Assign Later (Requested) --</option>
                   {vehicles.map((v) => {
@@ -473,7 +473,7 @@ export function BookingModal({
                 <select
                   value={driverId}
                   onChange={(e) => setDriverId(e.target.value)}
-                  className="w-full rounded-lg border border-border bg-background text-foreground px-3 py-2 text-xs focus:outline-none focus:border-[#1a73e8]"
+                  className="w-full rounded-lg border border-border bg-background text-foreground px-3 py-2 text-xs focus:outline-none focus:border-[#1a73e8] dark:[&>option]:bg-card dark:[&>option]:text-foreground"
                 >
                   <option value="">-- Assign Later --</option>
                   {drivers.map((d) => {

@@ -103,7 +103,7 @@ export function AvailabilityGrid({
               type="date"
               value={dateFilter}
               onChange={(e) => onDateFilterChange(e.target.value)}
-              className="w-full rounded-lg border border-border bg-background px-3 py-2 text-xs font-medium text-foreground focus:outline-none focus:border-[#1a68ff]"
+              className="w-full rounded-lg border border-border bg-background px-3 py-2 text-xs font-medium text-foreground focus:outline-none focus:border-[#1a68ff] dark:[&>option]:bg-card dark:[&>option]:text-foreground"
             />
           </div>
           <div>
@@ -113,7 +113,7 @@ export function AvailabilityGrid({
             <select
               value={categoryFilter}
               onChange={(e) => onCategoryFilterChange(e.target.value)}
-              className="w-full rounded-lg border border-border bg-background px-3 py-2 text-xs font-medium text-foreground focus:outline-none focus:border-[#1a68ff]"
+              className="w-full rounded-lg border border-border bg-background px-3 py-2 text-xs font-medium text-foreground focus:outline-none focus:border-[#1a68ff] dark:[&>option]:bg-card dark:[&>option]:text-foreground"
             >
               <option value="ALL">All Facilities &amp; Staff</option>
               <option value="Spa Room">Massage &amp; Spa Suites</option>
@@ -129,7 +129,7 @@ export function AvailabilityGrid({
             <select
               value={statusFilter}
               onChange={(e) => onStatusFilterChange(e.target.value)}
-              className="w-full rounded-lg border border-border bg-background px-3 py-2 text-xs font-medium text-foreground focus:outline-none focus:border-[#1a68ff]"
+              className="w-full rounded-lg border border-border bg-background px-3 py-2 text-xs font-medium text-foreground focus:outline-none focus:border-[#1a68ff] dark:[&>option]:bg-card dark:[&>option]:text-foreground"
             >
               <option value="ALL">All Statuses</option>
               <option value="Reserved">Reserved</option>

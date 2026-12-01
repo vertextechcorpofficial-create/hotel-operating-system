@@ -95,7 +95,7 @@ export function LedgerTable({ rows, loading }: LedgerTableProps) {
               setCategoryFilter(e.target.value);
               setPageIndex(0);
             }}
-            className="px-3 py-2 text-xs bg-white border border-slate-200 rounded-lg text-slate-700 focus:outline-none focus:border-blue-500"
+            className="px-3 py-2 text-xs bg-background dark:bg-card border border-border rounded-lg text-foreground focus:outline-none focus:border-blue-500 dark:[&>option]:bg-card dark:[&>option]:text-foreground"
           >
             <option value="all">All Charge Categories</option>
             <option value="Room Charge">Room Charges Only</option>
@@ -108,7 +108,7 @@ export function LedgerTable({ rows, loading }: LedgerTableProps) {
               setMethodFilter(e.target.value);
               setPageIndex(0);
             }}
-            className="px-3 py-2 text-xs bg-white border border-slate-200 rounded-lg text-slate-700 focus:outline-none focus:border-blue-500"
+            className="px-3 py-2 text-xs bg-background dark:bg-card border border-border rounded-lg text-foreground focus:outline-none focus:border-blue-500 dark:[&>option]:bg-card dark:[&>option]:text-foreground"
           >
             <option value="all">All Payment Methods</option>
             <option value="PayMongo">PayMongo</option>
@@ -174,11 +174,10 @@ export function LedgerTable({ rows, loading }: LedgerTableProps) {
                     </td>
                     <td className="py-3.5 px-4 whitespace-nowrap">
                       <span
-                        className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${
-                          row.category === "Room Charge"
-                            ? "bg-blue-50 text-blue-700"
-                            : "bg-amber-50 text-amber-700"
-                        }`}
+                        className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${row.category === "Room Charge"
+                          ? "bg-blue-50 text-blue-700"
+                          : "bg-amber-50 text-amber-700"
+                          }`}
                       >
                         {row.category}
                       </span>
@@ -199,9 +198,8 @@ export function LedgerTable({ rows, loading }: LedgerTableProps) {
                     </td>
                     <td className="py-3.5 px-4 whitespace-nowrap">
                       <span
-                        className={`inline-flex items-center gap-1 font-semibold ${
-                          row.auditStatus === "Settled" ? "text-emerald-600" : "text-amber-600"
-                        }`}
+                        className={`inline-flex items-center gap-1 font-semibold ${row.auditStatus === "Settled" ? "text-emerald-600" : "text-amber-600"
+                          }`}
                       >
                         <CheckCircle2 className="w-3.5 h-3.5" />
                         {row.auditStatus}
@@ -234,7 +232,7 @@ export function LedgerTable({ rows, loading }: LedgerTableProps) {
                 setPageSize(Number(e.target.value));
                 setPageIndex(0);
               }}
-              className="px-2 py-1 bg-white border border-slate-200 rounded-md text-slate-700 font-medium"
+              className="px-2 py-1 bg-background dark:bg-card border border-border rounded-md text-foreground font-medium dark:[&>option]:bg-card dark:[&>option]:text-foreground"
             >
               <option value={10}>10</option>
               <option value={25}>25</option>

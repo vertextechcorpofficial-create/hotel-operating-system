@@ -266,7 +266,7 @@ export function NewGroupBlockModal({
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="e.g. Northern Luzon Medical Summit 2026"
-              className="w-full rounded-lg border border-border bg-background text-foreground px-3 py-2 focus:outline-none focus:border-[#1a68ff]"
+              className="w-full rounded-lg border border-border bg-background text-foreground px-3 py-2 focus:outline-none focus:border-[#1a68ff] dark:[&>option]:bg-card dark:[&>option]:text-foreground"
             />
           </div>
 
@@ -285,7 +285,7 @@ export function NewGroupBlockModal({
                       | "Definite / Confirmed"
                   )
                 }
-                className="w-full rounded-lg border border-border bg-background text-foreground px-2.5 py-2 focus:outline-none focus:border-[#1a68ff]"
+                className="w-full rounded-lg border border-border bg-background text-foreground px-2.5 py-2 focus:outline-none focus:border-[#1a68ff] dark:[&>option]:bg-card dark:[&>option]:text-foreground"
               >
                 <option value="Inquiry">Inquiry</option>
                 <option value="Tentative Hold">Tentative Hold</option>
@@ -305,7 +305,7 @@ export function NewGroupBlockModal({
                 required
                 value={allottedRooms}
                 onChange={(e) => setAllottedRooms(Number(e.target.value))}
-                className="w-full rounded-lg border border-border bg-background text-foreground px-3 py-2 focus:outline-none focus:border-[#1a68ff]"
+                className="w-full rounded-lg border border-border bg-background text-foreground px-3 py-2 focus:outline-none focus:border-[#1a68ff] dark:[&>option]:bg-card dark:[&>option]:text-foreground"
               />
             </div>
             <div>
@@ -318,7 +318,7 @@ export function NewGroupBlockModal({
                 required
                 value={negotiatedRate}
                 onChange={(e) => setNegotiatedRate(Number(e.target.value))}
-                className="w-full rounded-lg border border-border bg-background text-foreground px-3 py-2 focus:outline-none focus:border-[#1a68ff]"
+                className="w-full rounded-lg border border-border bg-background text-foreground px-3 py-2 focus:outline-none focus:border-[#1a68ff] dark:[&>option]:bg-card dark:[&>option]:text-foreground"
               />
             </div>
           </div>
@@ -333,7 +333,7 @@ export function NewGroupBlockModal({
                 required
                 value={roomTypeMix}
                 onChange={(e) => setRoomTypeMix(e.target.value)}
-                className="w-full rounded-lg border border-border bg-background text-foreground px-3 py-2 focus:outline-none focus:border-[#1a68ff]"
+                className="w-full rounded-lg border border-border bg-background text-foreground px-3 py-2 focus:outline-none focus:border-[#1a68ff] dark:[&>option]:bg-card dark:[&>option]:text-foreground"
               />
             </div>
             <div>
@@ -346,7 +346,7 @@ export function NewGroupBlockModal({
                 required
                 value={depositPaid}
                 onChange={(e) => setDepositPaid(Number(e.target.value))}
-                className="w-full rounded-lg border border-border bg-background text-foreground px-3 py-2 focus:outline-none focus:border-[#1a68ff]"
+                className="w-full rounded-lg border border-border bg-background text-foreground px-3 py-2 focus:outline-none focus:border-[#1a68ff] dark:[&>option]:bg-card dark:[&>option]:text-foreground"
               />
             </div>
           </div>
@@ -361,7 +361,7 @@ export function NewGroupBlockModal({
                 required
                 value={arrivalDate}
                 onChange={(e) => setArrivalDate(e.target.value)}
-                className="w-full rounded-lg border border-border bg-background text-foreground px-2.5 py-2 focus:outline-none focus:border-[#1a68ff]"
+                className="w-full rounded-lg border border-border bg-background text-foreground px-2.5 py-2 focus:outline-none focus:border-[#1a68ff] dark:[&>option]:bg-card dark:[&>option]:text-foreground"
               />
             </div>
             <div>
@@ -373,7 +373,7 @@ export function NewGroupBlockModal({
                 required
                 value={departureDate}
                 onChange={(e) => setDepartureDate(e.target.value)}
-                className="w-full rounded-lg border border-border bg-background text-foreground px-2.5 py-2 focus:outline-none focus:border-[#1a68ff]"
+                className="w-full rounded-lg border border-border bg-background text-foreground px-2.5 py-2 focus:outline-none focus:border-[#1a68ff] dark:[&>option]:bg-card dark:[&>option]:text-foreground"
               />
             </div>
             <div>
@@ -385,7 +385,7 @@ export function NewGroupBlockModal({
                 required
                 value={cutoffDate}
                 onChange={(e) => setCutoffDate(e.target.value)}
-                className="w-full rounded-lg border border-border bg-background text-foreground px-2.5 py-2 focus:outline-none focus:border-[#1a68ff]"
+                className="w-full rounded-lg border border-border bg-background text-foreground px-2.5 py-2 focus:outline-none focus:border-[#1a68ff] dark:[&>option]:bg-card dark:[&>option]:text-foreground"
               />
             </div>
           </div>
@@ -397,7 +397,7 @@ export function NewGroupBlockModal({
             <select
               value={routingRule}
               onChange={(e) => setRoutingRule(e.target.value)}
-              className="w-full rounded-lg border border-border bg-background text-foreground px-3 py-2 focus:outline-none focus:border-[#1a68ff]"
+              className="w-full rounded-lg border border-border bg-background text-foreground px-3 py-2 focus:outline-none focus:border-[#1a68ff] dark:[&>option]:bg-card dark:[&>option]:text-foreground"
             >
               <option value="Room & Tax → Master Folio | Incidentals → Individual Folio">
                 Room &amp; Tax → Master Folio | Incidentals → Individual Folio

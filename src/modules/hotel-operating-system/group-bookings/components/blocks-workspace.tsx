@@ -108,7 +108,7 @@ export function BlocksWorkspace({
             <select
               value={statusFilter}
               onChange={(e) => onStatusFilterChange(e.target.value)}
-              className="rounded-lg border border-border bg-background px-2.5 py-1.5 text-xs font-medium text-foreground focus:outline-none focus:border-[#1a68ff]"
+              className="rounded-lg border border-border bg-background px-2.5 py-1.5 text-xs font-medium text-foreground focus:outline-none focus:border-[#1a68ff] dark:[&>option]:bg-card dark:[&>option]:text-foreground"
             >
               <option value="ALL">All States</option>
               {ALL_GROUP_STATES.map((st) => (

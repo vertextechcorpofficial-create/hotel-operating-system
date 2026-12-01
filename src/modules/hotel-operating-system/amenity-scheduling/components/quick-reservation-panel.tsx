@@ -183,7 +183,7 @@ export function QuickReservationPanel({
           <select
             value={packageId}
             onChange={(e) => onPackageChange(e.target.value)}
-            className="w-full rounded-lg border border-border bg-background px-3 py-2 text-xs font-medium text-foreground focus:outline-none focus:border-[#1a68ff]"
+            className="w-full rounded-lg border border-border bg-background px-3 py-2 text-xs font-medium text-foreground focus:outline-none focus:border-[#1a68ff] dark:[&>option]:bg-card dark:[&>option]:text-foreground"
           >
             {AMENITY_PACKAGES.map((p) => (
               <option key={p.id} value={p.id}>
@@ -204,7 +204,7 @@ export function QuickReservationPanel({
             <select
               value={resourceId}
               onChange={(e) => onResourceChange(e.target.value)}
-              className="w-full rounded-lg border border-border bg-background px-2.5 py-2 text-xs font-medium text-foreground focus:outline-none focus:border-[#1a68ff]"
+              className="w-full rounded-lg border border-border bg-background px-2.5 py-2 text-xs font-medium text-foreground focus:outline-none focus:border-[#1a68ff] dark:[&>option]:bg-card dark:[&>option]:text-foreground"
             >
               {physicalRooms.map((r) => (
                 <option key={r.id} value={r.id}>
@@ -220,7 +220,7 @@ export function QuickReservationPanel({
             <select
               value={startHour}
               onChange={(e) => onStartHourChange(Number(e.target.value))}
-              className="w-full rounded-lg border border-border bg-background px-2.5 py-2 text-xs font-medium text-foreground focus:outline-none focus:border-[#1a68ff]"
+              className="w-full rounded-lg border border-border bg-background px-2.5 py-2 text-xs font-medium text-foreground focus:outline-none focus:border-[#1a68ff] dark:[&>option]:bg-card dark:[&>option]:text-foreground"
             >
               {AMENITY_HOURS.map((h) => {
                 const label =
@@ -248,7 +248,7 @@ export function QuickReservationPanel({
               <select
                 value={therapist1Id}
                 onChange={(e) => onTherapist1Change(e.target.value)}
-                className="w-full rounded-lg border border-border bg-background px-3 py-2 text-xs font-medium text-foreground focus:outline-none focus:border-[#1a68ff]"
+                className="w-full rounded-lg border border-border bg-background px-3 py-2 text-xs font-medium text-foreground focus:outline-none focus:border-[#1a68ff] dark:[&>option]:bg-card dark:[&>option]:text-foreground"
               >
                 <option value="">None / Select Therapist</option>
                 {therapists.map((t) => (
@@ -268,7 +268,7 @@ export function QuickReservationPanel({
                 <select
                   value={therapist2Id}
                   onChange={(e) => onTherapist2Change(e.target.value)}
-                  className="w-full rounded-lg border border-border bg-background px-3 py-2 text-xs font-medium text-foreground focus:outline-none focus:border-[#1a68ff]"
+                  className="w-full rounded-lg border border-border bg-background px-3 py-2 text-xs font-medium text-foreground focus:outline-none focus:border-[#1a68ff] dark:[&>option]:bg-card dark:[&>option]:text-foreground"
                 >
                   <option value="">Select Second Therapist</option>
                   {therapists.map((t) => (
