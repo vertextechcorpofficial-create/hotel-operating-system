@@ -44,6 +44,7 @@ function AllRoomsGridInner({ initialRooms }: AllRoomsGridProps) {
 
   const existingRoomIdsRaw =
     searchParams.get("roomIds") || searchParams.get("roomId") || "";
+  const searchQuery = (searchParams.get("search") || "").trim().toLowerCase();
   const checkinStr = searchParams.get("checkin") || "";
   const checkoutStr = searchParams.get("checkout") || "";
   const adultsCount = parseAdultsParam(searchParams.get("adults"), 2, 20);
@@ -99,6 +100,10 @@ function AllRoomsGridInner({ initialRooms }: AllRoomsGridProps) {
 
   const filteredRooms = rooms.filter((room) => {
     const matchCategory = activeCategory === "All" || room.badge === activeCategory;
+    const matchSearch =
+      !searchQuery ||
+      room.name.toLowerCase().includes(searchQuery) ||
+      (room.badge || "").toLowerCase().includes(searchQuery);
     
     // Fallbacks if data doesn't explicitly have maxAdults, default to true
     const roomAdults = room.maxAdults || 2;
@@ -107,7 +112,7 @@ function AllRoomsGridInner({ initialRooms }: AllRoomsGridProps) {
     // Capacity logic: strict check or total sum check
     const matchCapacity = (roomAdults + roomChildren) >= guestCount;
 
-    return matchCategory && matchCapacity;
+    return matchCategory && matchSearch && matchCapacity;
   });
 
   // Navigate straight to the detail page while keeping selection parameters intact
@@ -313,9 +318,20 @@ function AllRoomsGridInner({ initialRooms }: AllRoomsGridProps) {
             Select Your <span className="italic font-light text-zinc-500">Spaces</span>
           </h1>
         </div>
-        <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-wider text-zinc-500 bg-zinc-50 border border-zinc-200 px-3 py-1.5 rounded-sm w-fit">
-          <SlidersHorizontal size={12} className="text-zinc-400" />
-          <span>{filteredRooms.length} Options Found</span>
+        <div className="flex flex-wrap items-center gap-2">
+          {searchQuery ? (
+            <Link
+              href="/hotel-landing-page/rooms"
+              className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-zinc-900 bg-zinc-100 hover:bg-zinc-200 border border-zinc-300 px-3 py-1.5 rounded-sm transition-colors"
+            >
+              <span>Search: &ldquo;{searchParams.get("search")}&rdquo;</span>
+              <span aria-hidden="true">×</span>
+            </Link>
+          ) : null}
+          <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-wider text-zinc-500 bg-zinc-50 border border-zinc-200 px-3 py-1.5 rounded-sm w-fit">
+            <SlidersHorizontal size={12} className="text-zinc-400" />
+            <span>{filteredRooms.length} Options Found</span>
+          </div>
         </div>
       </div>
 

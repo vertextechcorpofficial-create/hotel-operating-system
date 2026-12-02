@@ -1,14 +1,27 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, type FormEvent } from "react";
 import { Search, Globe, Menu, X } from "lucide-react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 
 export function NavBar() {
   const [isOpen, setIsOpen] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
   const pathname = usePathname(); // Reads the active route location to handle focus styles
+  const router = useRouter();
+
+  const handleSearch = (e: FormEvent) => {
+    e.preventDefault();
+    const trimmed = searchQuery.trim();
+    setIsOpen(false);
+    router.push(
+      trimmed
+        ? `/hotel-landing-page/rooms?search=${encodeURIComponent(trimmed)}`
+        : "/hotel-landing-page/rooms"
+    );
+  };
 
   // Replaced arbitrary Link placeholder strings with exact funnel path strings
   const navLinks = [
@@ -98,11 +111,14 @@ export function NavBar() {
           {/* Right Side: Search, Language, Actions & Mobile Menu Button */}
           <div className="flex items-center gap-[18px]">
             {/* Search Bar */}
-            <div className="hidden md:flex w-[260px] h-[44px]">
+            <form onSubmit={handleSearch} className="hidden md:flex w-[260px] h-[44px]">
               <div className="relative w-full h-full">
                 <input
-                  type="text"
+                  type="search"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Search rooms..."
+                  aria-label="Search rooms"
                   className="w-full h-full rounded-full border bg-neutral-100 border-neutral-200 text-black placeholder:text-neutral-400 focus:bg-neutral-200/50 pl-12 pr-6 text-sm font-extralight outline-none transition-all duration-300"
                 />
                 <Search
@@ -110,19 +126,25 @@ export function NavBar() {
                   className="absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none text-neutral-400"
                 />
               </div>
-            </div>
+            </form>
 
             <div className="hidden sm:flex items-center gap-[18px]">
-              <div className="flex items-center gap-1.5 cursor-pointer select-none">
+              <div className="flex items-center gap-1.5 select-none">
                 <Globe size={16} strokeWidth={1.8} className="text-neutral-700" />
                 <span className="text-sm text-neutral-700">EN</span>
               </div>
-              <button className="text-sm font-normal bg-transparent border-none cursor-pointer text-neutral-600 hover:text-black transition-colors">
+              <Link
+                href="/hotel-landing-page/login"
+                className="text-sm font-normal text-neutral-600 hover:text-black transition-colors"
+              >
                 Log In
-              </button>
-              <button className="rounded-[8px] px-4 py-2 text-sm font-semibold cursor-pointer whitespace-nowrap bg-[#111111] text-white hover:bg-neutral-800 transition-colors">
+              </Link>
+              <Link
+                href="/hotel-landing-page/signup"
+                className="rounded-[8px] px-4 py-2 text-sm font-semibold whitespace-nowrap bg-[#111111] text-white hover:bg-neutral-800 transition-colors"
+              >
                 Sign Up
-              </button>
+              </Link>
             </div>
 
             {/* Mobile Menu Toggle Button */}
@@ -149,14 +171,17 @@ export function NavBar() {
       >
         <div className="flex flex-col h-full pt-[60px] px-6 pb-8 justify-between">
           <div className="flex flex-col gap-8 mt-6">
-            <div className="relative w-full h-[48px] md:hidden">
+            <form onSubmit={handleSearch} className="relative w-full h-[48px] md:hidden">
               <input
-                type="text"
+                type="search"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search rooms..."
+                aria-label="Search rooms"
                 className="w-full h-full rounded-full bg-white/10 border border-white/15 pl-12 pr-6 text-sm text-white placeholder:text-white/55 outline-none"
               />
-              <Search size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-white/65" />
-            </div>
+              <Search size={18} className="absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none text-white/65" />
+            </form>
 
             {/* Mobile Link Mapping */}
             <div className="flex flex-col gap-5">
@@ -191,18 +216,20 @@ export function NavBar() {
             </div>
 
             <div className="grid grid-cols-2 gap-3 mt-2">
-              <button
+              <Link
+                href="/hotel-landing-page/login"
                 onClick={() => setIsOpen(false)}
-                className="w-full border border-white/20 text-white rounded-[10px] py-3 text-sm font-medium hover:bg-white/5 transition-colors"
+                className="w-full border border-white/20 text-white rounded-[10px] py-3 text-sm font-medium hover:bg-white/5 transition-colors text-center"
               >
                 Log In
-              </button>
-              <button
+              </Link>
+              <Link
+                href="/hotel-landing-page/signup"
                 onClick={() => setIsOpen(false)}
-                className="w-full bg-white text-[#111111] rounded-[10px] py-3 text-sm font-semibold hover:bg-white/90 transition-colors"
+                className="w-full bg-white text-[#111111] rounded-[10px] py-3 text-sm font-semibold hover:bg-white/90 transition-colors text-center"
               >
                 Sign Up
-              </button>
+              </Link>
             </div>
           </div>
         </div>
