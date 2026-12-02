@@ -35,7 +35,7 @@ export const CalendarCell = ({
       onMouseLeave={() => onHover(null)}
       className={`relative w-full min-h-[56px] rounded-none flex flex-col items-start justify-between p-2 text-[11px] font-bold transition-all border border-transparent ${
         isPast
-          ? "text-zinc-300 cursor-not-allowed bg-zinc-100/80"
+          ? "text-zinc-500 cursor-not-allowed bg-[repeating-linear-gradient(135deg,#f4f4f5,#f4f4f5_6px,#e4e4e7_6px,#e4e4e7_7px)] border-zinc-200/80"
           : isFullySoldOut
             ? "text-red-400 cursor-not-allowed bg-red-50 border-red-100"
             : isToday && !isEndpoint
@@ -51,8 +51,14 @@ export const CalendarCell = ({
               : ""
       }`}
     >
-      <span className={`leading-none tracking-wide ${isPast ? "line-through" : ""}`}>{dayNumber}</span>
-      
+      <span className={`leading-none tracking-wide ${isPast ? "line-through text-zinc-500" : ""}`}>{dayNumber}</span>
+
+      {isPast && (
+        <span className="text-[9px] font-semibold uppercase tracking-wider text-zinc-400 mt-auto">
+          Closed
+        </span>
+      )}
+
       {!isFullySoldOut && !isPast && !isEndpoint && (
         <span className={`text-[9px] font-medium tracking-tight mt-auto ${lowInventoryAlert ? "text-amber-600" : "text-zinc-400"}`}>
           {availableRoomsCount} Left

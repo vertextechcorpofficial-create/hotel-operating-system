@@ -2,6 +2,7 @@
 
 import { Globe, ArrowRight } from "lucide-react";
 import Image from "next/image";
+import Link from "next/link";
 
 export function BottomFeatureGrid() {
   return (
@@ -21,10 +22,13 @@ export function BottomFeatureGrid() {
             </p>
           </div>
 
-          <button className="mt-4 border border-white bg-white text-black rounded-md px-5 py-2 text-sm flex items-center gap-2 w-fit hover:bg-transparent hover:text-white transition-colors duration-200 font-medium">
+          <Link
+            href="/hotel-landing-page/availability"
+            className="mt-4 border border-white bg-white text-black rounded-md px-5 py-2 text-sm flex items-center gap-2 w-fit hover:bg-transparent hover:text-white transition-colors duration-200 font-medium"
+          >
             Book Now
             <ArrowRight size={14} strokeWidth={2.5} />
-          </button>
+          </Link>
         </div>
 
         {/* 2. Bottom-Left Hotel Available Card */}

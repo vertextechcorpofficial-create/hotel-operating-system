@@ -12,6 +12,7 @@ import {
   Check 
 } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
+import { toast } from "sonner";
 import { parseAdultsParam, parseChildrenParam, parseValidDateParam } from "../../../lib/url-params";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Calendar } from "@/components/ui/calendar";
@@ -61,8 +62,26 @@ function BookingWidgetInner({ dynamicBadges = [] }: BookingWidgetProps) {
   const [adults, setAdults] = useState(parseAdultsParam(searchParams.get("adults"), 2, 20));
   const [children, setChildren] = useState(parseChildrenParam(searchParams.get("children"), 0, 20));
   const [selectedBadge, setSelectedBadge] = useState(searchParams.get("badge") || "all");
+  const [datePromptError, setDatePromptError] = useState<string | null>(null);
 
   const handleSearch = () => {
+    if (!checkin || !checkout) {
+      const msg = "Please select both check-in and check-out dates first.";
+      setDatePromptError(msg);
+      toast.error(msg);
+      return;
+    }
+
+    const checkinDay = new Date(checkin.getFullYear(), checkin.getMonth(), checkin.getDate()).getTime();
+    const checkoutDay = new Date(checkout.getFullYear(), checkout.getMonth(), checkout.getDate()).getTime();
+    if (checkoutDay <= checkinDay) {
+      const msg = "Check-out date must be after check-in date.";
+      setDatePromptError(msg);
+      toast.error(msg);
+      return;
+    }
+
+    setDatePromptError(null);
     const params = new URLSearchParams();
 
     const formatDateForUrl = (d: Date) => {
@@ -103,7 +122,11 @@ function BookingWidgetInner({ dynamicBadges = [] }: BookingWidgetProps) {
             </label>
             <Popover>
               <PopoverTrigger asChild>
-                <div className="relative flex items-center justify-between bg-zinc-50/50 hover:bg-zinc-50/80 border border-zinc-200/80 transition-colors rounded-sm px-3 md:px-4 py-3 cursor-pointer group">
+                <div className={`relative flex items-center justify-between transition-colors rounded-sm px-3 md:px-4 py-3 cursor-pointer group border ${
+                  datePromptError && !checkin
+                    ? "bg-rose-50/50 border-rose-400"
+                    : "bg-zinc-50/50 hover:bg-zinc-50/80 border-zinc-200/80"
+                }`}>
                   <div className="flex items-center gap-2 min-w-0">
                     <CalendarIcon size={14} className="text-zinc-400 shrink-0 group-hover:text-zinc-600 transition-colors" />
                     <span className="text-xs font-bold uppercase tracking-wider text-zinc-900 font-sans truncate">
@@ -117,7 +140,10 @@ function BookingWidgetInner({ dynamicBadges = [] }: BookingWidgetProps) {
                 <Calendar
                   mode="single"
                   selected={checkin}
-                  onSelect={setCheckin}
+                  onSelect={(d) => {
+                    setCheckin(d);
+                    setDatePromptError(null);
+                  }}
                   disabled={(date) => date < new Date(new Date().setHours(0, 0, 0, 0))}
                   initialFocus
                 />
@@ -132,7 +158,11 @@ function BookingWidgetInner({ dynamicBadges = [] }: BookingWidgetProps) {
             </label>
             <Popover>
               <PopoverTrigger asChild>
-                <div className="relative flex items-center justify-between bg-zinc-50/50 hover:bg-zinc-50/80 border border-zinc-200/80 transition-colors rounded-sm px-3 md:px-4 py-3 cursor-pointer group">
+                <div className={`relative flex items-center justify-between transition-colors rounded-sm px-3 md:px-4 py-3 cursor-pointer group border ${
+                  datePromptError && (!checkout || (checkin && checkout <= checkin))
+                    ? "bg-rose-50/50 border-rose-400"
+                    : "bg-zinc-50/50 hover:bg-zinc-50/80 border-zinc-200/80"
+                }`}>
                   <div className="flex items-center gap-2 min-w-0">
                     <CalendarIcon size={14} className="text-zinc-400 shrink-0 group-hover:text-zinc-600 transition-colors" />
                     <span className="text-xs font-bold uppercase tracking-wider text-zinc-900 font-sans truncate">
@@ -146,7 +176,10 @@ function BookingWidgetInner({ dynamicBadges = [] }: BookingWidgetProps) {
                 <Calendar
                   mode="single"
                   selected={checkout}
-                  onSelect={setCheckout}
+                  onSelect={(d) => {
+                    setCheckout(d);
+                    setDatePromptError(null);
+                  }}
                   disabled={(date) => checkin ? date <= checkin : date < new Date()}
                   initialFocus
                 />
@@ -182,7 +215,7 @@ function BookingWidgetInner({ dynamicBadges = [] }: BookingWidgetProps) {
                     <div className="flex items-center gap-3">
                       <button 
                         onClick={() => setAdults(Math.max(1, adults - 1))}
-                        className="w-7 h-7 rounded-full border border-zinc-200 flex items-center justify-center text-zinc-600 hover:border-zinc-900 hover:text-zinc-900 transition-colors disabled:opacity-30 disabled:hover:border-zinc-200"
+                        className="w-7 h-7 rounded-full border border-zinc-200 flex items-center justify-center text-zinc-600 hover:border-zinc-900 hover:text-zinc-900 transition-colors disabled:opacity-30"
                         disabled={adults <= 1}
                       >
                         <Minus size={11} strokeWidth={2.5} />
@@ -204,7 +237,7 @@ function BookingWidgetInner({ dynamicBadges = [] }: BookingWidgetProps) {
                     <div className="flex items-center gap-3">
                       <button 
                         onClick={() => setChildren(Math.max(0, children - 1))}
-                        className="w-7 h-7 rounded-full border border-zinc-200 flex items-center justify-center text-zinc-600 hover:border-zinc-900 hover:text-zinc-900 transition-colors disabled:opacity-30 disabled:hover:border-zinc-200"
+                        className="w-7 h-7 rounded-full border border-zinc-200 flex items-center justify-center text-zinc-600 hover:border-zinc-900 hover:text-zinc-900 transition-colors disabled:opacity-30"
                         disabled={children <= 0}
                       >
                         <Minus size={11} strokeWidth={2.5} />
@@ -269,7 +302,14 @@ function BookingWidgetInner({ dynamicBadges = [] }: BookingWidgetProps) {
           </div>
         </div>
 
-        <div className="flex justify-end mt-5 md:mt-6">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mt-5 md:mt-6">
+          {datePromptError ? (
+            <p className="text-xs font-medium text-rose-600" role="alert">
+              {datePromptError}
+            </p>
+          ) : (
+            <span />
+          )}
           <button 
             onClick={handleSearch}
             className="w-full md:w-auto min-w-[180px] bg-zinc-950 text-white rounded-sm px-6 py-3.5 text-[10px] font-bold uppercase tracking-[0.2em] transition-all duration-150 hover:bg-black flex items-center justify-center gap-2 shadow-xs cursor-pointer group/btn"
