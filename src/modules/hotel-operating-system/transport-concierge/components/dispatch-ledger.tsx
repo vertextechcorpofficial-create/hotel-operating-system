@@ -95,7 +95,7 @@ export function DispatchLedger({
             type="date"
             value={filterDate}
             onChange={(e) => onFilterDateChange(e.target.value)}
-            className="w-full rounded-lg border border-border bg-background px-3 py-2 text-xs text-foreground focus:outline-none focus:border-[#1a73e8] dark:[&>option]:bg-card dark:[&>option]:text-foreground"
+            className="w-full rounded-lg border border-border bg-background px-3 py-2 text-xs text-foreground focus:outline-none focus:border-[#1a73e8] dark:[color-scheme:dark] dark:[&>option]:bg-card dark:[&>option]:text-foreground"
           />
         </div>
         <div>
@@ -105,7 +105,7 @@ export function DispatchLedger({
           <select
             value={filterStatus}
             onChange={(e) => onFilterStatusChange(e.target.value)}
-            className="w-full rounded-lg border border-border bg-background px-3 py-2 text-xs text-foreground focus:outline-none focus:border-[#1a73e8] dark:[&>option]:bg-card dark:[&>option]:text-foreground"
+            className="w-full rounded-lg border border-border bg-background px-3 py-2 text-xs text-foreground focus:outline-none focus:border-[#1a73e8] dark:[color-scheme:dark] dark:[&>option]:bg-card dark:[&>option]:text-foreground"
           >
             <option value="ALL">All Statuses</option>
             {ALL_BOOKING_STATUSES.map((st) => (
@@ -122,7 +122,7 @@ export function DispatchLedger({
           <select
             value={filterVehicle}
             onChange={(e) => onFilterVehicleChange(e.target.value)}
-            className="w-full rounded-lg border border-border bg-background px-3 py-2 text-xs text-foreground focus:outline-none focus:border-[#1a73e8] dark:[&>option]:bg-card dark:[&>option]:text-foreground"
+            className="w-full rounded-lg border border-border bg-background px-3 py-2 text-xs text-foreground focus:outline-none focus:border-[#1a73e8] dark:[color-scheme:dark] dark:[&>option]:bg-card dark:[&>option]:text-foreground"
           >
             <option value="ALL">All Vehicles</option>
             {vehicles.map((v) => (

@@ -102,31 +102,34 @@ export function ChartsPanel({ data, loading }: ChartsPanelProps) {
                 data={data.revenueBreakdown}
                 margin={{ top: 10, right: 10, left: 0, bottom: 0 }}
               >
-                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--border)" />
+                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border))" />
                 <XAxis
                   dataKey="label"
-                  tick={{ fontSize: 11, fill: "var(--muted-foreground)" }}
-                  axisLine={{ stroke: "var(--border)" }}
+                  tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }}
+                  axisLine={{ stroke: "hsl(var(--border))" }}
                   tickLine={false}
                 />
                 <YAxis
-                  tick={{ fontSize: 11, fill: "var(--muted-foreground)" }}
+                  tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }}
                   axisLine={false}
                   tickLine={false}
                   tickFormatter={(v) => `₱${v >= 1000 ? `${(v / 1000).toFixed(0)}k` : v}`}
                 />
                 <Tooltip
                   formatter={(value) => formatCurrency(Number(value) || 0)}
+                  cursor={{ fill: "hsl(var(--muted) / 0.4)" }}
                   contentStyle={{
                     borderRadius: "10px",
-                    backgroundColor: "var(--card)",
-                    border: "1px solid var(--border)",
-                    color: "var(--foreground)",
+                    backgroundColor: "hsl(var(--card))",
+                    border: "1px solid hsl(var(--border))",
+                    color: "hsl(var(--foreground))",
                     fontSize: "12px",
-                    boxShadow: "0 4px 6px -1px rgb(0 0 0 / 0.15)",
+                    boxShadow: "0 4px 12px rgb(0 0 0 / 0.15)",
                   }}
+                  labelStyle={{ color: "hsl(var(--foreground))", fontWeight: 600 }}
+                  itemStyle={{ color: "hsl(var(--foreground))" }}
                 />
-                <Legend wrapperStyle={{ fontSize: "12px", paddingTop: "8px" }} />
+                <Legend wrapperStyle={{ fontSize: "12px", paddingTop: "8px", color: "hsl(var(--foreground))" }} />
                 <Bar
                   dataKey="roomCharges"
                   name="Room Charges"
@@ -178,11 +181,14 @@ export function ChartsPanel({ data, loading }: ChartsPanelProps) {
                     formatter={(value) => formatCurrency(Number(value) || 0)}
                     contentStyle={{
                       borderRadius: "10px",
-                      backgroundColor: "var(--card)",
-                      border: "1px solid var(--border)",
-                      color: "var(--foreground)",
+                      backgroundColor: "hsl(var(--card))",
+                      border: "1px solid hsl(var(--border))",
+                      color: "hsl(var(--foreground))",
                       fontSize: "12px",
+                      boxShadow: "0 4px 12px rgb(0 0 0 / 0.15)",
                     }}
+                    labelStyle={{ color: "hsl(var(--foreground))", fontWeight: 600 }}
+                    itemStyle={{ color: "hsl(var(--foreground))" }}
                   />
                 </PieChart>
               </ResponsiveContainer>
@@ -241,16 +247,16 @@ export function ChartsPanel({ data, loading }: ChartsPanelProps) {
               data={data.performanceTrend}
               margin={{ top: 10, right: 15, left: 0, bottom: 0 }}
             >
-              <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--border)" />
+              <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border))" />
               <XAxis
                 dataKey="label"
-                tick={{ fontSize: 11, fill: "var(--muted-foreground)" }}
-                axisLine={{ stroke: "var(--border)" }}
+                tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }}
+                axisLine={{ stroke: "hsl(var(--border))" }}
                 tickLine={false}
               />
               <YAxis
                 yAxisId="left"
-                tick={{ fontSize: 11, fill: "var(--muted-foreground)" }}
+                tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }}
                 axisLine={false}
                 tickLine={false}
                 tickFormatter={(v) => `₱${v}`}
@@ -259,7 +265,7 @@ export function ChartsPanel({ data, loading }: ChartsPanelProps) {
                 yAxisId="right"
                 orientation="right"
                 domain={[0, 100]}
-                tick={{ fontSize: 11, fill: "var(--muted-foreground)" }}
+                tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }}
                 axisLine={false}
                 tickLine={false}
                 tickFormatter={(v) => `${v}%`}
@@ -270,15 +276,19 @@ export function ChartsPanel({ data, loading }: ChartsPanelProps) {
                   if (String(name).includes("Occupancy")) return `${num.toFixed(1)}%`;
                   return formatCurrency(num);
                 }}
+                cursor={{ fill: "hsl(var(--muted) / 0.4)" }}
                 contentStyle={{
                   borderRadius: "10px",
-                  backgroundColor: "var(--card)",
-                  border: "1px solid var(--border)",
-                  color: "var(--foreground)",
+                  backgroundColor: "hsl(var(--card))",
+                  border: "1px solid hsl(var(--border))",
+                  color: "hsl(var(--foreground))",
                   fontSize: "12px",
+                  boxShadow: "0 4px 12px rgb(0 0 0 / 0.15)",
                 }}
+                labelStyle={{ color: "hsl(var(--foreground))", fontWeight: 600 }}
+                itemStyle={{ color: "hsl(var(--foreground))" }}
               />
-              <Legend wrapperStyle={{ fontSize: "12px" }} />
+              <Legend wrapperStyle={{ fontSize: "12px", color: "hsl(var(--foreground))" }} />
               <Bar
                 yAxisId="left"
                 dataKey="adr"

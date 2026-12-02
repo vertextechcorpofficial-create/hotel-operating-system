@@ -290,7 +290,7 @@ export default function AnalyticsReportsModule() {
                 value={customStart}
                 max={customEnd || todayStr}
                 onChange={(e) => setCustomStart(e.target.value)}
-                className="px-2.5 py-1.5 border border-border rounded-lg text-foreground bg-background dark:bg-card focus:outline-none focus:border-blue-500"
+                className="px-2.5 py-1.5 border border-border rounded-lg text-foreground bg-background dark:bg-card dark:[color-scheme:dark] focus:outline-none focus:border-blue-500"
               />
               <span className="text-muted-foreground">to</span>
               <input
@@ -299,7 +299,7 @@ export default function AnalyticsReportsModule() {
                 min={customStart}
                 max={todayStr}
                 onChange={(e) => setCustomEnd(e.target.value)}
-                className="px-2.5 py-1.5 border border-border rounded-lg text-foreground bg-background dark:bg-card focus:outline-none focus:border-blue-500"
+                className="px-2.5 py-1.5 border border-border rounded-lg text-foreground bg-background dark:bg-card dark:[color-scheme:dark] focus:outline-none focus:border-blue-500"
               />
             </div>
           )}

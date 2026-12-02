@@ -100,9 +100,11 @@ export function BookingModal({
   );
   const [vehicleId, setVehicleId] = useState(editingBooking?.vehicleId || "");
   const [driverId, setDriverId] = useState(editingBooking?.driverId || "");
-  const [rate, setRate] = useState(
-    editingBooking?.rate ?? DEFAULT_SERVICE_RATES["Airport Pickup"]
-  );
+  const initialRate = editingBooking?.rate ?? DEFAULT_SERVICE_RATES["Airport Pickup"];
+  const [rate, setRate] = useState(initialRate);
+  const [rateInput, setRateInput] = useState(String(initialRate));
+  const [rateError, setRateError] = useState<string | null>(null);
+  const [dateError, setDateError] = useState<string | null>(null);
   const [editReason, setEditReason] = useState("");
   const [validationError, setValidationError] = useState<string | null>(null);
 
@@ -121,13 +123,64 @@ export function BookingModal({
   const handleServiceTypeChange = (nextType: ServiceType) => {
     setServiceType(nextType);
     if (!editingBooking) {
-      setRate(DEFAULT_SERVICE_RATES[nextType] ?? 2500);
+      const nextRate = DEFAULT_SERVICE_RATES[nextType] ?? 2500;
+      setRate(nextRate);
+      setRateInput(String(nextRate));
+      setRateError(null);
+    }
+  };
+
+  const handleRateChange = (raw: string) => {
+    const digits = raw.replace(/\D/g, "");
+    const stripped = digits.replace(/^0+(?=\d)/, "");
+    const capped = stripped.slice(0, 6);
+    setRateInput(capped);
+
+    if (capped === "") {
+      setRate(0);
+      setRateError("Transfer rate is required.");
+      return;
+    }
+
+    const parsed = Number(capped);
+    setRate(parsed);
+    if (parsed > 500000) {
+      setRateError("Maximum transfer rate is ₱500,000.");
+    } else {
+      setRateError(null);
     }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setValidationError(null);
+    setDateError(null);
+
+    if (!date) {
+      setDateError("Pickup date is required.");
+      setValidationError("Pickup date is required.");
+      return;
+    }
+    if (!editingBooking && date < defaultDate) {
+      setDateError("Pickup date cannot be in the past.");
+      setValidationError("Pickup date cannot be in the past.");
+      return;
+    }
+
+    if (pickupLocation.trim().length === 0 || pickupLocation.trim().length > 200) {
+      setValidationError("Pickup location must be between 1 and 200 characters.");
+      return;
+    }
+    if (dropoffLocation.trim().length === 0 || dropoffLocation.trim().length > 200) {
+      setValidationError("Drop-off location must be between 1 and 200 characters.");
+      return;
+    }
+
+    if (rateInput === "" || Number.isNaN(rate) || rate < 0 || rate > 500000) {
+      setRateError("Enter a valid transfer rate between ₱0 and ₱500,000.");
+      setValidationError("Transfer rate must be between ₱0 and ₱500,000.");
+      return;
+    }
 
     const clientCheck = checkResourceConflicts({
       excludeBookingId: editingBooking?.id || null,
@@ -307,6 +360,7 @@ export function BookingModal({
               </label>
               <input
                 type="text"
+                maxLength={40}
                 value={flightNo}
                 onChange={(e) => setFlightNo(e.target.value)}
                 placeholder="e.g. PR 103"
@@ -341,10 +395,26 @@ export function BookingModal({
               <input
                 type="date"
                 required
+                min={editingBooking ? undefined : defaultDate}
                 value={date}
-                onChange={(e) => setDate(e.target.value)}
-                className="w-full rounded-lg border border-border bg-background text-foreground px-3 py-2 text-xs focus:outline-none focus:border-[#1a73e8] dark:[&>option]:bg-card dark:[&>option]:text-foreground"
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setDate(val);
+                  if (!editingBooking && val && val < defaultDate) {
+                    setDateError("Pickup date cannot be in the past.");
+                  } else {
+                    setDateError(null);
+                  }
+                }}
+                className={`w-full rounded-lg border bg-background text-foreground px-3 py-2 text-xs focus:outline-none focus:border-[#1a73e8] dark:[color-scheme:dark] dark:[&>option]:bg-card dark:[&>option]:text-foreground ${
+                  dateError ? "border-red-500 dark:border-red-500" : "border-border"
+                }`}
               />
+              {dateError ? (
+                <p className="mt-1 text-[11px] font-medium text-red-600 dark:text-red-400">
+                  {dateError}
+                </p>
+              ) : null}
             </div>
             <div>
               <label className="block font-semibold text-foreground mb-1">
@@ -355,7 +425,7 @@ export function BookingModal({
                 required
                 value={pickupTime}
                 onChange={(e) => setPickupTime(e.target.value)}
-                className="w-full rounded-lg border border-border bg-background text-foreground px-3 py-2 text-xs focus:outline-none focus:border-[#1a73e8] dark:[&>option]:bg-card dark:[&>option]:text-foreground"
+                className="w-full rounded-lg border border-border bg-background text-foreground px-3 py-2 text-xs focus:outline-none focus:border-[#1a73e8] dark:[color-scheme:dark] dark:[&>option]:bg-card dark:[&>option]:text-foreground"
               />
             </div>
             <div>
@@ -391,12 +461,18 @@ export function BookingModal({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block font-semibold text-foreground mb-1">
-                Pickup Location *
-              </label>
+              <div className="flex items-center justify-between mb-1">
+                <label className="block font-semibold text-foreground">
+                  Pickup Location *
+                </label>
+                <span className="text-[10px] text-muted-foreground tabular-nums">
+                  {pickupLocation.length}/200
+                </span>
+              </div>
               <input
                 type="text"
                 required
+                maxLength={200}
                 value={pickupLocation}
                 onChange={(e) => setPickupLocation(e.target.value)}
                 placeholder="e.g. NAIA Terminal 1 VIP Bay"
@@ -404,15 +480,21 @@ export function BookingModal({
               />
             </div>
             <div>
-              <label className="block font-semibold text-foreground mb-1">
-                Drop-off Location *
-              </label>
+              <div className="flex items-center justify-between mb-1">
+                <label className="block font-semibold text-foreground">
+                  Drop-off Location *
+                </label>
+                <span className="text-[10px] text-muted-foreground tabular-nums">
+                  {dropoffLocation.length}/200
+                </span>
+              </div>
               <input
                 type="text"
                 required
+                maxLength={200}
                 value={dropoffLocation}
                 onChange={(e) => setDropoffLocation(e.target.value)}
-                placeholder="e.g. VOS Grand Hotel Main Lobby"
+                placeholder="e.g. Hotel Main Lobby"
                 className="w-full rounded-lg border border-border bg-background text-foreground px-3 py-2 text-xs focus:outline-none focus:border-[#1a73e8] dark:[&>option]:bg-card dark:[&>option]:text-foreground"
               />
             </div>
@@ -468,7 +550,7 @@ export function BookingModal({
               </div>
               <div>
                 <label className="block font-semibold text-foreground mb-1">
-                  Chauffeur (/hos/staff-roster)
+                  Chauffeur
                 </label>
                 <select
                   value={driverId}
@@ -510,14 +592,26 @@ export function BookingModal({
                 Transfer Rate (PHP) *
               </label>
               <input
-                type="number"
+                type="text"
+                inputMode="numeric"
                 required
-                min={0}
-                step={50}
-                value={rate}
-                onChange={(e) => setRate(Number(e.target.value))}
-                className="w-full rounded-lg border border-border bg-background text-foreground px-3 py-2 text-xs font-bold focus:outline-none focus:border-[#1a73e8]"
+                maxLength={6}
+                value={rateInput}
+                onChange={(e) => handleRateChange(e.target.value)}
+                placeholder="0"
+                className={`w-full rounded-lg border bg-background text-foreground px-3 py-2 text-xs font-bold focus:outline-none focus:border-[#1a73e8] tabular-nums ${
+                  rateError ? "border-red-500 dark:border-red-500" : "border-border"
+                }`}
               />
+              {rateError ? (
+                <p className="mt-1 text-[11px] font-medium text-red-600 dark:text-red-400">
+                  {rateError}
+                </p>
+              ) : (
+                <p className="mt-1 text-[10px] text-muted-foreground">
+                  Max ₱500,000
+                </p>
+              )}
             </div>
             {editingBooking ? (
               <div>
@@ -798,7 +892,7 @@ export function FleetRosterModal({
               Fleet Master Data &amp; Staff Roster Sync
             </h2>
             <p className="text-xs text-muted-foreground">
-              Connected to /hos/staff-roster • Admin role manages vehicle active
+              Chauffeur Roster &amp; Fleet Registry • Admin role manages vehicle active
               status ({currentRole} active)
             </p>
           </div>
@@ -849,7 +943,7 @@ export function FleetRosterModal({
 
           <div>
             <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-3">
-              Chauffeur Shift Roster (/hos/staff-roster)
+              Chauffeur Shift Roster
             </h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {drivers.map((d) => (

@@ -136,7 +136,7 @@ export function checkResourceConflicts({
     if (!drv || !drv.onDuty) {
       return {
         valid: false,
-        message: `Chauffeur ${drv ? drv.name : ""} is OFF-DUTY in /hos/staff-roster.`,
+        message: `Chauffeur ${drv ? drv.name : ""} is currently OFF-DUTY.`,
       };
     }
     const shiftStart = timeToMinutes(drv.shiftStart);
