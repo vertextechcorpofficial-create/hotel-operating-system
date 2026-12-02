@@ -41,8 +41,8 @@ function OfferDetailsViewInner() {
 
   const getForwardPipeline = (promoCode: string) => {
     const params = new URLSearchParams();
-    params.set("checkin", checkinStr);
-    params.set("checkout", checkoutStr);
+    if (checkinStr) params.set("checkin", checkinStr);
+    if (checkoutStr) params.set("checkout", checkoutStr);
     params.set("guests", guestCount);
     params.set("promo", promoCode);
     return params.toString();
@@ -123,6 +123,7 @@ function OfferDetailsViewInner() {
             discountSubtext={currentOffer.discountSubtext}
             checkinStr={checkinStr}
             checkoutStr={checkoutStr}
+            fallbackTimeline={formatPromoDateRange(currentOffer.validFrom, currentOffer.validUntil)}
             code={currentOffer.code}
             forwardPipelineParams={getForwardPipeline(currentOffer.code)}
             expiryText={formatFullExpiryDate(currentOffer.expirationDate)}

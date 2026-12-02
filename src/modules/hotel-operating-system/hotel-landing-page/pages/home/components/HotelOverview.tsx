@@ -11,6 +11,7 @@ import {
   ArrowUpRight,
 } from "lucide-react";
 import Image from "next/image";
+import Link from "next/link";
 
 export function HotelOverview() {
   const stats = [
@@ -75,7 +76,7 @@ export function HotelOverview() {
             {/* Description */}
             <p className="text-zinc-500 text-[15px] leading-relaxed max-w-2xl mb-10 font-light">
               Nestled between the turquoise lagoon and pristine white-sand beaches, Azure
-              Oasis offers an unrivaled escape from the everyday. Every details is curated with refined elegance to provide you with a sanctuary of pure tranquility and luxury.
+              Oasis offers an unrivaled escape from the everyday. Every detail is curated with refined elegance to provide you with a sanctuary of pure tranquility and luxury.
             </p>
 
             {/* Stat Row */}
@@ -95,8 +96,9 @@ export function HotelOverview() {
             {/* Interactive Amenities Grid */}
             <div className="grid grid-cols-2 lg:grid-cols-3 gap-4 w-full">
               {amenities.map((amenity) => (
-                <div
+                <Link
                   key={amenity.label}
+                  href="/hotel-landing-page/availability"
                   className="flex flex-col items-center lg:items-start text-center lg:text-left gap-3 p-4 rounded-xl border border-zinc-100 hover:border-zinc-300 hover:bg-zinc-50/50 transition-all duration-300 group cursor-pointer"
                 >
                   <div className="w-9 h-9 rounded-lg bg-zinc-100 group-hover:bg-black group-hover:text-white flex items-center justify-center transition-all duration-300 shrink-0">
@@ -115,7 +117,7 @@ export function HotelOverview() {
                       {amenity.desc}
                     </p>
                   </div>
-                </div>
+                </Link>
               ))}
             </div>
           </div>

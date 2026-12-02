@@ -1,12 +1,14 @@
 "use client";
 
+import { useState } from "react";
 import { Quote, ArrowRight } from "lucide-react";
 import { reviews } from "../../../data/data";
 
 export function GuestReviews() {
-  const displayReviews = reviews.slice(0, 3);
+  const [showAll, setShowAll] = useState(false);
+  const displayReviews = showAll ? reviews : reviews.slice(0, 3);
   const featuredReview = displayReviews[0];
-  const sideReviews = displayReviews.slice(1, 3);
+  const sideReviews = displayReviews.slice(1);
 
   return (
     <section className="w-full max-w-[1400px] mx-auto pt-4 md:pt-16 px-4">
@@ -41,9 +43,13 @@ export function GuestReviews() {
             </p>
           </div>
 
-          {/* View All Button — Left completely untouched per request */}
-          <button className="flex items-center gap-4 bg-[#1c1c1e] text-white rounded-full pl-6 pr-2 py-2 hover:bg-black transition-all duration-300 hover:scale-105 active:scale-95 group">
-            <span className="font-medium text-[15px]">View All</span>
+          {/* View All Button */}
+          <button
+            type="button"
+            onClick={() => setShowAll((prev) => !prev)}
+            className="flex items-center gap-4 bg-[#1c1c1e] text-white rounded-full pl-6 pr-2 py-2 hover:bg-black transition-all duration-300 hover:scale-105 active:scale-95 group"
+          >
+            <span className="font-medium text-[15px]">{showAll ? "Show Less" : "View All"}</span>
             <div className="w-9 h-9 rounded-full bg-white text-black flex items-center justify-center transition-transform group-hover:translate-x-0.5">
               <ArrowRight size={18} strokeWidth={2.5} />
             </div>

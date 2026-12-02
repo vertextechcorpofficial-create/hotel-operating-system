@@ -2,12 +2,14 @@
 
 import { Tag, ArrowRight } from "lucide-react";
 import Image from "next/image";
+import Link from "next/link";
 
 export function PromoOffers() {
   const promos = [
     {
       id: 1,
-      badge: "Valid only on 14 Jan - 20 Jan 2024",
+      offerId: "escape-50",
+      badge: "Valid only on 01 Dec - 31 Dec 2026",
       label: "Get Extra Discount at Azure Oasis Hotel",
       percentage: "50%",
       terms: "*with Terms and Condition",
@@ -16,7 +18,8 @@ export function PromoOffers() {
     },
     {
       id: 2,
-      badge: "Valid only on 16 Jan - 28 Jan 2024",
+      offerId: "exclusive-75",
+      badge: "Valid only on 05 Dec - 15 Jan 2027",
       label: "Exclusive Deals Just For You",
       percentage: "75%",
       terms: "*with Terms and Condition",
@@ -32,10 +35,13 @@ export function PromoOffers() {
         <h2 className="text-[24px] md:text-3xl font-normal tracking-tight">
           Get promo for a <span className="font-serif italic font-normal">cheaper price</span>
         </h2>
-        <button className="flex items-center gap-2 bg-zinc-900 text-white text-[14px] font-medium px-5 py-2.5 rounded-md hover:bg-black transition-all duration-200 group shrink-0">
+        <Link
+          href="/hotel-landing-page/offers"
+          className="flex items-center gap-2 bg-zinc-900 text-white text-[14px] font-medium px-5 py-2.5 rounded-md hover:bg-black transition-all duration-200 group shrink-0"
+        >
           See All
           <ArrowRight size={13} className="group-hover:translate-x-0.5 transition-transform" />
-        </button>
+        </Link>
       </div>
 
       {/* Grid Container Matrix */}
@@ -81,12 +87,15 @@ export function PromoOffers() {
               </p>
 
               {/* Book Now CTA */}
-              <button className="flex items-center gap-3 bg-white text-black rounded-full pl-5 pr-2 py-1.5 mt-5 hover:bg-zinc-100 transition-all duration-200 group w-fit shadow-sm">
+              <Link
+                href={`/hotel-landing-page/offers?id=${promo.offerId}`}
+                className="flex items-center gap-3 bg-white text-black rounded-full pl-5 pr-2 py-1.5 mt-5 hover:bg-zinc-100 transition-all duration-200 group w-fit shadow-sm"
+              >
                 <span className="font-medium text-[13px]">Claim Offer</span>
                 <div className="w-7 h-7 rounded-full bg-zinc-900 text-white flex items-center justify-center group-hover:scale-105 transition-transform">
                   <ArrowRight size={13} strokeWidth={2.5} />
                 </div>
-              </button>
+              </Link>
 
               <p className="text-[12px] tracking-normal font-light mt-4 text-white/50">
                 {promo.terms}

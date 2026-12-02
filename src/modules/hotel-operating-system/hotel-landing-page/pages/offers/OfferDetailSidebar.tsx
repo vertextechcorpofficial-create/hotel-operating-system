@@ -9,6 +9,7 @@ interface OfferDetailSidebarProps {
   discountSubtext: string;
   checkinStr: string;
   checkoutStr: string;
+  fallbackTimeline?: string;
   code: string;
   forwardPipelineParams: string;
   expiryText: string;
@@ -20,10 +21,15 @@ export function OfferDetailSidebar({
   discountSubtext,
   checkinStr,
   checkoutStr,
+  fallbackTimeline,
   code,
   forwardPipelineParams,
   expiryText,
 }: OfferDetailSidebarProps) {
+  const timelineDisplay =
+    checkinStr && checkoutStr
+      ? `${checkinStr} — ${checkoutStr}`
+      : fallbackTimeline || "Flexible Dates";
   return (
     <div className="bg-white border border-zinc-200 rounded-none p-5 sm:p-6 space-y-6 lg:sticky lg:top-32 order-1 lg:order-2">
       <div className="flex justify-between items-baseline pb-4 border-b border-zinc-100">
@@ -45,7 +51,7 @@ export function OfferDetailSidebar({
             <span className="text-zinc-400 uppercase font-bold text-[9px] tracking-wider flex items-center gap-1.5 shrink-0">
               <Calendar size={11} /> Timeline
             </span>
-            <span className="text-right truncate">{checkinStr} — {checkoutStr}</span>
+            <span className="text-right truncate">{timelineDisplay}</span>
           </div>
           <div className="p-3 flex items-center justify-between">
             <span className="text-zinc-400 uppercase font-bold text-[9px] tracking-wider flex items-center gap-1.5">

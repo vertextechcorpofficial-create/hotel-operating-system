@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 
 export function CallToAction() {
@@ -27,12 +28,15 @@ export function CallToAction() {
           <p className="text-white/95 text-[15px] md:text-base mb-8 font-light">
             Book your favorite hotel in minutes, with instant confirmation.
           </p>
-          <button className="flex items-center gap-4 bg-[#1c1c1e] text-white rounded-full pl-6 pr-2 py-2 hover:bg-black transition-all duration-300 shadow-xl hover:scale-105 active:scale-95 group">
+          <Link
+            href="/hotel-landing-page/availability"
+            className="flex items-center gap-4 bg-[#1c1c1e] text-white rounded-full pl-6 pr-2 py-2 hover:bg-black transition-all duration-300 shadow-xl hover:scale-105 active:scale-95 group"
+          >
             <span className="font-medium text-[15px]">Book Now</span>
             <div className="w-9 h-9 rounded-full bg-white text-black flex items-center justify-center transition-transform group-hover:translate-x-0.5">
               <ArrowRight size={18} strokeWidth={2.5} />
             </div>
-          </button>
+          </Link>
         </div>
       </div>
     </section>
