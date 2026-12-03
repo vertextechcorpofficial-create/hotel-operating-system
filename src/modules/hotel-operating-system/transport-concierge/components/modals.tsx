@@ -88,10 +88,10 @@ export function BookingModal({
   const [pickupTime, setPickupTime] = useState(
     editingBooking?.pickupTime || "13:00"
   );
-  const [durationMins, setDurationMins] = useState(
+  const [durationMins, setDurationMins] = useState<number | "">(
     editingBooking?.durationMins ?? 60
   );
-  const [pax, setPax] = useState(editingBooking?.pax ?? 2);
+  const [pax, setPax] = useState<number | "">(editingBooking?.pax ?? 2);
   const [pickupLocation, setPickupLocation] = useState(
     editingBooking?.pickupLocation || ""
   );
@@ -182,14 +182,25 @@ export function BookingModal({
       return;
     }
 
+    const numericDuration = Number(durationMins);
+    const numericPax = Number(pax);
+    if (durationMins === "" || Number.isNaN(numericDuration) || numericDuration < 15 || numericDuration > 720) {
+      setValidationError("Duration must be between 15 and 720 minutes.");
+      return;
+    }
+    if (pax === "" || Number.isNaN(numericPax) || numericPax < 1 || numericPax > 15) {
+      setValidationError("Passengers must be between 1 and 15.");
+      return;
+    }
+
     const clientCheck = checkResourceConflicts({
       excludeBookingId: editingBooking?.id || null,
       date,
       pickupTime,
-      durationMins,
+      durationMins: numericDuration,
       vehicleId: vehicleId || undefined,
       driverId: driverId || undefined,
-      pax,
+      pax: numericPax,
       bookings,
       vehicles,
       drivers,
@@ -216,8 +227,8 @@ export function BookingModal({
       flightStatus,
       date,
       pickupTime,
-      durationMins,
-      pax,
+      durationMins: numericDuration,
+      pax: numericPax,
       pickupLocation: pickupLocation.trim(),
       dropoffLocation: dropoffLocation.trim(),
       vehicleId,
@@ -439,7 +450,9 @@ export function BookingModal({
                 max={720}
                 step={15}
                 value={durationMins}
-                onChange={(e) => setDurationMins(Number(e.target.value))}
+                onChange={(e) =>
+                  setDurationMins(e.target.value === "" ? "" : Number(e.target.value))
+                }
                 className="w-full rounded-lg border border-border bg-background text-foreground px-3 py-2 text-xs focus:outline-none focus:border-[#1a73e8] dark:[&>option]:bg-card dark:[&>option]:text-foreground"
               />
             </div>
@@ -453,7 +466,9 @@ export function BookingModal({
                 min={1}
                 max={15}
                 value={pax}
-                onChange={(e) => setPax(Number(e.target.value))}
+                onChange={(e) =>
+                  setPax(e.target.value === "" ? "" : Number(e.target.value))
+                }
                 className="w-full rounded-lg border border-border bg-background text-foreground px-3 py-2 text-xs focus:outline-none focus:border-[#1a73e8] dark:[&>option]:bg-card dark:[&>option]:text-foreground"
               />
             </div>
@@ -521,20 +536,22 @@ export function BookingModal({
                 >
                   <option value="">-- Assign Later (Requested) --</option>
                   {vehicles.map((v) => {
+                    const safeDuration = Number(durationMins) || 60;
+                    const safePax = Number(pax) || 1;
                     const check = checkResourceConflicts({
                       excludeBookingId: editingBooking?.id || null,
                       date,
                       pickupTime,
-                      durationMins,
+                      durationMins: safeDuration,
                       vehicleId: v.id,
-                      pax,
+                      pax: safePax,
                       bookings,
                       vehicles,
                       drivers,
                     });
                     const tag = !v.active
                       ? " [MAINTENANCE]"
-                      : pax > v.capacity
+                      : safePax > v.capacity
                         ? ` [CAP MAX ${v.capacity}]`
                         : !check.valid
                           ? " [CONFLICT]"
@@ -563,7 +580,7 @@ export function BookingModal({
                       excludeBookingId: editingBooking?.id || null,
                       date,
                       pickupTime,
-                      durationMins,
+                      durationMins: Number(durationMins) || 60,
                       driverId: d.id,
                       bookings,
                       vehicles,

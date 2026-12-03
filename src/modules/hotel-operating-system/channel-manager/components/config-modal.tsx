@@ -19,13 +19,21 @@ interface ConfigModalProps {
   onSave: (configs: ChannelConfigDraft[]) => void;
 }
 
+interface LocalConfigDraft {
+  id: string;
+  name: string;
+  apiKeyValid: boolean;
+  commissionPct: number | "";
+  icalUrl: string;
+}
+
 export function ConfigModal({
   channels,
   submitting,
   onClose,
   onSave,
 }: ConfigModalProps) {
-  const [drafts, setDrafts] = useState<ChannelConfigDraft[]>(() =>
+  const [drafts, setDrafts] = useState<LocalConfigDraft[]>(() =>
     channels.map((ch) => ({
       id: ch.id,
       name: ch.name,
@@ -37,7 +45,7 @@ export function ConfigModal({
 
   const updateDraft = (
     idx: number,
-    patch: Partial<Omit<ChannelConfigDraft, "id" | "name">>
+    patch: Partial<Omit<LocalConfigDraft, "id" | "name">>
   ) => {
     setDrafts((prev) =>
       prev.map((item, i) => (i === idx ? { ...item, ...patch } : item))
@@ -102,10 +110,10 @@ export function ConfigModal({
                     value={ch.commissionPct}
                     onChange={(e) =>
                       updateDraft(idx, {
-                        commissionPct: Math.max(
-                          0,
-                          Math.min(40, Number(e.target.value) || 0)
-                        ),
+                        commissionPct:
+                          e.target.value === ""
+                            ? ""
+                            : Math.max(0, Math.min(40, Number(e.target.value))),
                       })
                     }
                     className="w-full rounded-lg border border-border bg-background px-2.5 py-1.5 text-foreground focus:outline-none focus:border-[#1a68ff]"
@@ -140,7 +148,17 @@ export function ConfigModal({
           <button
             type="button"
             disabled={submitting}
-            onClick={() => onSave(drafts)}
+            onClick={() =>
+              onSave(
+                drafts.map((d) => ({
+                  ...d,
+                  commissionPct: Math.max(
+                    0,
+                    Math.min(40, Number(d.commissionPct) || 0)
+                  ),
+                }))
+              )
+            }
             className="px-4 py-2 rounded-xl bg-slate-950 hover:bg-slate-800 dark:bg-[#1a68ff] dark:hover:bg-[#1557d6] text-white text-xs font-semibold disabled:opacity-50"
           >
             Save &amp; Validate Tokens

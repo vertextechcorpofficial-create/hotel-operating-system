@@ -1,8 +1,30 @@
 import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
+import { z } from 'zod';
 import { decodeJwtPayload, COOKIE_NAME } from '@/lib/auth-utils';
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL || process.env.API_BASE_URL;
+
+async function requireStaffUserId(): Promise<number | null> {
+    const cookieStore = await cookies();
+    const token = cookieStore.get(COOKIE_NAME)?.value;
+    if (!token) return null;
+    const payload = decodeJwtPayload(token);
+    if (!payload?.sub) return null;
+    if (typeof payload.exp === 'number' && payload.exp * 1000 < Date.now()) return null;
+    const parsed = parseInt(String(payload.sub), 10);
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
+}
+
+const createTaskSchema = z.object({
+    room_number: z.string().trim().min(1).max(32),
+    task_type: z.string().trim().min(1).max(80),
+    task_description: z.string().trim().max(500).optional().default(''),
+    priority: z.enum(['Low', 'Normal', 'High', 'Urgent']).optional().default('Normal'),
+    estimated_duration_minutes: z.coerce.number().int().min(5).max(1440).optional().default(30),
+    target_completion_time: z.string().trim().max(64).nullable().optional(),
+    blocks_availability: z.union([z.boolean(), z.number().int().min(0).max(1)]).optional(),
+});
 
 const getManilaISOString = (d: Date = new Date()) => {
     const manilaDate = new Date(d.getTime() + 8 * 60 * 60 * 1000);
@@ -11,6 +33,11 @@ const getManilaISOString = (d: Date = new Date()) => {
 
 export async function GET() {
     try {
+        const userId = await requireStaffUserId();
+        if (!userId) {
+            return NextResponse.json({ error: 'Unauthorized.' }, { status: 401 });
+        }
+
         if (!API_BASE_URL) {
             return NextResponse.json({ error: 'Missing API configuration.' }, { status: 500 });
         }
@@ -114,22 +141,37 @@ export async function GET() {
 
 export async function POST(request: Request) {
     try {
+        const userId = await requireStaffUserId();
+        if (!userId) {
+            return NextResponse.json({ error: 'Unauthorized.' }, { status: 401 });
+        }
+
         if (!API_BASE_URL) return NextResponse.json({ error: 'Missing API configuration.' }, { status: 500 });
 
-        const body = await request.json();
-        const { room_number, task_type, task_description, priority, estimated_duration_minutes, target_completion_time, blocks_availability } = body;
-
-        if (!room_number || !task_type) {
-            return NextResponse.json({ error: 'Missing required fields' }, { status: 400 });
+        let rawBody: unknown;
+        try {
+            rawBody = await request.json();
+        } catch {
+            return NextResponse.json({ error: 'Invalid JSON body.' }, { status: 400 });
         }
 
-        const cookieStore = await cookies();
-        const token = cookieStore.get(COOKIE_NAME)?.value;
-        let userId = null;
-        if (token) {
-            const payload = decodeJwtPayload(token);
-            if (payload && payload.sub) userId = parseInt(payload.sub, 10);
+        const parsed = createTaskSchema.safeParse(rawBody);
+        if (!parsed.success) {
+            return NextResponse.json(
+                { error: 'Invalid housekeeping task payload.', issues: parsed.error.flatten().fieldErrors },
+                { status: 400 }
+            );
         }
+
+        const {
+            room_number,
+            task_type,
+            task_description,
+            priority,
+            estimated_duration_minutes,
+            target_completion_time,
+            blocks_availability,
+        } = parsed.data;
 
         const staticToken = process.env.DIRECTUS_STATIC_TOKEN;
         const headers: Record<string, string> = {

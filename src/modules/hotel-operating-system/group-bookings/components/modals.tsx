@@ -206,15 +206,19 @@ export function NewGroupBlockModal({
   const [status, setStatus] = useState<
     "Inquiry" | "Tentative Hold" | "Definite / Confirmed"
   >("Definite / Confirmed");
-  const [allottedRooms, setAllottedRooms] = useState(12);
-  const [negotiatedRate, setNegotiatedRate] = useState(4200);
+  const [allottedRooms, setAllottedRooms] = useState<number | "">(12);
+  const [negotiatedRate, setNegotiatedRate] = useState<number | "">(4200);
   const [roomTypeMix, setRoomTypeMix] = useState(
     "8 Deluxe King, 4 Twin Executive"
   );
-  const [depositPaid, setDepositPaid] = useState(15000);
-  const [arrivalDate, setArrivalDate] = useState("2026-12-05");
-  const [departureDate, setDepartureDate] = useState("2026-12-08");
-  const [cutoffDate, setCutoffDate] = useState("2026-12-01");
+  const getOffsetDate = (days: number) => {
+    const manilaNow = new Date(Date.now() + 8 * 60 * 60 * 1000 + days * 86_400_000);
+    return manilaNow.toISOString().split("T")[0];
+  };
+  const [depositPaid, setDepositPaid] = useState<number | "">(15000);
+  const [arrivalDate, setArrivalDate] = useState(() => getOffsetDate(2));
+  const [departureDate, setDepartureDate] = useState(() => getOffsetDate(5));
+  const [cutoffDate, setCutoffDate] = useState(() => getOffsetDate(1));
   const [routingRule, setRoutingRule] = useState(
     "Room & Tax → Master Folio | Incidentals → Individual Folio"
   );
@@ -228,10 +232,10 @@ export function NewGroupBlockModal({
     await onSubmit({
       name: name.trim(),
       status,
-      allottedRooms,
-      negotiatedRate,
+      allottedRooms: Math.max(5, Number(allottedRooms) || 5),
+      negotiatedRate: Math.max(1500, Number(negotiatedRate) || 1500),
       roomTypeMix: roomTypeMix.trim(),
-      depositPaid,
+      depositPaid: Math.max(0, Number(depositPaid) || 0),
       arrivalDate,
       departureDate,
       cutoffDate,
@@ -304,7 +308,9 @@ export function NewGroupBlockModal({
                 max={100}
                 required
                 value={allottedRooms}
-                onChange={(e) => setAllottedRooms(Number(e.target.value))}
+                onChange={(e) =>
+                  setAllottedRooms(e.target.value === "" ? "" : Number(e.target.value))
+                }
                 className="w-full rounded-lg border border-border bg-background text-foreground px-3 py-2 focus:outline-none focus:border-[#1a68ff] dark:[&>option]:bg-card dark:[&>option]:text-foreground"
               />
             </div>
@@ -317,7 +323,9 @@ export function NewGroupBlockModal({
                 min={1500}
                 required
                 value={negotiatedRate}
-                onChange={(e) => setNegotiatedRate(Number(e.target.value))}
+                onChange={(e) =>
+                  setNegotiatedRate(e.target.value === "" ? "" : Number(e.target.value))
+                }
                 className="w-full rounded-lg border border-border bg-background text-foreground px-3 py-2 focus:outline-none focus:border-[#1a68ff] dark:[&>option]:bg-card dark:[&>option]:text-foreground"
               />
             </div>
@@ -345,7 +353,9 @@ export function NewGroupBlockModal({
                 min={0}
                 required
                 value={depositPaid}
-                onChange={(e) => setDepositPaid(Number(e.target.value))}
+                onChange={(e) =>
+                  setDepositPaid(e.target.value === "" ? "" : Number(e.target.value))
+                }
                 className="w-full rounded-lg border border-border bg-background text-foreground px-3 py-2 focus:outline-none focus:border-[#1a68ff] dark:[&>option]:bg-card dark:[&>option]:text-foreground"
               />
             </div>

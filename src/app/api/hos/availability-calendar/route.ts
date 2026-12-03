@@ -26,7 +26,7 @@ export async function GET(request: Request) {
         const cookieStore = await cookies();
         const token = cookieStore.get(COOKIE_NAME)?.value;
         const payload = token ? decodeJwtPayload(token) : null;
-        if (!payload?.sub) {
+        if (!payload?.sub || (typeof payload.exp === 'number' && payload.exp * 1000 < Date.now())) {
             return NextResponse.json({ error: 'Unauthorized.' }, { status: 401 });
         }
 
@@ -38,8 +38,9 @@ export async function GET(request: Request) {
         const start = searchParams.get('start');
         const end = searchParams.get('end');
 
-        if (!start || !end) {
-            return NextResponse.json({ error: 'Missing start or end date.' }, { status: 400 });
+        const datePattern = /^\d{4}-\d{2}-\d{2}$/;
+        if (!start || !end || !datePattern.test(start) || !datePattern.test(end) || start > end) {
+            return NextResponse.json({ error: 'Valid start and end dates (YYYY-MM-DD) are required.' }, { status: 400 });
         }
 
         const staticToken = process.env.DIRECTUS_STATIC_TOKEN;

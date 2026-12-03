@@ -17,8 +17,8 @@ export function CallToAction() {
           className="object-cover"
           sizes="(max-width: 1400px) 100vw, 1400px"
         />
-        {/* Subtle overlay to ensure text remains readable against bright skies */}
-        <div className="absolute inset-0 bg-black/5" />
+        {/* Overlay to ensure text remains readable against bright skies */}
+        <div className="absolute inset-0 bg-black/25" />
 
         <div className="relative z-10 flex flex-col items-center max-w-3xl mt-[-40px]">
           <h2 className="text-4xl md:text-5xl lg:text-6xl text-white font-medium tracking-tight mb-5 leading-[1.15]">
@@ -26,17 +26,25 @@ export function CallToAction() {
             Your <span className="font-serif italic">Perfect Stay</span>
           </h2>
           <p className="text-white/95 text-[15px] md:text-base mb-8 font-light">
-            Book your favorite hotel in minutes, with instant confirmation.
+            Book your stay in minutes with instant confirmation — or reach out for weddings, retreats &amp; group blocks.
           </p>
-          <Link
-            href="/hotel-landing-page/availability"
-            className="flex items-center gap-4 bg-[#1c1c1e] text-white rounded-full pl-6 pr-2 py-2 hover:bg-black transition-all duration-300 shadow-xl hover:scale-105 active:scale-95 group"
-          >
-            <span className="font-medium text-[15px]">Book Now</span>
-            <div className="w-9 h-9 rounded-full bg-white text-black flex items-center justify-center transition-transform group-hover:translate-x-0.5">
-              <ArrowRight size={18} strokeWidth={2.5} />
-            </div>
-          </Link>
+          <div className="flex flex-wrap items-center justify-center gap-3">
+            <Link
+              href="/hotel-landing-page/availability"
+              className="flex items-center gap-4 bg-[#1c1c1e] text-white rounded-full pl-6 pr-2 py-2 hover:bg-black transition-all duration-300 shadow-xl hover:scale-105 active:scale-95 group"
+            >
+              <span className="font-medium text-[15px]">Book Now</span>
+              <div className="w-9 h-9 rounded-full bg-white text-black flex items-center justify-center transition-transform group-hover:translate-x-0.5">
+                <ArrowRight size={18} strokeWidth={2.5} />
+              </div>
+            </Link>
+            <Link
+              href="/hotel-landing-page/contact"
+              className="rounded-full px-6 py-3 text-[14px] font-medium bg-white/95 text-zinc-900 hover:bg-white transition-all duration-300 shadow-lg"
+            >
+              Group &amp; Events Inquiry
+            </Link>
+          </div>
         </div>
       </div>
     </section>

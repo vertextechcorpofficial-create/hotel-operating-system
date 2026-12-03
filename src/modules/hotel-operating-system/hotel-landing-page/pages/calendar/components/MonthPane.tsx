@@ -49,10 +49,11 @@ export const MonthPane = ({
         inventoryLookup[normalizedKey] || inventoryLookup[dateStr];
 
       if (!dayRecord) {
+        const available = Math.max(0, dynamicCapacity);
         return {
-          isFullySoldOut: false,
-          lowInventoryAlert: false,
-          availableRoomsCount: dynamicCapacity,
+          isFullySoldOut: available <= 0,
+          lowInventoryAlert: available > 0 && available <= 3,
+          availableRoomsCount: available,
         };
       }
 

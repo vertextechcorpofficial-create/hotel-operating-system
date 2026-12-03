@@ -37,7 +37,7 @@ export const CalendarCell = ({
         isPast
           ? "text-zinc-500 cursor-not-allowed bg-[repeating-linear-gradient(135deg,#f4f4f5,#f4f4f5_6px,#e4e4e7_6px,#e4e4e7_7px)] border-zinc-200/80"
           : isFullySoldOut
-            ? "text-red-400 cursor-not-allowed bg-red-50 border-red-100"
+            ? "text-red-600 cursor-not-allowed bg-red-50 border-red-100"
             : isToday && !isEndpoint
               ? "text-zinc-950 bg-zinc-50 ring-1 ring-inset ring-zinc-400"
               : "text-zinc-800"
@@ -54,13 +54,13 @@ export const CalendarCell = ({
       <span className={`leading-none tracking-wide ${isPast ? "line-through text-zinc-500" : ""}`}>{dayNumber}</span>
 
       {isPast && (
-        <span className="text-[9px] font-semibold uppercase tracking-wider text-zinc-400 mt-auto">
+        <span className="text-[9px] font-semibold uppercase tracking-wider text-zinc-600 mt-auto">
           Closed
         </span>
       )}
 
       {!isFullySoldOut && !isPast && !isEndpoint && (
-        <span className={`text-[9px] font-medium tracking-tight mt-auto ${lowInventoryAlert ? "text-amber-600" : "text-zinc-400"}`}>
+        <span className={`text-[9px] font-medium tracking-tight mt-auto ${lowInventoryAlert ? "text-amber-700" : "text-zinc-600"}`}>
           {availableRoomsCount} Left
         </span>
       )}

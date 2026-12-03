@@ -1,24 +1,76 @@
 import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
+import { z } from 'zod';
 import { decodeJwtPayload, COOKIE_NAME } from '@/lib/auth-utils';
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL || process.env.API_BASE_URL;
 
+async function requireStaffUserId(): Promise<number | null> {
+    const cookieStore = await cookies();
+    const token = cookieStore.get(COOKIE_NAME)?.value;
+    if (!token) return null;
+    const payload = decodeJwtPayload(token);
+    if (!payload?.sub) return null;
+    if (typeof payload.exp === 'number' && payload.exp * 1000 < Date.now()) return null;
+    const parsed = parseInt(String(payload.sub), 10);
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
+}
+
+const roomBookingSchema = z.object({
+    guest: z.object({
+        first_name: z.string().trim().min(1).max(100),
+        last_name: z.string().trim().min(1).max(100),
+        email: z.string().trim().email().optional().or(z.literal('')),
+        contact_number: z.string().trim().max(40).optional(),
+        phone_number: z.string().trim().max(40).optional(),
+        id_passport_number: z.string().trim().max(80).optional(),
+        address: z.string().trim().max(255).optional(),
+    }).passthrough(),
+    check_in_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    check_out_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    booking_source: z.string().trim().max(80).optional(),
+    room_type_id: z.coerce.number().int().positive(),
+    room_id: z.coerce.number().int().positive().nullable().optional(),
+    is_walk_in: z.boolean().optional(),
+    adults_count: z.coerce.number().int().min(1).max(20).optional(),
+    children_count: z.coerce.number().int().min(0).max(20).optional(),
+    payment: z.object({
+        method: z.string().trim().max(80).optional(),
+        payment_method: z.string().trim().max(80).optional(),
+        amount: z.coerce.number().finite().min(0).max(10_000_000).optional(),
+        reference_number: z.string().trim().max(120).nullable().optional(),
+        notes: z.string().trim().max(500).nullable().optional(),
+        status: z.string().trim().max(60).optional(),
+    }).passthrough().nullable().optional(),
+});
+
 export async function POST(request: Request) {
     try {
+        const userId = await requireStaffUserId();
+        if (!userId) {
+            return NextResponse.json({ error: 'Unauthorized.' }, { status: 401 });
+        }
+
         if (!API_BASE_URL) {
             return NextResponse.json({ error: 'Missing API configuration.' }, { status: 500 });
         }
 
-        const cookieStore = await cookies();
-        const token = cookieStore.get(COOKIE_NAME)?.value;
-        let userId = null;
-        if (token) {
-            const payload = decodeJwtPayload(token);
-            if (payload && payload.sub) userId = parseInt(payload.sub, 10);
+        let rawBody: unknown;
+        try {
+            rawBody = await request.json();
+        } catch {
+            return NextResponse.json({ error: 'Invalid JSON body.' }, { status: 400 });
         }
 
-        const body = await request.json();
+        const parsed = roomBookingSchema.safeParse(rawBody);
+        if (!parsed.success) {
+            return NextResponse.json(
+                { error: 'Invalid booking payload.', issues: parsed.error.flatten().fieldErrors },
+                { status: 400 }
+            );
+        }
+
+        const body = parsed.data;
         const {
             guest,
             check_in_date,
@@ -29,11 +81,6 @@ export async function POST(request: Request) {
             is_walk_in,
             payment,
         } = body;
-
-        // Validate required fields
-        if (!guest?.first_name || !guest?.last_name || !check_in_date || !check_out_date || !room_type_id) {
-            return NextResponse.json({ error: 'Missing required fields.' }, { status: 400 });
-        }
 
         if (is_walk_in && !room_id) {
             return NextResponse.json({ error: 'Walk-in bookings require a room assignment.' }, { status: 400 });
@@ -238,7 +285,7 @@ export async function POST(request: Request) {
         // 7. PAYMENT — record if Cash or Credit Card (non-QR methods)
         //    QR methods (GCash/PayMaya) are handled on the frontend via the folio API
         // ──────────────────────────────────────────────
-        if (payment && payment.amount > 0) {
+        if (payment && (payment.amount ?? 0) > 0) {
             const isNonQrMethod = payment.payment_method === 'Cash' || payment.payment_method === 'Credit Card';
             if (isNonQrMethod) {
                 const paymentPayload = {

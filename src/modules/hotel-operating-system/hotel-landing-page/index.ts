@@ -13,3 +13,4 @@ export * from "./types/types";
 export * from "./data/data";
 export * from "./pages/home/components/CallToAction";
 export * from "./pages/home/components/WhyChooseUs";
+export * from "./pages/home/components/LocationSection";

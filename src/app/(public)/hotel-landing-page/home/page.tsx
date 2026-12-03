@@ -13,6 +13,7 @@ import {
   CallToAction,
   Footer,
   WhyChooseUs,
+  LocationSection,
 } from "../../../../modules/hotel-operating-system/hotel-landing-page";
 
 const dmSans = DM_Sans({
@@ -28,14 +29,27 @@ export default function HotelLandingPage() {
       <NavBar />
       <HeroBanner />
       <div className="bg-white">
-        <PromoOffers />
-        <WhyChooseUs />
         <HotelOverview />
-        <BottomFeatureGrid />
-        <BrowseRooms />
-        <GuestReviews />
+        <div className="bg-zinc-50/70 border-y border-zinc-100">
+          <BrowseRooms />
+        </div>
+        <PromoOffers />
+        <div className="bg-zinc-50/70 border-y border-zinc-100">
+          <WhyChooseUs />
+        </div>
+        <div className="py-12 md:py-16">
+          <BottomFeatureGrid />
+        </div>
+        <div className="bg-zinc-50/70 border-y border-zinc-100 pb-12">
+          <GuestReviews />
+        </div>
         <PartnerLogos />
-        <CallToAction />
+        <div className="bg-zinc-50/70 border-y border-zinc-100">
+          <LocationSection />
+        </div>
+        <div className="py-12">
+          <CallToAction />
+        </div>
       </div>
       <Footer />
     </div>

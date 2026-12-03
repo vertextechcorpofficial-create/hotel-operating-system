@@ -20,9 +20,10 @@ import { getRoomTypesAvailability } from "../booking/services/booking.service";
 
 interface RoomDetailsViewProps {
   room: RoomData;
+  otherRooms?: RoomData[];
 }
 
-function RoomDetailsViewInner({ room }: RoomDetailsViewProps) {
+function RoomDetailsViewInner({ room, otherRooms = [] }: RoomDetailsViewProps) {
   const searchParams = useSearchParams();
   const router = useRouter();
 
@@ -119,16 +120,16 @@ function RoomDetailsViewInner({ room }: RoomDetailsViewProps) {
           <div className="h-1/2 bg-zinc-100">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
-              src={room.image}
-              alt={room.name}
+              src="/images/hotel/manila-marble-bath.jpg"
+              alt={`${room.name} travertine marble bathroom`}
               className="w-full h-full object-cover"
             />
           </div>
           <div className="h-1/2 bg-zinc-100">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
-              src={room.image}
-              alt={room.name}
+              src="/images/hotel/manila-bay-balcony.jpg"
+              alt={`${room.name} Manila Bay balcony view`}
               className="w-full h-full object-cover"
             />
           </div>
@@ -201,7 +202,7 @@ function RoomDetailsViewInner({ room }: RoomDetailsViewProps) {
             <h3 className="text-xs font-bold uppercase tracking-[0.15em] text-zinc-900">
               About the Stay
             </h3>
-            <p className="text-zinc-400 font-light leading-relaxed text-[13px] tracking-wide">
+            <p className="text-zinc-600 font-light leading-relaxed text-[13px] tracking-wide">
               {room.description}
             </p>
           </div>
@@ -232,18 +233,21 @@ function RoomDetailsViewInner({ room }: RoomDetailsViewProps) {
         {/* Right Sticky Reservation Column */}
         <div className="lg:sticky lg:top-28 bg-white border border-zinc-200 rounded-none p-6 space-y-6">
           <div className="flex justify-between items-baseline">
-            <span className="text-[10px] font-bold text-zinc-400 uppercase tracking-widest">
+            <span className="text-[10px] font-bold text-zinc-600 uppercase tracking-widest">
               Rate per Night
             </span>
             <div className="flex items-baseline gap-1">
               <span className="text-3xl font-normal text-zinc-950">
                 ₱{room.price.toLocaleString()}
               </span>
-              <span className="text-[10px] text-zinc-400 uppercase tracking-wider font-bold">
+              <span className="text-[10px] text-zinc-600 uppercase tracking-wider font-bold">
                 / night
               </span>
             </div>
           </div>
+          <p className="text-[11px] text-zinc-600 -mt-3">
+            Includes Wi-Fi, pool access, taxes &amp; 24/7 concierge
+          </p>
 
           <div className="space-y-3.5">
             <div className="relative group/date overflow-hidden rounded-none border border-zinc-200 transition-colors">
@@ -340,20 +344,55 @@ function RoomDetailsViewInner({ room }: RoomDetailsViewProps) {
             )}
           </div>
 
-          <div className="pt-4 border-t border-zinc-100 flex items-center justify-center gap-2 text-[10px] font-bold uppercase tracking-wider text-zinc-400">
-            <ShieldCheck size={13} className="text-zinc-400" />
+          <div className="pt-4 border-t border-zinc-100 flex items-center justify-center gap-2 text-[10px] font-bold uppercase tracking-wider text-zinc-600">
+            <ShieldCheck size={13} className="text-zinc-600" />
             <span>Best Rate Guaranteed</span>
           </div>
         </div>
+
+        {otherRooms.length > 0 && (
+          <div className="mt-4 bg-white border border-zinc-200 rounded-sm p-5">
+            <h2 className="text-[11px] font-bold uppercase tracking-[0.15em] text-zinc-700 mb-3">
+              Compare Other Rooms
+            </h2>
+            <div className="divide-y divide-zinc-100">
+              {otherRooms.slice(0, 5).map((alt) => {
+                const qs = searchParams.toString();
+                const href = qs
+                  ? `/hotel-landing-page/rooms/${alt.id}?${qs}`
+                  : `/hotel-landing-page/rooms/${alt.id}`;
+                return (
+                  <Link
+                    key={alt.id}
+                    href={href}
+                    className="py-2.5 flex items-center justify-between gap-3 group hover:bg-zinc-50 px-1.5 -mx-1.5 rounded-xs transition-colors"
+                  >
+                    <div className="min-w-0">
+                      <p className="text-xs font-semibold text-zinc-900 truncate group-hover:underline">
+                        {alt.name}
+                      </p>
+                      <p className="text-[11px] text-zinc-600 truncate">
+                        {alt.maxAdults ?? 2} Adults, {alt.maxChildren ?? 0} Children
+                      </p>
+                    </div>
+                    <span className="text-xs font-bold text-zinc-900 shrink-0">
+                      ₱{alt.price.toLocaleString()}
+                    </span>
+                  </Link>
+                );
+              })}
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );
 }
 
-export function RoomDetailsView({ room }: RoomDetailsViewProps) {
+export function RoomDetailsView({ room, otherRooms = [] }: RoomDetailsViewProps) {
   return (
     <Suspense fallback={<div className="max-w-[1300px] mx-auto px-6 py-12"><div className="animate-pulse bg-zinc-100 rounded-sm h-[400px] w-full"></div></div>}>
-      <RoomDetailsViewInner room={room} />
+      <RoomDetailsViewInner room={room} otherRooms={otherRooms} />
     </Suspense>
   );
 }

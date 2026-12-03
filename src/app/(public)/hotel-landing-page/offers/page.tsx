@@ -15,7 +15,7 @@ export const metadata = {
 
 export default function OfferDetailsPage() {
   return (
-    <main className={`${dmSans.className} min-h-screen bg-white flex flex-col`}>
+    <div className={`${dmSans.className} min-h-screen bg-white flex flex-col`}>
       <NavBar />
       <div className="pt-28 pb-20 flex-grow">
         <Suspense fallback={<div className="text-center py-20 text-sm text-zinc-500">Loading promotional campaigns...</div>}>
@@ -23,6 +23,6 @@ export default function OfferDetailsPage() {
         </Suspense>
       </div>
       <Footer />
-    </main>
+    </div>
   );
 }

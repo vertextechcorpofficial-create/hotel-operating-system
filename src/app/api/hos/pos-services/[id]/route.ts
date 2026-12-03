@@ -12,6 +12,7 @@ import {
   findDirectusPosOrderByCode,
   getAuthActor,
   getPosStore,
+  postChargeToGuestChargesHos,
   syncDirectusPosCatalogItem,
   syncDirectusPosOrder,
 } from "@/modules/hotel-operating-system/pos-services/lib/pos-store";
@@ -169,6 +170,11 @@ export async function PATCH(
       timestamp: ts,
       isReversal: true,
     });
+    await postChargeToGuestChargesHos(
+      actor.token,
+      `${payload.targetAction.toUpperCase()} REVERSAL: ${order.id} (${payload.reason})`,
+      -order.total
+    );
   } else {
     revId = `REV-SL-${5001 + store.shiftEntries.length}`;
     store.shiftEntries.unshift({

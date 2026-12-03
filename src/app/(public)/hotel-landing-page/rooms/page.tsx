@@ -26,13 +26,13 @@ export default async function AllRoomsDirectoryPage() {
   }
 
   return (
-    <main className={`${dmSans.className} min-h-screen bg-white flex flex-col`}>
+    <div className={`${dmSans.className} min-h-screen bg-white flex flex-col`}>
       <NavBar />
       <div className="pt-28 pb-20 flex-grow">
         {/* Render grid directly; to stream this page with an active loading state, use a loading.tsx file in this directory */}
         <AllRoomsGrid initialRooms={roomData} />
       </div>
       <Footer />
-    </main>
+    </div>
   );
 }

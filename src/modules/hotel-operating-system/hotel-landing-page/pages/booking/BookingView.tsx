@@ -13,6 +13,7 @@ import { BookingSummaryCard } from "./components/BookingSummaryCard";
 import { BookingFormFields } from "./components/BookingFormFields";
 import { BookingFormValues, bookingSchema } from "./schema/booking.schema";
 import { parseAdultsParam, parseChildrenParam } from "../../lib/url-params";
+import { BookingStepper } from "../../components/BookingStepper";
 
 interface BookingTransactionPayload {
   roomIds: number[];
@@ -263,6 +264,7 @@ function BookingViewInner({ rooms }: { rooms: RoomData[] }) {
 
   return (
     <div className="max-w-[1200px] mx-auto px-6 py-10 relative">
+      <BookingStepper currentStep={3} />
       <div className="mb-12 border-b border-zinc-200 pb-8">
         <Link 
           href={`/hotel-landing-page/rooms?${searchParams.toString()}`} 

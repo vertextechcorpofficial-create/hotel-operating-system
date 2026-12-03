@@ -117,24 +117,27 @@ function BookingWidgetInner({ dynamicBadges = [] }: BookingWidgetProps) {
           
           {/* Check-in */}
           <div className="flex flex-col gap-1.5 col-span-1 relative">
-            <label className="text-[9px] font-bold tracking-[0.15em] text-zinc-400 uppercase font-sans">
+            <label className="text-[9px] font-bold tracking-[0.15em] text-zinc-600 uppercase font-sans">
               Check-in
             </label>
             <Popover>
               <PopoverTrigger asChild>
-                <div className={`relative flex items-center justify-between transition-colors rounded-sm px-3 md:px-4 py-3 cursor-pointer group border ${
+                <button
+                  type="button"
+                  aria-label={`Check-in date: ${formatDisplayDate(checkin)}`}
+                  className={`w-full text-left relative flex items-center justify-between transition-colors rounded-sm px-3 md:px-4 py-3 cursor-pointer group border ${
                   datePromptError && !checkin
                     ? "bg-rose-50/50 border-rose-400"
                     : "bg-zinc-50/50 hover:bg-zinc-50/80 border-zinc-200/80"
                 }`}>
                   <div className="flex items-center gap-2 min-w-0">
-                    <CalendarIcon size={14} className="text-zinc-400 shrink-0 group-hover:text-zinc-600 transition-colors" />
+                    <CalendarIcon size={14} className="text-zinc-500 shrink-0 group-hover:text-zinc-700 transition-colors" />
                     <span className="text-xs font-bold uppercase tracking-wider text-zinc-900 font-sans truncate">
                       {formatDisplayDate(checkin)}
                     </span>
                   </div>
-                  <ChevronDown size={13} className="text-zinc-400 shrink-0 transition-transform group-hover:translate-y-px" />
-                </div>
+                  <ChevronDown size={13} className="text-zinc-500 shrink-0 transition-transform group-hover:translate-y-px" />
+                </button>
               </PopoverTrigger>
               <PopoverContent className="w-auto p-0" align="start">
                 <Calendar
@@ -153,24 +156,27 @@ function BookingWidgetInner({ dynamicBadges = [] }: BookingWidgetProps) {
 
           {/* Check-out */}
           <div className="flex flex-col gap-1.5 col-span-1 relative">
-            <label className="text-[9px] font-bold tracking-[0.15em] text-zinc-400 uppercase font-sans">
+            <label className="text-[9px] font-bold tracking-[0.15em] text-zinc-600 uppercase font-sans">
               Check-out
             </label>
             <Popover>
               <PopoverTrigger asChild>
-                <div className={`relative flex items-center justify-between transition-colors rounded-sm px-3 md:px-4 py-3 cursor-pointer group border ${
+                <button
+                  type="button"
+                  aria-label={`Check-out date: ${formatDisplayDate(checkout)}`}
+                  className={`w-full text-left relative flex items-center justify-between transition-colors rounded-sm px-3 md:px-4 py-3 cursor-pointer group border ${
                   datePromptError && (!checkout || (checkin && checkout <= checkin))
                     ? "bg-rose-50/50 border-rose-400"
                     : "bg-zinc-50/50 hover:bg-zinc-50/80 border-zinc-200/80"
                 }`}>
                   <div className="flex items-center gap-2 min-w-0">
-                    <CalendarIcon size={14} className="text-zinc-400 shrink-0 group-hover:text-zinc-600 transition-colors" />
+                    <CalendarIcon size={14} className="text-zinc-500 shrink-0 group-hover:text-zinc-700 transition-colors" />
                     <span className="text-xs font-bold uppercase tracking-wider text-zinc-900 font-sans truncate">
                       {formatDisplayDate(checkout)}
                     </span>
                   </div>
-                  <ChevronDown size={13} className="text-zinc-400 shrink-0 transition-transform group-hover:translate-y-px" />
-                </div>
+                  <ChevronDown size={13} className="text-zinc-500 shrink-0 transition-transform group-hover:translate-y-px" />
+                </button>
               </PopoverTrigger>
               <PopoverContent className="w-auto p-0" align="start">
                 <Calendar
@@ -189,20 +195,24 @@ function BookingWidgetInner({ dynamicBadges = [] }: BookingWidgetProps) {
 
           {/* Occupancy */}
           <div className="flex flex-col gap-1.5 col-span-2 md:col-span-1 relative">
-            <label className="text-[9px] font-bold tracking-[0.15em] text-zinc-400 uppercase font-sans">
+            <label className="text-[9px] font-bold tracking-[0.15em] text-zinc-600 uppercase font-sans">
               Occupancy
             </label>
             <Popover>
               <PopoverTrigger asChild>
-                <div className="flex items-center justify-between bg-zinc-50/50 hover:bg-zinc-50/80 border border-zinc-200/80 transition-colors rounded-sm px-3 md:px-4 py-3 cursor-pointer group">
+                <button
+                  type="button"
+                  aria-label={`Occupancy: ${adults} adults, ${children} children`}
+                  className="w-full text-left flex items-center justify-between bg-zinc-50/50 hover:bg-zinc-50/80 border border-zinc-200/80 transition-colors rounded-sm px-3 md:px-4 py-3 cursor-pointer group"
+                >
                   <div className="flex items-center gap-2 min-w-0">
-                    <User size={14} className="text-zinc-400 shrink-0 group-hover:text-zinc-600 transition-colors" />
+                    <User size={14} className="text-zinc-500 shrink-0 group-hover:text-zinc-700 transition-colors" />
                     <span className="text-xs font-bold tracking-tight text-zinc-900 font-sans truncate">
-                      {adults} {adults === 1 ? "Adult" : "Adults"} <span className="text-zinc-300 font-light px-1">/</span> {children} {children === 1 ? "Child" : "Children"}
+                      {adults} {adults === 1 ? "Adult" : "Adults"} <span className="text-zinc-400 font-light px-1">/</span> {children} {children === 1 ? "Child" : "Children"}
                     </span>
                   </div>
-                  <ChevronDown size={13} className="text-zinc-400 shrink-0 transition-transform group-hover:translate-y-px" />
-                </div>
+                  <ChevronDown size={13} className="text-zinc-500 shrink-0 transition-transform group-hover:translate-y-px" />
+                </button>
               </PopoverTrigger>
 
               <PopoverContent className="w-72 p-4 bg-white shadow-xl shadow-zinc-950/10 border-zinc-200" align="start" sideOffset={8}>
@@ -210,10 +220,12 @@ function BookingWidgetInner({ dynamicBadges = [] }: BookingWidgetProps) {
                   <div className="flex items-center justify-between">
                     <div className="flex flex-col">
                       <span className="text-xs font-bold text-zinc-900 tracking-tight">Adults</span>
-                      <span className="text-[10px] text-zinc-400 font-medium">Ages 13 or above</span>
+                      <span className="text-[10px] text-zinc-600 font-medium">Ages 13 or above</span>
                     </div>
                     <div className="flex items-center gap-3">
-                      <button 
+                      <button
+                        type="button"
+                        aria-label="Decrease adults"
                         onClick={() => setAdults(Math.max(1, adults - 1))}
                         className="w-7 h-7 rounded-full border border-zinc-200 flex items-center justify-center text-zinc-600 hover:border-zinc-900 hover:text-zinc-900 transition-colors disabled:opacity-30"
                         disabled={adults <= 1}
@@ -221,7 +233,9 @@ function BookingWidgetInner({ dynamicBadges = [] }: BookingWidgetProps) {
                         <Minus size={11} strokeWidth={2.5} />
                       </button>
                       <span className="text-xs font-bold w-4 text-center text-zinc-900">{adults}</span>
-                      <button 
+                      <button
+                        type="button"
+                        aria-label="Increase adults"
                         onClick={() => setAdults(Math.min(10, adults + 1))}
                         className="w-7 h-7 rounded-full border border-zinc-200 flex items-center justify-center text-zinc-600 hover:border-zinc-900 hover:text-zinc-900 transition-colors"
                       >
@@ -232,10 +246,12 @@ function BookingWidgetInner({ dynamicBadges = [] }: BookingWidgetProps) {
                   <div className="flex items-center justify-between pt-4 border-t border-zinc-100">
                     <div className="flex flex-col">
                       <span className="text-xs font-bold text-zinc-900 tracking-tight">Children</span>
-                      <span className="text-[10px] text-zinc-400 font-medium">Ages 0-12</span>
+                      <span className="text-[10px] text-zinc-600 font-medium">Ages 0-12</span>
                     </div>
                     <div className="flex items-center gap-3">
-                      <button 
+                      <button
+                        type="button"
+                        aria-label="Decrease children"
                         onClick={() => setChildren(Math.max(0, children - 1))}
                         className="w-7 h-7 rounded-full border border-zinc-200 flex items-center justify-center text-zinc-600 hover:border-zinc-900 hover:text-zinc-900 transition-colors disabled:opacity-30"
                         disabled={children <= 0}
@@ -243,7 +259,9 @@ function BookingWidgetInner({ dynamicBadges = [] }: BookingWidgetProps) {
                         <Minus size={11} strokeWidth={2.5} />
                       </button>
                       <span className="text-xs font-bold w-4 text-center text-zinc-900">{children}</span>
-                      <button 
+                      <button
+                        type="button"
+                        aria-label="Increase children"
                         onClick={() => setChildren(Math.min(10, children + 1))}
                         className="w-7 h-7 rounded-full border border-zinc-200 flex items-center justify-center text-zinc-600 hover:border-zinc-900 hover:text-zinc-900 transition-colors"
                       >
@@ -258,20 +276,24 @@ function BookingWidgetInner({ dynamicBadges = [] }: BookingWidgetProps) {
 
           {/* Collection / Badge Filter Dropdown */}
           <div className="flex flex-col gap-1.5 col-span-2 md:col-span-1">
-            <label className="text-[9px] font-bold tracking-[0.15em] text-zinc-400 uppercase font-sans">
+            <label className="text-[9px] font-bold tracking-[0.15em] text-zinc-600 uppercase font-sans">
               Collection
             </label>
             <Popover>
               <PopoverTrigger asChild>
-                <div className="flex items-center justify-between bg-zinc-50/50 hover:bg-zinc-50/80 border border-zinc-200/80 transition-colors rounded-sm px-3 md:px-4 py-3 cursor-pointer group">
+                <button
+                  type="button"
+                  aria-label={`Collection: ${currentBadgeLabel}`}
+                  className="w-full text-left flex items-center justify-between bg-zinc-50/50 hover:bg-zinc-50/80 border border-zinc-200/80 transition-colors rounded-sm px-3 md:px-4 py-3 cursor-pointer group"
+                >
                   <div className="flex items-center gap-2 min-w-0">
-                    <Tag size={14} className="text-zinc-400 shrink-0 group-hover:text-zinc-600 transition-colors" />
+                    <Tag size={14} className="text-zinc-500 shrink-0 group-hover:text-zinc-700 transition-colors" />
                     <span className="text-xs font-bold text-zinc-900 font-sans truncate">
                       {currentBadgeLabel}
                     </span>
                   </div>
-                  <ChevronDown size={13} className="text-zinc-400 shrink-0 transition-transform group-hover:translate-y-px" />
-                </div>
+                  <ChevronDown size={13} className="text-zinc-500 shrink-0 transition-transform group-hover:translate-y-px" />
+                </button>
               </PopoverTrigger>
               <PopoverContent className="w-[var(--radix-popover-trigger-width)] min-w-[220px] p-1.5 bg-white shadow-xl shadow-zinc-950/10 border-zinc-200" align="start" sideOffset={8}>
                 <div className="flex flex-col gap-0.5">

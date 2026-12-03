@@ -40,13 +40,13 @@ export function NewLaundryModal({
   const [roomOrDept, setRoomOrDept] = useState("");
   const [channel, setChannel] = useState<LaundryChannel>("Internal");
   const [garmentName, setGarmentName] = useState(GARMENT_CATALOG[1].key);
-  const [qty, setQty] = useState(2);
+  const [qty, setQty] = useState<number | "">(2);
   const [damageNotes, setDamageNotes] = useState("");
 
   const selectedCatalog =
     GARMENT_CATALOG.find((g) => g.key === garmentName) || GARMENT_CATALOG[0];
   const calculatedFee = calculateLaundryItemsTotal(category, tier, [
-    { qty, unitPrice: selectedCatalog.unitPrice },
+    { qty: Math.max(0, Number(qty) || 0), unitPrice: selectedCatalog.unitPrice },
   ]);
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -61,7 +61,7 @@ export function NewLaundryModal({
       roomOrDept: roomOrDept.trim(),
       channel,
       garmentName,
-      qty: Math.max(1, qty),
+      qty: Math.max(1, Number(qty) || 1),
       damageNotes: damageNotes.trim(),
     });
   };
@@ -188,7 +188,7 @@ export function NewLaundryModal({
                 max={200}
                 value={qty}
                 onChange={(e) =>
-                  setQty(Math.max(1, Number(e.target.value) || 1))
+                  setQty(e.target.value === "" ? "" : Number(e.target.value))
                 }
                 className="w-full border border-border bg-background rounded-xl px-3 py-2 text-foreground focus:outline-none focus:border-[#1a68ff]"
               />

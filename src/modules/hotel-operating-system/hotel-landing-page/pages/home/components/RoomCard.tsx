@@ -63,17 +63,25 @@ function RoomCardInner({ room }: { room: RoomData }) {
               <span className="text-[11px] text-zinc-800 font-bold font-sans">
                 {room.rating.toFixed(1)}
               </span>
-              <span className="text-[9px] text-zinc-400 font-sans font-normal">
+              <span className="text-[9px] text-zinc-600 font-sans font-normal">
                 ({room.reviews})
               </span>
             </div>
           </div>
 
           {/* Core Configuration Specs Row */}
-          <div className="flex items-center gap-2 mt-2 text-[11px] text-zinc-400 font-sans tracking-wide">
-            <Crown size={12} className="text-zinc-300 stroke-[2]" />
+          <div className="flex flex-wrap items-center gap-2 mt-2 text-[11px] text-zinc-600 font-sans tracking-wide">
+            <Crown size={12} className="text-zinc-500 stroke-[2] shrink-0" />
             <span>
-              {room.bed} <span className="text-zinc-200 px-0.5">|</span> {room.maxAdults} Adults, {room.maxChildren} Children
+              {room.bed}
+              {room.sqm && room.sqm !== "N/A" ? (
+                <>
+                  <span className="text-zinc-300 px-1">•</span>
+                  {room.sqm}
+                </>
+              ) : null}
+              <span className="text-zinc-300 px-1">•</span>
+              {room.maxAdults} Adults, {room.maxChildren} Children
             </span>
           </div>
 
@@ -82,7 +90,7 @@ function RoomCardInner({ room }: { room: RoomData }) {
             {room.amenities.slice(0, 3).map((amenity: string) => (
               <span
                 key={amenity}
-                className="bg-zinc-50/50 text-zinc-500 border border-zinc-200/60 text-[9px] font-bold uppercase tracking-wider rounded-sm px-2 py-0.5"
+                className="bg-zinc-50 text-zinc-700 border border-zinc-200 text-[9px] font-bold uppercase tracking-wider rounded-sm px-2 py-0.5"
               >
                 {amenity}
               </span>
@@ -98,16 +106,16 @@ function RoomCardInner({ room }: { room: RoomData }) {
                 {formatPrice(room.price)}
               </span>
               {room.originalPrice && (
-                <span className="text-xs text-zinc-400 line-through font-sans font-light">
+                <span className="text-xs text-zinc-500 line-through font-sans font-light">
                   {formatPrice(room.originalPrice)}
                 </span>
               )}
-              <span className="text-[9px] font-bold uppercase tracking-wider text-zinc-400 ml-0.5">
+              <span className="text-[9px] font-bold uppercase tracking-wider text-zinc-600 ml-0.5">
                 / Night
               </span>
             </div>
-            <p className="text-[9px] text-zinc-400 mt-1 tracking-normal font-sans">
-              Gross inclusive matrix
+            <p className="text-[9px] text-zinc-600 mt-1 tracking-normal font-sans">
+              Taxes &amp; fees included
             </p>
           </div>
           

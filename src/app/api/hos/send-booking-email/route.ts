@@ -204,7 +204,7 @@ export async function POST(request: Request) {
     const message = err instanceof Error ? err.message : 'Internal error encountered inside email subsystem.';
     console.error('❌ Email send failed:', message);
     return NextResponse.json(
-      { error: message },
+      { error: 'Failed to send booking confirmation email.' },
       { status: 500 }
     );
   }

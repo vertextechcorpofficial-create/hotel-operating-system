@@ -52,7 +52,7 @@ export function BookingSummaryCard({
               <img src={room.image} alt={room.name} className="w-16 aspect-[4/3] rounded-sm object-cover shrink-0 grayscale-[20%] border border-zinc-100" />
               <div className="min-w-0 flex-grow">
                 <h4 className="font-serif text-sm text-zinc-900 truncate font-medium">{room.name}</h4>
-                <span className="text-[10px] text-zinc-400 tracking-wide block mt-0.5">{room.bed}</span>
+                <span className="text-[10px] text-zinc-600 tracking-wide block mt-0.5">{room.bed}</span>
               </div>
               <div className="text-right shrink-0 flex items-center gap-2.5">
                 <span className="text-xs font-bold text-zinc-900">₱{room.price.toLocaleString()}</span>
@@ -80,19 +80,19 @@ export function BookingSummaryCard({
         <div className="relative group/date overflow-hidden rounded-sm border border-zinc-200 p-4 bg-zinc-50/50 flex items-center justify-between text-xs">
           <div className="grid grid-cols-3 gap-2 w-full">
             <div>
-              <span className="text-[9px] font-bold uppercase tracking-[0.15em] text-zinc-400 block mb-1">Arrival</span>
+              <span className="text-[9px] font-bold uppercase tracking-[0.15em] text-zinc-600 block mb-1">Arrival</span>
               <p className="font-medium font-sans text-zinc-800 truncate">{formatDisplayDate(checkinStr)}</p>
             </div>
             <div className="border-l border-zinc-200 pl-3">
-              <span className="text-[9px] font-bold uppercase tracking-[0.15em] text-zinc-400 block mb-1">Departure</span>
+              <span className="text-[9px] font-bold uppercase tracking-[0.15em] text-zinc-600 block mb-1">Departure</span>
               <p className="font-medium font-sans text-zinc-800 truncate">{formatDisplayDate(checkoutStr)}</p>
             </div>
             <div className="border-l border-zinc-200 pl-3">
-              <span className="text-[9px] font-bold uppercase tracking-[0.15em] text-zinc-400 block mb-1">Occupancy</span>
+              <span className="text-[9px] font-bold uppercase tracking-[0.15em] text-zinc-600 block mb-1">Occupancy</span>
               <p className="font-medium font-sans text-zinc-800 text-[11px] leading-tight">
                 {adultsCount} {adultsCount === 1 ? "Adult" : "Adults"}
               </p>
-              <p className="text-[10px] text-zinc-400 font-sans font-light mt-0.5">
+              <p className="text-[10px] text-zinc-600 font-sans font-light mt-0.5">
                 {childrenCount} {childrenCount === 1 ? "Child" : "Children"}
               </p>
             </div>
@@ -109,12 +109,17 @@ export function BookingSummaryCard({
         </div>
 
         <div className="pt-2 border-t border-zinc-100 space-y-3 text-xs font-sans">
-          <div className="flex justify-between items-center text-zinc-500">
+          <div className="flex justify-between items-center text-zinc-600">
             <span>Room Rate ({totalNights} {totalNights === 1 ? "Night" : "Nights"})</span>
-            <span className="font-medium text-zinc-800">₱{baseSubtotal.toLocaleString()}</span>
+            <span className="font-medium text-zinc-900">₱{baseSubtotal.toLocaleString()}</span>
           </div>
-          <div className="flex justify-between items-center text-zinc-500">
-            <span>Taxes & Fees Included</span>
+          <div className="flex justify-between items-center text-zinc-600">
+            <span>Inclusions</span>
+            <span className="font-medium text-zinc-800">Wi-Fi, Pool &amp; Taxes</span>
+          </div>
+          <div className="flex justify-between items-center text-zinc-600">
+            <span>Check-in / Check-out</span>
+            <span className="font-medium text-zinc-800">2:00 PM / 12:00 PM</span>
           </div>
           <div className="pt-5 border-t border-zinc-200 flex justify-between items-baseline">
             <span className="text-xs font-bold uppercase tracking-[0.15em] text-zinc-900">Total Invoice</span>

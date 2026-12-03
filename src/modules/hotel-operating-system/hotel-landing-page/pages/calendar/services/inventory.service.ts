@@ -9,9 +9,11 @@ import { getLockedReservationIds } from "../../booking/services/booking.service"
  */
 export async function getMonthlyInventory(year: number, month: number, adults: number = 2, children: number = 0) {
   try {
-    // 1. Calculate the start and end string metrics for the requested month window
-    const startDate = new Date(year, month, 1).toISOString().split("T")[0];
-    const endDate = new Date(year, month + 1, 1).toISOString().split("T")[0];
+    // 1. Calculate the 2-month window (leftMonth + rightMonth) without UTC timezone shift
+    const pad2 = (n: number) => String(n).padStart(2, "0");
+    const startDate = `${year}-${pad2(month + 1)}-01`;
+    const endMonthObj = new Date(Date.UTC(year, month + 2, 1));
+    const endDate = `${endMonthObj.getUTCFullYear()}-${pad2(endMonthObj.getUTCMonth() + 1)}-01`;
 
     // 2. Fetch all physical rooms whose parent room type can accommodate the guest count
     const eligibleRooms = await directus.request(

@@ -20,7 +20,7 @@ export default async function BookingPage() {
   const rooms = await getRoomsService();
   
   return (
-    <main className={`${dmSans.className} min-h-screen bg-white flex flex-col`}>
+    <div className={`${dmSans.className} min-h-screen bg-white flex flex-col`}>
       <NavBar />
       <div className="pt-28 pb-20 flex-grow">
         <Suspense fallback={<div className="text-center py-20 text-sm text-zinc-500">Loading booking interface...</div>}>
@@ -28,6 +28,6 @@ export default async function BookingPage() {
         </Suspense>
       </div>
       <Footer />
-    </main>
+    </div>
   );
 }

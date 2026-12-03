@@ -1,8 +1,14 @@
 import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
+import { z } from 'zod';
 import { decodeJwtPayload, COOKIE_NAME } from '@/lib/auth-utils';
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL || process.env.API_BASE_URL;
+
+const patchTaskSchema = z.object({
+    status: z.enum(['Pending', 'In Progress', 'Inspecting', 'Completed']),
+    start_time: z.string().trim().max(64).optional(),
+});
 
 export async function PATCH(request: Request, context: { params: Promise<{ id: string }> }) {
     try {
@@ -28,13 +34,27 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
         const cookieStore = await cookies();
         const token = cookieStore.get(COOKIE_NAME)?.value;
         const payload = token ? decodeJwtPayload(token) : null;
-        if (!payload?.sub) {
+        if (!payload?.sub || (typeof payload.exp === 'number' && payload.exp * 1000 < Date.now())) {
             return NextResponse.json({ error: 'Unauthorized.' }, { status: 401 });
         }
         const userId = parseInt(payload.sub, 10);
 
-        const body = await request.json();
-        const { status, start_time: bodyStartTime } = body;
+        let rawBody: unknown;
+        try {
+            rawBody = await request.json();
+        } catch {
+            return NextResponse.json({ error: 'Invalid JSON body.' }, { status: 400 });
+        }
+
+        const parsed = patchTaskSchema.safeParse(rawBody);
+        if (!parsed.success) {
+            return NextResponse.json(
+                { error: 'Invalid task update payload.', issues: parsed.error.flatten().fieldErrors },
+                { status: 400 }
+            );
+        }
+
+        const { status, start_time: bodyStartTime } = parsed.data;
 
         const staticToken = process.env.DIRECTUS_STATIC_TOKEN;
         const headers: Record<string, string> = {

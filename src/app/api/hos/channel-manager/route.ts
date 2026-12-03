@@ -136,9 +136,11 @@ export async function GET() {
 
 export async function POST(request: Request) {
   const auth = await getAuthActor();
-  if (!auth.authenticated) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const webhookSecret = process.env.CHANNEL_WEBHOOK_SECRET;
+  const providedSecret = request.headers.get("x-webhook-secret");
+  const hasValidWebhookSecret = Boolean(
+    webhookSecret && providedSecret && providedSecret === webhookSecret
+  );
 
   let body: unknown;
   try {
@@ -156,6 +158,9 @@ export async function POST(request: Request) {
   }
 
   const input = parsed.data;
+  if (!auth.authenticated && !(input.action === "ingest_webhook" && hasValidWebhookSecret)) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
   const store = getChannelStore();
   const actorLabel = `${input.role} (${auth.actorName})`;
   const [liveChannels, liveLogs] = await Promise.all([

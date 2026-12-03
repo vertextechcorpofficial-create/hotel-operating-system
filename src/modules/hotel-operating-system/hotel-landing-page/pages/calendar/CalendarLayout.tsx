@@ -19,6 +19,7 @@ import { MonthPane } from "./components/MonthPane";
 import { formatDisplayDate } from "./utils/utils";
 import { getMonthlyInventory } from "./services/inventory.service";
 import { CalendarRoom, FlatInventoryLookup } from "./types/types";
+import { BookingStepper } from "../../components/BookingStepper";
 
 
 export function CalendarLayout({ rooms = [] }: { rooms?: CalendarRoom[] }) {
@@ -221,11 +222,12 @@ export function CalendarLayout({ rooms = [] }: { rooms?: CalendarRoom[] }) {
 
   return (
     <div className="max-w-[1400px] mx-auto px-4 sm:px-6 py-6 font-sans">
+      <BookingStepper currentStep={2} />
       <div className="mb-8">
         <h1 className="text-3xl sm:text-4xl font-serif font-normal tracking-tight text-zinc-900">
           Availability Calendar
         </h1>
-        <p className="text-[13px] text-zinc-400 mt-2 max-w-lg font-light leading-relaxed tracking-wide">
+        <p className="text-[13px] text-zinc-600 mt-2 max-w-lg font-light leading-relaxed tracking-wide">
           Select check-in and check-out dates to view real-time room availability metrics across the resort.
         </p>
       </div>
@@ -255,6 +257,8 @@ export function CalendarLayout({ rooms = [] }: { rooms?: CalendarRoom[] }) {
         <div className="xl:col-span-8 bg-white border border-zinc-200 rounded-sm overflow-hidden">
           <div className="flex items-center justify-between px-6 py-4 border-b border-zinc-100">
             <button
+              type="button"
+              aria-label="Previous month"
               onClick={() => navigateMonths("prev")}
               className="p-2 rounded-sm border border-zinc-200 hover:bg-zinc-50 text-zinc-600 transition-colors cursor-pointer"
             >
@@ -263,11 +267,13 @@ export function CalendarLayout({ rooms = [] }: { rooms?: CalendarRoom[] }) {
 
             <div className="flex items-center gap-4 text-xs font-bold uppercase tracking-widest text-zinc-800">
               <span>{leftMonth.toLocaleString("en-US", { month: "short", year: "numeric" })}</span>
-              <span className="text-zinc-300 font-normal">—</span>
+              <span className="text-zinc-400 font-normal">—</span>
               <span>{rightMonth.toLocaleString("en-US", { month: "short", year: "numeric" })}</span>
             </div>
 
             <button
+              type="button"
+              aria-label="Next month"
               onClick={() => navigateMonths("next")}
               className="p-2 rounded-sm border border-zinc-200 hover:bg-zinc-50 text-zinc-600 transition-colors cursor-pointer"
             >
@@ -305,7 +311,7 @@ export function CalendarLayout({ rooms = [] }: { rooms?: CalendarRoom[] }) {
             </div>
           </div>
 
-          <div className="px-6 py-4 border-t border-zinc-100 flex flex-wrap gap-5 text-[10px] font-bold uppercase tracking-wider text-zinc-400 bg-zinc-50/50">
+          <div className="px-6 py-4 border-t border-zinc-100 flex flex-wrap gap-5 text-[10px] font-bold uppercase tracking-wider text-zinc-600 bg-zinc-50/50">
             <span className="flex items-center gap-2">
               <span className="w-1.5 h-1.5 bg-emerald-500 shrink-0" />
               Available
@@ -369,21 +375,22 @@ export function CalendarLayout({ rooms = [] }: { rooms?: CalendarRoom[] }) {
               <div className="p-4 flex items-center justify-between">
                 <div className="flex flex-col">
                   <div className="flex items-center gap-2">
-                    <Users size={13} className="text-zinc-400" />
+                    <Users size={13} className="text-zinc-500" />
                     <span className="text-xs font-bold uppercase tracking-wider text-zinc-700">
                       Adults
                     </span>
                   </div>
-                  <span className="text-[10px] text-zinc-400 font-light mt-0.5">
+                  <span className="text-[10px] text-zinc-600 font-light mt-0.5">
                     Max Allowed: {capacityCeilings.maxAdults}
                   </span>
                 </div>
                 <div className="flex items-center border border-zinc-200 rounded-sm overflow-hidden bg-white">
                   <button
                     type="button"
+                    aria-label="Decrease adults"
                     onClick={() => handleAdultsChange(-1)}
                     disabled={adultsCount <= 1}
-                    className="px-2.5 py-1.5 hover:bg-zinc-50 text-zinc-500 disabled:opacity-30 transition-colors cursor-pointer"
+                    className="px-2.5 py-1.5 hover:bg-zinc-50 text-zinc-600 disabled:opacity-30 transition-colors cursor-pointer"
                   >
                     <Minus size={11} strokeWidth={3} />
                   </button>
@@ -392,9 +399,10 @@ export function CalendarLayout({ rooms = [] }: { rooms?: CalendarRoom[] }) {
                   </span>
                   <button
                     type="button"
+                    aria-label="Increase adults"
                     onClick={() => handleAdultsChange(1)}
                     disabled={adultsCount >= capacityCeilings.maxAdults}
-                    className="px-2.5 py-1.5 hover:bg-zinc-50 text-zinc-500 disabled:opacity-30 transition-colors cursor-pointer"
+                    className="px-2.5 py-1.5 hover:bg-zinc-50 text-zinc-600 disabled:opacity-30 transition-colors cursor-pointer"
                   >
                     <Plus size={11} strokeWidth={3} />
                   </button>
@@ -404,21 +412,22 @@ export function CalendarLayout({ rooms = [] }: { rooms?: CalendarRoom[] }) {
               <div className="p-4 flex items-center justify-between">
                 <div className="flex flex-col">
                   <div className="flex items-center gap-2">
-                    <Users size={13} className="text-zinc-400" />
+                    <Users size={13} className="text-zinc-500" />
                     <span className="text-xs font-bold uppercase tracking-wider text-zinc-700">
                       Children
                     </span>
                   </div>
-                  <span className="text-[10px] text-zinc-400 font-light mt-0.5">
+                  <span className="text-[10px] text-zinc-600 font-light mt-0.5">
                     Max Allowed: {capacityCeilings.maxChildren}
                   </span>
                 </div>
                 <div className="flex items-center border border-zinc-200 rounded-sm overflow-hidden bg-white">
                   <button
                     type="button"
+                    aria-label="Decrease children"
                     onClick={() => handleChildrenChange(-1)}
                     disabled={childrenCount <= 0}
-                    className="px-2.5 py-1.5 hover:bg-zinc-50 text-zinc-500 disabled:opacity-30 transition-colors cursor-pointer"
+                    className="px-2.5 py-1.5 hover:bg-zinc-50 text-zinc-600 disabled:opacity-30 transition-colors cursor-pointer"
                   >
                     <Minus size={11} strokeWidth={3} />
                   </button>
@@ -427,9 +436,10 @@ export function CalendarLayout({ rooms = [] }: { rooms?: CalendarRoom[] }) {
                   </span>
                   <button
                     type="button"
+                    aria-label="Increase children"
                     onClick={() => handleChildrenChange(1)}
                     disabled={childrenCount >= capacityCeilings.maxChildren}
-                    className="px-2.5 py-1.5 hover:bg-zinc-50 text-zinc-500 disabled:opacity-30 transition-colors cursor-pointer"
+                    className="px-2.5 py-1.5 hover:bg-zinc-50 text-zinc-600 disabled:opacity-30 transition-colors cursor-pointer"
                   >
                     <Plus size={11} strokeWidth={3} />
                   </button>

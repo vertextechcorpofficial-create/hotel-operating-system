@@ -10,6 +10,10 @@ import {
   SlidersHorizontal,
   Check,
   ArrowRight,
+  ChevronLeft,
+  ChevronRight,
+  Maximize2,
+  X,
 } from "lucide-react";
 import {
   Drawer,
@@ -20,6 +24,7 @@ import {
 } from "@/components/ui/drawer";
 import { RoomData } from "../home/types/room.types";
 import { getRoomTypesAvailability } from "../booking/services/booking.service";
+import { BookingStepper } from "../../components/BookingStepper";
 
 function formatDisplayDate(iso: string): string {
   const [y, m, d] = iso.split("-").map(Number);
@@ -35,12 +40,32 @@ interface AllRoomsGridProps {
   initialRooms: RoomData[];
 }
 
+type CapacityTier = "all" | "couple" | "family" | "group";
+type FeatureFilter = "all" | "king" | "queen_twin" | "balcony_pool";
+
+const CAPACITY_TIERS: Array<{ id: CapacityTier; label: string }> = [
+  { id: "all", label: "All Party Sizes" },
+  { id: "couple", label: "Solo / Couple (1–2)" },
+  { id: "family", label: "Family (3–4)" },
+  { id: "group", label: "Suites & Groups (5+)" },
+];
+
+const FEATURE_FILTERS: Array<{ id: FeatureFilter; label: string }> = [
+  { id: "all", label: "All Beds & Perks" },
+  { id: "king", label: "King Bed" },
+  { id: "queen_twin", label: "Queen / Twin" },
+  { id: "balcony_pool", label: "Balcony / Pool" },
+];
+
 function AllRoomsGridInner({ initialRooms }: AllRoomsGridProps) {
   const searchParams = useSearchParams();
   const router = useRouter();
 
   const [rooms] = useState<RoomData[]>(initialRooms);
   const [activeCategory, setActiveCategory] = useState(searchParams.get("badge") || "All");
+  const [capacityTier, setCapacityTier] = useState<CapacityTier>("all");
+  const [featureFilter, setFeatureFilter] = useState<FeatureFilter>("all");
+  const [quickViewRoomId, setQuickViewRoomId] = useState<number | null>(null);
 
   const existingRoomIdsRaw =
     searchParams.get("roomIds") || searchParams.get("roomId") || "";
@@ -105,15 +130,43 @@ function AllRoomsGridInner({ initialRooms }: AllRoomsGridProps) {
       room.name.toLowerCase().includes(searchQuery) ||
       (room.badge || "").toLowerCase().includes(searchQuery);
     
-    // Fallbacks if data doesn't explicitly have maxAdults, default to true
+    // Fallbacks if data doesn't explicitly have maxAdults, default to 2
     const roomAdults = room.maxAdults || 2;
     const roomChildren = room.maxChildren || 0;
-    
-    // Capacity logic: strict check or total sum check
-    const matchCapacity = (roomAdults + roomChildren) >= guestCount;
 
-    return matchCategory && matchSearch && matchCapacity;
+    // Adult capacity must accommodate adultsCount; total capacity covers adults + children
+    const totalRoomCap = roomAdults + roomChildren;
+    const matchCapacity =
+      roomAdults >= adultsCount && totalRoomCap >= guestCount;
+
+    const matchTier =
+      capacityTier === "all" ||
+      (capacityTier === "couple" && totalRoomCap <= 2) ||
+      (capacityTier === "family" && totalRoomCap >= 3 && totalRoomCap <= 4) ||
+      (capacityTier === "group" && totalRoomCap >= 5);
+
+    const bedLower = (room.bed || "").toLowerCase();
+    const amenitiesLower = (room.amenities || []).join(" ").toLowerCase();
+    const nameLower = room.name.toLowerCase();
+    const matchFeature =
+      featureFilter === "all" ||
+      (featureFilter === "king" && bedLower.includes("king")) ||
+      (featureFilter === "queen_twin" &&
+        (bedLower.includes("queen") || bedLower.includes("twin"))) ||
+      (featureFilter === "balcony_pool" &&
+        (amenitiesLower.includes("balcony") ||
+          amenitiesLower.includes("pool") ||
+          nameLower.includes("pool")));
+
+    return matchCategory && matchSearch && matchCapacity && matchTier && matchFeature;
   });
+
+  const quickViewIndex =
+    quickViewRoomId !== null
+      ? filteredRooms.findIndex((r) => r.id === quickViewRoomId)
+      : -1;
+  const quickViewRoom =
+    quickViewIndex >= 0 ? filteredRooms[quickViewIndex] : null;
 
   // Navigate straight to the detail page while keeping selection parameters intact
   const viewRoomDetails = (id: number) => {
@@ -123,6 +176,7 @@ function AllRoomsGridInner({ initialRooms }: AllRoomsGridProps) {
 
   return (
     <div className="max-w-[1300px] mx-auto px-6">
+      <BookingStepper currentStep={1} />
       {/* Persistent Stay Dates Bar (Desktop - Balanced Editorial Layout) */}
       {checkinStr && checkoutStr && (
         <div className="hidden lg:flex relative mb-12 border-y border-neutral-200 py-5 items-center justify-between gap-8 transition-all">
@@ -335,19 +389,57 @@ function AllRoomsGridInner({ initialRooms }: AllRoomsGridProps) {
         </div>
       </div>
 
-      {/* Category Pills — Clean Layout Style */}
-      <div className="flex flex-wrap items-center gap-2 mb-10 pb-2">
-        {categories.map((category) => (
+      {/* Category & Capacity-Tier Pills */}
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-10 pb-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {categories.map((category) => (
+            <button
+              key={category}
+              type="button"
+              onClick={() => setActiveCategory(category)}
+              className={`px-4 py-2 rounded-sm text-[11px] font-bold uppercase tracking-wider transition-all cursor-pointer border ${
+                activeCategory === category
+                  ? "bg-zinc-950 text-white border-zinc-950"
+                  : "bg-white hover:bg-zinc-50 text-zinc-700 border-zinc-200"
+              }`}
+            >
+              {category}
+            </button>
+          ))}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          {CAPACITY_TIERS.map((tier) => (
+            <button
+              key={tier.id}
+              type="button"
+              onClick={() => setCapacityTier(tier.id)}
+              className={`px-3 py-1.5 rounded-sm text-[11px] font-semibold transition-all cursor-pointer border ${
+                capacityTier === tier.id
+                  ? "bg-zinc-800 text-white border-zinc-800"
+                  : "bg-zinc-50 hover:bg-zinc-100 text-zinc-700 border-zinc-200"
+              }`}
+            >
+              {tier.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Bed & Perk Filter Chips */}
+      <div className="flex flex-wrap items-center gap-2 -mt-6 mb-8">
+        {FEATURE_FILTERS.map((feat) => (
           <button
-            key={category}
-            onClick={() => setActiveCategory(category)}
-            className={`px-4 py-2 rounded-sm text-[11px] font-bold uppercase tracking-wider transition-all cursor-pointer border ${
-              activeCategory === category
+            key={feat.id}
+            type="button"
+            onClick={() => setFeatureFilter(feat.id)}
+            className={`px-3 py-1 rounded-full text-[11px] font-medium transition-all cursor-pointer border ${
+              featureFilter === feat.id
                 ? "bg-zinc-950 text-white border-zinc-950"
-                : "bg-white hover:bg-zinc-50 text-zinc-500 border-zinc-200"
+                : "bg-white hover:bg-zinc-50 text-zinc-700 border-zinc-200"
             }`}
           >
-            {category}
+            {feat.label}
           </button>
         ))}
       </div>
@@ -409,23 +501,23 @@ function AllRoomsGridInner({ initialRooms }: AllRoomsGridProps) {
                   </div>
 
                   {/* Spec Row Details */}
-                  <div className="flex items-center gap-3 text-[11px] text-zinc-400 font-sans tracking-wide pt-0.5">
+                  <div className="flex items-center gap-3 text-[11px] text-zinc-600 font-sans tracking-wide pt-0.5">
                     <div className="flex items-center gap-1">
-                      <BedDouble size={12} className="text-zinc-300" />
+                      <BedDouble size={12} className="text-zinc-500" />
                       <span>{room.bed}</span>
                     </div>
-                    <span className="text-zinc-200">|</span>
+                    <span className="text-zinc-300">|</span>
                     <div className="flex items-center gap-1">
-                      <Users size={11} className="text-zinc-300" />
+                      <Users size={11} className="text-zinc-500" />
                       <span>{room.maxAdults} Adults, {room.maxChildren} Children</span>
                     </div>
                   </div>
                 </div>
 
                 {/* Card Ledger Action Footer */}
-                <div className="pt-4 mt-5 border-t border-zinc-100 flex items-center justify-between gap-4">
+                <div className="pt-4 mt-5 border-t border-zinc-100 flex items-center justify-between gap-2">
                   <div>
-                    <span className="text-[9px] font-bold uppercase tracking-wider text-zinc-400 block mb-0.5">
+                    <span className="text-[9px] font-bold uppercase tracking-wider text-zinc-600 block mb-0.5">
                       Base Rate / Night
                     </span>
                     <span className="text-sm font-bold text-zinc-950">
@@ -433,22 +525,184 @@ function AllRoomsGridInner({ initialRooms }: AllRoomsGridProps) {
                     </span>
                   </div>
 
-                  <span className={`px-3.5 py-2 text-[10px] font-bold uppercase tracking-[0.15em] transition-all duration-200 rounded-sm flex items-center gap-1.5
-                    ${isAlreadySelected 
-                      ? "bg-zinc-100 text-zinc-400 border border-zinc-200" 
-                      : !isAvailable
-                      ? "bg-zinc-200 text-zinc-400 border border-zinc-200 cursor-not-allowed"
-                      : "bg-zinc-950 text-white hover:bg-black"
-                    }`}
-                  >
-                    {isAlreadySelected ? "Selected" : !isAvailable ? "Fully Booked" : "Reserve"}
-                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setQuickViewRoomId(room.id);
+                      }}
+                      className="px-2.5 py-2 text-[10px] font-bold uppercase tracking-wider rounded-sm border border-zinc-200 text-zinc-700 hover:bg-zinc-50 hover:border-zinc-400 transition-colors cursor-pointer"
+                    >
+                      Quick View
+                    </button>
+                    <span className={`px-3.5 py-2 text-[10px] font-bold uppercase tracking-[0.15em] transition-all duration-200 rounded-sm flex items-center gap-1.5
+                      ${isAlreadySelected 
+                        ? "bg-zinc-100 text-zinc-700 border border-zinc-300" 
+                        : !isAvailable
+                        ? "bg-zinc-200 text-zinc-600 border border-zinc-200 cursor-not-allowed"
+                        : "bg-zinc-950 text-white hover:bg-black"
+                      }`}
+                    >
+                      {isAlreadySelected ? "Selected" : !isAvailable ? "Fully Booked" : "Reserve"}
+                    </span>
+                  </div>
                 </div>
               </div>
             </div>
           );
         })}
       </div>
+
+      {/* Quick-View Room Modal */}
+      {quickViewRoom && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Quick view: ${quickViewRoom.name}`}
+          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => setQuickViewRoomId(null)}
+        >
+          <div
+            className="bg-white rounded-sm border border-zinc-200 max-w-3xl w-full max-h-[90vh] overflow-y-auto shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between px-5 py-3.5 border-b border-zinc-100">
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  aria-label="Previous room"
+                  disabled={filteredRooms.length <= 1}
+                  onClick={() => {
+                    const prevIdx =
+                      (quickViewIndex - 1 + filteredRooms.length) %
+                      filteredRooms.length;
+                    setQuickViewRoomId(filteredRooms[prevIdx].id);
+                  }}
+                  className="p-1.5 rounded-sm border border-zinc-200 text-zinc-700 hover:bg-zinc-50 disabled:opacity-40 cursor-pointer"
+                >
+                  <ChevronLeft size={14} />
+                </button>
+                <button
+                  type="button"
+                  aria-label="Next room"
+                  disabled={filteredRooms.length <= 1}
+                  onClick={() => {
+                    const nextIdx = (quickViewIndex + 1) % filteredRooms.length;
+                    setQuickViewRoomId(filteredRooms[nextIdx].id);
+                  }}
+                  className="p-1.5 rounded-sm border border-zinc-200 text-zinc-700 hover:bg-zinc-50 disabled:opacity-40 cursor-pointer"
+                >
+                  <ChevronRight size={14} />
+                </button>
+                <span className="text-[11px] font-semibold text-zinc-600 ml-1">
+                  {quickViewIndex + 1} of {filteredRooms.length}
+                </span>
+              </div>
+              <button
+                type="button"
+                aria-label="Close quick view"
+                onClick={() => setQuickViewRoomId(null)}
+                className="p-1.5 rounded-sm border border-zinc-200 text-zinc-700 hover:bg-zinc-50 cursor-pointer"
+              >
+                <X size={15} />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 p-6">
+              <div className="relative aspect-[4/3] bg-zinc-100 rounded-sm overflow-hidden border border-zinc-200">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={quickViewRoom.image}
+                  alt={quickViewRoom.name}
+                  className="w-full h-full object-cover"
+                />
+                {quickViewRoom.badge && (
+                  <span className="absolute top-3 left-3 text-[10px] font-bold uppercase tracking-wider bg-zinc-950 text-white px-2.5 py-1 rounded-sm">
+                    {quickViewRoom.badge}
+                  </span>
+                )}
+              </div>
+
+              <div className="flex flex-col justify-between gap-4">
+                <div>
+                  <div className="flex items-start justify-between gap-3">
+                    <h2 className="font-serif text-2xl text-zinc-900 leading-tight">
+                      {quickViewRoom.name}
+                    </h2>
+                    <span className="text-xs font-bold text-zinc-800 bg-zinc-100 px-2 py-1 rounded-sm shrink-0">
+                      ★ {quickViewRoom.rating}
+                    </span>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-3 text-xs text-zinc-600 mt-3">
+                    <span className="inline-flex items-center gap-1">
+                      <BedDouble size={13} /> {quickViewRoom.bed}
+                    </span>
+                    <span className="inline-flex items-center gap-1">
+                      <Users size={13} /> {quickViewRoom.maxAdults ?? 2} Adults,{" "}
+                      {quickViewRoom.maxChildren ?? 0} Children
+                    </span>
+                    {quickViewRoom.sqm && (
+                      <span className="inline-flex items-center gap-1">
+                        <Maximize2 size={12} /> {quickViewRoom.sqm}
+                      </span>
+                    )}
+                  </div>
+
+                  {quickViewRoom.description && (
+                    <p className="text-xs text-zinc-600 leading-relaxed mt-3">
+                      {quickViewRoom.description}
+                    </p>
+                  )}
+
+                  {quickViewRoom.amenities?.length > 0 && (
+                    <div className="mt-4">
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-600 block mb-2">
+                        Included Amenities
+                      </span>
+                      <div className="flex flex-wrap gap-1.5">
+                        {quickViewRoom.amenities.slice(0, 8).map((item) => (
+                          <span
+                            key={item}
+                            className="text-[11px] bg-zinc-50 border border-zinc-200 text-zinc-700 px-2 py-0.5 rounded-sm"
+                          >
+                            {item}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                <div className="pt-4 border-t border-zinc-100 flex items-center justify-between gap-3">
+                  <div>
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-600 block">
+                      Rate / Night
+                    </span>
+                    <span className="text-lg font-bold text-zinc-950">
+                      ₱{quickViewRoom.price.toLocaleString()}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const targetId = quickViewRoom.id;
+                        setQuickViewRoomId(null);
+                        viewRoomDetails(targetId);
+                      }}
+                      className="px-4 py-2.5 bg-zinc-950 hover:bg-black text-white text-[11px] font-bold uppercase tracking-wider rounded-sm cursor-pointer transition-colors"
+                    >
+                      View Full Details & Reserve
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Dynamic Native Mobile Spacer Area */}
       <div className="h-28 lg:hidden" />

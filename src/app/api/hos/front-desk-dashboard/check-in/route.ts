@@ -1,33 +1,55 @@
 import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
+import { z } from 'zod';
 import { decodeJwtPayload, COOKIE_NAME } from '@/lib/auth-utils';
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL || process.env.API_BASE_URL;
 
+async function requireStaffUserId(): Promise<number | null> {
+    const cookieStore = await cookies();
+    const token = cookieStore.get(COOKIE_NAME)?.value;
+    if (!token) return null;
+    const payload = decodeJwtPayload(token);
+    if (!payload?.sub) return null;
+    if (typeof payload.exp === 'number' && payload.exp * 1000 < Date.now()) return null;
+    const parsed = parseInt(String(payload.sub), 10);
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
+}
+
+const checkInSchema = z.object({
+    reservationId: z.coerce.number().int().positive(),
+    roomId: z.coerce.number().int().positive(),
+    depositAmount: z.coerce.number().finite().positive().max(10_000_000),
+    depositMethod: z.string().trim().min(1).max(80),
+});
+
 export async function POST(request: Request) {
     try {
+        const userId = await requireStaffUserId();
+        if (!userId) {
+            return NextResponse.json({ error: 'Unauthorized.' }, { status: 401 });
+        }
+
         if (!API_BASE_URL) {
             return NextResponse.json({ error: 'Missing API configuration.' }, { status: 500 });
         }
 
-        const cookieStore = await cookies();
-        const token = cookieStore.get(COOKIE_NAME)?.value;
-        let userId = null;
-        if (token) {
-            const payload = decodeJwtPayload(token);
-            if (payload && payload.sub) userId = parseInt(payload.sub, 10);
+        let rawBody: unknown;
+        try {
+            rawBody = await request.json();
+        } catch {
+            return NextResponse.json({ error: 'Invalid JSON body.' }, { status: 400 });
         }
 
-        const { reservationId, roomId, depositAmount, depositMethod } = await request.json();
-
-        if (!reservationId || !roomId) {
-            return NextResponse.json({ error: 'reservationId and roomId are required.' }, { status: 400 });
+        const parsed = checkInSchema.safeParse(rawBody);
+        if (!parsed.success) {
+            return NextResponse.json(
+                { error: 'Invalid check-in payload.', issues: parsed.error.flatten().fieldErrors },
+                { status: 400 }
+            );
         }
 
-        const parsedDeposit = parseFloat(depositAmount);
-        if (!depositAmount || isNaN(parsedDeposit) || parsedDeposit <= 0 || !depositMethod) {
-            return NextResponse.json({ error: 'A valid positive incidental deposit amount and method are required.' }, { status: 400 });
-        }
+        const { reservationId, roomId, depositAmount: parsedDeposit, depositMethod } = parsed.data;
 
         const staticToken = process.env.DIRECTUS_STATIC_TOKEN;
         const headers: Record<string, string> = {

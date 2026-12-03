@@ -128,14 +128,20 @@ export function NavBar() {
               </div>
             </form>
 
-            <div className="hidden sm:flex items-center gap-[18px]">
-              <div className="flex items-center gap-1.5 select-none">
+            <div className="hidden sm:flex items-center gap-[14px]">
+              <div className="hidden xl:flex items-center gap-1.5 select-none">
                 <Globe size={16} strokeWidth={1.8} className="text-neutral-700" />
                 <span className="text-sm text-neutral-700">EN</span>
               </div>
               <Link
+                href="/hotel-landing-page/availability"
+                className="rounded-[8px] px-3.5 py-2 text-sm font-semibold whitespace-nowrap border border-neutral-900 text-neutral-900 hover:bg-neutral-900 hover:text-white transition-colors"
+              >
+                Book Now
+              </Link>
+              <Link
                 href="/hotel-landing-page/login"
-                className="text-sm font-normal text-neutral-600 hover:text-black transition-colors"
+                className="text-sm font-normal text-neutral-700 hover:text-black transition-colors whitespace-nowrap"
               >
                 Log In
               </Link>

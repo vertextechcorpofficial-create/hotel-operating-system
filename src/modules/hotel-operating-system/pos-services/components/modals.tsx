@@ -136,9 +136,9 @@ export function CatalogItemModal({
   const [category, setCategory] = useState<PosCategory>(
     editItem?.category || "Room Service Meals"
   );
-  const [price, setPrice] = useState(editItem?.price ?? 350);
+  const [price, setPrice] = useState<number | "">(editItem?.price ?? 350);
   const [tracked, setTracked] = useState(editItem?.tracked ?? true);
-  const [stock, setStock] = useState(editItem?.stock ?? 20);
+  const [stock, setStock] = useState<number | "">(editItem?.stock ?? 20);
   const [active, setActive] = useState(editItem?.active ?? true);
 
   if (!open) return null;
@@ -172,9 +172,9 @@ export function CatalogItemModal({
               editSku: editItem?.sku,
               name,
               category,
-              price: Number(price),
+              price: Math.max(1, Number(price) || 1),
               tracked,
-              stock: tracked ? Number(stock) : null,
+              stock: tracked ? Math.max(0, Number(stock) || 0) : null,
               active,
             });
           }}
@@ -221,7 +221,9 @@ export function CatalogItemModal({
                 required
                 min={1}
                 value={price}
-                onChange={(e) => setPrice(Number(e.target.value))}
+                onChange={(e) =>
+                  setPrice(e.target.value === "" ? "" : Number(e.target.value))
+                }
                 className="w-full rounded-lg border border-border bg-background text-foreground px-3 py-2 font-semibold focus:outline-none focus:border-[#1a68ff]"
               />
             </div>
@@ -247,7 +249,9 @@ export function CatalogItemModal({
                   type="number"
                   min={0}
                   value={stock}
-                  onChange={(e) => setStock(Number(e.target.value))}
+                  onChange={(e) =>
+                    setStock(e.target.value === "" ? "" : Number(e.target.value))
+                  }
                   className="w-full rounded-lg border border-border bg-background text-foreground px-3 py-2 focus:outline-none focus:border-[#1a68ff]"
                 />
               </div>

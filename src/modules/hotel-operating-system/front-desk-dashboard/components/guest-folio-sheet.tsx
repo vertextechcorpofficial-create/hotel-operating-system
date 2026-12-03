@@ -28,7 +28,10 @@ import {
     CreditCard,
     Loader2,
     AlertTriangle,
+    Download,
 } from "lucide-react";
+import jsPDF from "jspdf";
+import autoTable from "jspdf-autotable";
 
 interface ChargeItem {
     id: number;
@@ -241,6 +244,61 @@ export function GuestFolioSheet({
     );
 
     // Check-out with balance protection and deposit resolution
+    const handleExportFolioPdf = () => {
+        if (!reservationId) return;
+        const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
+        const fmt = (n: number) =>
+            `PHP ${n.toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+        doc.setFontSize(16);
+        doc.setFont("helvetica", "bold");
+        doc.text(`Guest Folio Statement — #${reservationId}`, 14, 18);
+
+        doc.setFontSize(10);
+        doc.setFont("helvetica", "normal");
+        doc.setTextColor(80);
+        doc.text(`Guest: ${guestName}   |   Room: ${roomNumber} (${roomTypeName})`, 14, 25);
+        doc.text(`Generated: ${new Date().toLocaleString("en-PH")}   |   Net Balance: ${fmt(balance)}`, 14, 30);
+        doc.setTextColor(0);
+
+        autoTable(doc, {
+            startY: 37,
+            head: [["Charge Date", "Type", "Description", "Amount"]],
+            body:
+                charges.length > 0
+                    ? charges.map((c) => [
+                          new Date(c.charge_date).toLocaleDateString("en-PH"),
+                          c.charge_type,
+                          c.description,
+                          fmt(parseFloat(String(c.amount)) || 0),
+                      ])
+                    : [["-", "No charges recorded", "-", fmt(0)]],
+            theme: "striped",
+            headStyles: { fillColor: [24, 24, 27] },
+        });
+
+        const afterChargesY = (doc as unknown as { lastAutoTable?: { finalY?: number } }).lastAutoTable?.finalY ?? 90;
+
+        autoTable(doc, {
+            startY: afterChargesY + 8,
+            head: [["Payment Date", "Method", "Reference / Notes", "Amount"]],
+            body:
+                payments.length > 0
+                    ? payments.map((p) => [
+                          new Date(p.payment_date).toLocaleDateString("en-PH"),
+                          p.payment_method,
+                          p.reference_number || p.notes || "-",
+                          fmt(parseFloat(String(p.amount)) || 0),
+                      ])
+                    : [["-", "No payments recorded", "-", fmt(0)]],
+            theme: "striped",
+            headStyles: { fillColor: [24, 24, 27] },
+        });
+
+        doc.save(`HOS_Guest_Folio_${reservationId}.pdf`);
+        toast.success(`Exported HOS_Guest_Folio_${reservationId}.pdf`);
+    };
+
     const handleFinalizeCheckout = async () => {
         if (!isBalanceClear) {
             toast.error("Outstanding balance must be ₱0.00 to finalize check-out.");
@@ -516,7 +574,16 @@ export function GuestFolioSheet({
                     </div>
 
                     {/* Footer */}
-                    <SheetFooter className="px-6 py-4 border-t gap-2 shrink-0">
+                    <SheetFooter className="px-6 py-4 border-t gap-2 shrink-0 flex-wrap">
+                        <Button
+                            variant="outline"
+                            className="rounded-xl border border-muted-foreground/20 hover:bg-muted/80 text-foreground flex items-center gap-1.5"
+                            onClick={handleExportFolioPdf}
+                            disabled={loading || !reservationId}
+                        >
+                            <Download className="h-4 w-4" />
+                            Export PDF
+                        </Button>
                         <Button
                             variant="outline"
                             className="flex-1 rounded-xl border border-muted-foreground/20 hover:bg-muted/80 text-foreground"

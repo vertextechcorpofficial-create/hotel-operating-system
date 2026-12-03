@@ -5,7 +5,9 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
-import { Clock, DoorOpen, DoorClosed, RotateCcw } from "lucide-react";
+import { Clock, DoorOpen, DoorClosed, RotateCcw, Download } from "lucide-react";
+import jsPDF from "jspdf";
+import autoTable from "jspdf-autotable";
 
 import { ShiftStatCards } from "./components/stat-cards";
 import { TransactionTable } from "./components/transaction-table";
@@ -113,6 +115,59 @@ export default function ShiftLedgerModule() {
         }
     };
 
+    const handleExportShiftPdf = () => {
+        const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
+        const fmt = (n: number) =>
+            `PHP ${n.toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+        const shiftLabel = activeShift ? `Shift #${activeShift.id}` : "No Active Shift";
+
+        doc.setFontSize(16);
+        doc.setFont("helvetica", "bold");
+        doc.text(`Shift Ledger Handover Report (${shiftLabel})`, 14, 18);
+
+        doc.setFontSize(10);
+        doc.setFont("helvetica", "normal");
+        doc.setTextColor(80);
+        doc.text(`Generated: ${new Date().toLocaleString("en-PH")}`, 14, 25);
+        doc.setTextColor(0);
+
+        autoTable(doc, {
+            startY: 32,
+            head: [["Shift Summary Metric", "Amount"]],
+            body: [
+                ["Starting Cash", fmt(activeShift ? parseFloat(String(activeShift.starting_cash)) || 0 : 0)],
+                ["Recognized Revenue", fmt(aggregates.recognizedRevenue)],
+                ["Held Liabilities / Deposits", fmt(aggregates.liabilities)],
+                ["Expected Cash Drawer", fmt(aggregates.expectedCash)],
+            ],
+            theme: "striped",
+            headStyles: { fillColor: [24, 24, 27] },
+        });
+
+        const afterSummaryY = (doc as unknown as { lastAutoTable?: { finalY?: number } }).lastAutoTable?.finalY ?? 75;
+
+        autoTable(doc, {
+            startY: afterSummaryY + 8,
+            head: [["Payment Time", "Reservation", "Method", "Status", "Amount"]],
+            body:
+                payments.length > 0
+                    ? payments.map((p) => [
+                          fmtTime(p.payment_date),
+                          `#${p.reservation_id}`,
+                          p.payment_method,
+                          p.status,
+                          fmt(parseFloat(String(p.amount)) || 0),
+                      ])
+                    : [["-", "No shift payments recorded", "-", "-", fmt(0)]],
+            theme: "striped",
+            headStyles: { fillColor: [24, 24, 27] },
+        });
+
+        const fileTag = activeShift ? `Shift_${activeShift.id}` : "Summary";
+        doc.save(`HOS_Shift_Ledger_${fileTag}.pdf`);
+        toast.success(`Exported HOS_Shift_Ledger_${fileTag}.pdf`);
+    };
+
     return (
         <div className="p-4 space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
             {/* Header */}
@@ -127,6 +182,16 @@ export default function ShiftLedgerModule() {
                     </div>
                 </div>
                 <div className="flex items-center gap-3">
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={handleExportShiftPdf}
+                        disabled={loading}
+                    >
+                        <Download className="h-4 w-4 mr-2" />
+                        Export PDF
+                    </Button>
+
                     <Button
                         variant="outline"
                         size="sm"

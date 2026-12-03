@@ -14,13 +14,13 @@ export const metadata = {
 
 export default function AmenitiesPage() {
   return (
-    <main className={`${dmSans.className} min-h-screen bg-white flex flex-col`}>
+    <div className={`${dmSans.className} min-h-screen bg-white flex flex-col`}>
       <NavBar />
       {/* Kept padding top (pt-28) consistent with your offers page layout context */}
       <div className="pt-28 pb-20 flex-grow">
         <AmenitiesView />
       </div>
       <Footer />
-    </main>
+    </div>
   );
 }

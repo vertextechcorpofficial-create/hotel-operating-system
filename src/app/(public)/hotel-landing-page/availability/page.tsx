@@ -21,12 +21,12 @@ export default async function AvailabilityPage() {
   );
   
   return (
-    <main className="min-h-screen bg-white flex flex-col">
+    <div className="min-h-screen bg-white flex flex-col">
       <NavBar />
       <div className="pt-24 pb-16 flex-grow">
         <Suspense 
           fallback = {
-            <div className="max-w-[1400px] mx-auto px-6 py-6 text-sm text-zinc-400">
+            <div className="max-w-[1400px] mx-auto px-6 py-6 text-sm text-zinc-600">
               Loading interactive calendar…
             </div>
           }
@@ -35,6 +35,6 @@ export default async function AvailabilityPage() {
         </Suspense>
       </div>
       <Footer />
-    </main>
+    </div>
   );
 }

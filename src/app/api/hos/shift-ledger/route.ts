@@ -1,8 +1,34 @@
 import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
+import { z } from 'zod';
 import { decodeJwtPayload, COOKIE_NAME } from '@/lib/auth-utils';
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL || process.env.API_BASE_URL;
+
+async function requireStaffUserId(): Promise<number | null> {
+    const cookieStore = await cookies();
+    const token = cookieStore.get(COOKIE_NAME)?.value;
+    if (!token) return null;
+    const payload = decodeJwtPayload(token);
+    if (!payload?.sub) return null;
+    if (typeof payload.exp === 'number' && payload.exp * 1000 < Date.now()) return null;
+    const parsed = parseInt(String(payload.sub), 10);
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
+}
+
+const shiftLedgerPostSchema = z.discriminatedUnion('action', [
+    z.object({
+        action: z.literal('open'),
+        starting_cash: z.coerce.number().finite().min(0).max(10_000_000),
+    }),
+    z.object({
+        action: z.literal('close'),
+        shiftId: z.coerce.number().int().positive(),
+        actual_cash: z.coerce.number().finite().min(0).max(10_000_000),
+        resolved_by: z.string().trim().max(120).optional(),
+        resolution_notes: z.string().trim().max(500).optional(),
+    }),
+]);
 
 /**
  * GET /api/hos/shift-ledger
@@ -12,16 +38,13 @@ const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL || process.env.API_BAS
  */
 export async function GET() {
     try {
-        if (!API_BASE_URL) {
-            return NextResponse.json({ error: 'Missing API configuration.' }, { status: 500 });
+        const userId = await requireStaffUserId();
+        if (!userId) {
+            return NextResponse.json({ error: 'Unauthorized.' }, { status: 401 });
         }
 
-        const cookieStore = await cookies();
-        const token = cookieStore.get(COOKIE_NAME)?.value;
-        let userId: number | null = null;
-        if (token) {
-            const payload = decodeJwtPayload(token);
-            if (payload && payload.sub) userId = parseInt(payload.sub, 10);
+        if (!API_BASE_URL) {
+            return NextResponse.json({ error: 'Missing API configuration.' }, { status: 500 });
         }
 
         const staticToken = process.env.DIRECTUS_STATIC_TOKEN;
@@ -175,16 +198,13 @@ export async function GET() {
  */
 export async function POST(request: Request) {
     try {
-        if (!API_BASE_URL) {
-            return NextResponse.json({ error: 'Missing API configuration.' }, { status: 500 });
+        const userId = await requireStaffUserId();
+        if (!userId) {
+            return NextResponse.json({ error: 'Unauthorized.' }, { status: 401 });
         }
 
-        const cookieStore = await cookies();
-        const token = cookieStore.get(COOKIE_NAME)?.value;
-        let userId: number | null = null;
-        if (token) {
-            const payload = decodeJwtPayload(token);
-            if (payload && payload.sub) userId = parseInt(payload.sub, 10);
+        if (!API_BASE_URL) {
+            return NextResponse.json({ error: 'Missing API configuration.' }, { status: 500 });
         }
 
         const staticToken = process.env.DIRECTUS_STATIC_TOKEN;
@@ -193,21 +213,26 @@ export async function POST(request: Request) {
             ...(staticToken ? { 'Authorization': `Bearer ${staticToken}` } : {}),
         };
 
-        const body = await request.json();
-        const { action } = body;
-
-        if (!action) {
-            return NextResponse.json({ error: 'action is required (open or close).' }, { status: 400 });
+        let rawBody: unknown;
+        try {
+            rawBody = await request.json();
+        } catch {
+            return NextResponse.json({ error: 'Invalid JSON body.' }, { status: 400 });
         }
 
-        // ---- OPEN SHIFT ----
-        if (action === 'open') {
-            const { starting_cash } = body;
-            const parsedStartingCash = parseFloat(starting_cash);
+        const parsed = shiftLedgerPostSchema.safeParse(rawBody);
+        if (!parsed.success) {
+            return NextResponse.json(
+                { error: 'Invalid shift ledger payload.', issues: parsed.error.flatten().fieldErrors },
+                { status: 400 }
+            );
+        }
 
-            if (starting_cash == null || isNaN(parsedStartingCash) || parsedStartingCash < 0) {
-                return NextResponse.json({ error: 'starting_cash must be a valid non-negative number.' }, { status: 400 });
-            }
+        const payloadData = parsed.data;
+
+        // ---- OPEN SHIFT ----
+        if (payloadData.action === 'open') {
+            const parsedStartingCash = payloadData.starting_cash;
 
             // Check for existing open shift
             const existingFilter = encodeURIComponent(JSON.stringify({ status: { _eq: 'Open' } }));
@@ -248,16 +273,7 @@ export async function POST(request: Request) {
         }
 
         // ---- CLOSE SHIFT ----
-        if (action === 'close') {
-            const { shiftId, actual_cash, resolved_by, resolution_notes } = body;
-
-            if (!shiftId) {
-                return NextResponse.json({ error: 'shiftId is required.' }, { status: 400 });
-            }
-            const actualCash = parseFloat(actual_cash);
-            if (actual_cash == null || isNaN(actualCash) || actualCash < 0) {
-                return NextResponse.json({ error: 'actual_cash must be a valid non-negative number.' }, { status: 400 });
-            }
+        const { shiftId, actual_cash: actualCash, resolved_by, resolution_notes } = payloadData;
 
             // Fetch shift on server and recompute expected_cash from shift payments
             const shiftLookupRes = await fetch(
@@ -329,9 +345,6 @@ export async function POST(request: Request) {
 
             const patched = await patchRes.json();
             return NextResponse.json({ success: true, data: patched.data, message: 'Shift closed successfully.' });
-        }
-
-        return NextResponse.json({ error: 'Invalid action. Must be "open" or "close".' }, { status: 400 });
     } catch (error) {
         console.error('Error in shift ledger operation:', error);
         return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });

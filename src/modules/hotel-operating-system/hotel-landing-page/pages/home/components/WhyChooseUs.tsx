@@ -34,8 +34,8 @@ export function WhyChooseUs() {
               <div className="text-4xl md:text-5xl font-light tracking-tight text-black mb-1">
                 1000+
               </div>
-              <div className="text-[13px] text-zinc-400 font-normal">
-                Experienced People
+              <div className="text-[13px] text-zinc-600 font-normal">
+                Hospitality Specialists
               </div>
             </div>
 
@@ -43,10 +43,10 @@ export function WhyChooseUs() {
 
             <div className="flex flex-col items-center lg:items-start">
               <div className="text-4xl md:text-5xl font-light tracking-tight text-black mb-1">
-                700+
+                640+
               </div>
-              <div className="text-[13px] text-zinc-400 font-normal">
-                Hotels in Indonesia
+              <div className="text-[13px] text-zinc-600 font-normal">
+                Verified Guest Stays
               </div>
             </div>
           </div>

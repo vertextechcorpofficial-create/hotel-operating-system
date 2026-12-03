@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useState, useEffect } from "react";
 import {
   Plane,
   Waves,
@@ -9,11 +9,46 @@ import {
   Wifi,
   Dumbbell,
   ArrowUpRight,
+  ChevronLeft,
+  ChevronRight,
 } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 
+const GALLERY_SLIDES = [
+  {
+    src: "/images/hotel/manila-bay-pool.jpg",
+    title: "Skyline Infinity Pool",
+    caption: "Golden-hour bayfront deck",
+  },
+  {
+    src: "/images/hotel/manila-suite-interior.jpg",
+    title: "Bayfront Suite Lounge",
+    caption: "Warm oak & floor-to-ceiling views",
+  },
+  {
+    src: "/images/hotel/manila-marble-bath.jpg",
+    title: "Travertine Bath Sanctuary",
+    caption: "Soaking tub & rain shower",
+  },
+  {
+    src: "/images/hotel/manila-bay-balcony.jpg",
+    title: "Private Sunset Terrace",
+    caption: "Manila Bay panoramic balcony",
+  },
+];
+
 export function HotelOverview() {
+  const [activeSlide, setActiveSlide] = useState(0);
+  const [isPaused, setIsPaused] = useState(false);
+
+  useEffect(() => {
+    if (isPaused) return;
+    const timer = setInterval(() => {
+      setActiveSlide((prev) => (prev + 1) % GALLERY_SLIDES.length);
+    }, 4500);
+    return () => clearInterval(timer);
+  }, [isPaused]);
   const stats = [
     { value: "48", label: "Luxury Rooms & Villas" },
     { value: "3", label: "Private Infinity Pools" },
@@ -25,12 +60,12 @@ export function HotelOverview() {
     {
       icon: <Plane size={18} className="text-zinc-800" />,
       label: "Airport Shuttle",
-      desc: "Complimentary luxury transport",
+      desc: "Direct NAIA Skyway transfers",
     },
     {
       icon: <Waves size={18} className="text-zinc-800" />,
-      label: "Private Beach",
-      desc: "Direct access to white sands",
+      label: "Skyline Infinity Pool",
+      desc: "Heated bayfront pool & lounge",
     },
     {
       icon: <UtensilsCrossed size={18} className="text-zinc-800" />,
@@ -74,9 +109,8 @@ export function HotelOverview() {
             </h2>
 
             {/* Description */}
-            <p className="text-zinc-500 text-[15px] leading-relaxed max-w-2xl mb-10 font-light">
-              Nestled between the turquoise lagoon and pristine white-sand beaches, Azure
-              Oasis offers an unrivaled escape from the everyday. Every detail is curated with refined elegance to provide you with a sanctuary of pure tranquility and luxury.
+            <p className="text-zinc-600 text-[15px] leading-relaxed max-w-2xl mb-10 font-light">
+              Overlooking the golden-hour waters of Manila Bay, our bayfront sanctuary pairs modern architectural calm with effortless Skyway access to Makati, BGC, and NAIA.
             </p>
 
             {/* Stat Row */}
@@ -86,7 +120,7 @@ export function HotelOverview() {
                   <div className="text-3xl md:text-4xl font-light tracking-tight text-zinc-900 mb-1 group-hover:text-black transition-colors duration-200">
                     {stat.value}
                   </div>
-                  <div className="text-[12px] text-zinc-400 font-normal leading-normal">
+                  <div className="text-[12px] text-zinc-600 font-normal leading-normal">
                     {stat.label}
                   </div>
                 </div>
@@ -113,7 +147,7 @@ export function HotelOverview() {
                       {amenity.label}
                       <ArrowUpRight size={12} className="opacity-0 group-hover:opacity-100 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-all duration-300 text-zinc-400" />
                     </h4>
-                    <p className="hidden md:block text-[12px] text-zinc-400 font-light leading-snug">
+                    <p className="hidden md:block text-[12px] text-zinc-600 font-light leading-snug">
                       {amenity.desc}
                     </p>
                   </div>
@@ -123,45 +157,85 @@ export function HotelOverview() {
           </div>
         </div>
 
-        {/* Right Column — Elegant Asymmetrical Magazine-style Images */}
-        <div className="lg:col-span-5 grid grid-cols-12 gap-4 relative">
-          {/* Main Tall Image */}
-          <div className="col-span-8 overflow-hidden rounded-2xl shadow-sm hover:shadow-md transition-all duration-500 group">
+        {/* Right Column — Interactive Rotating Manila Bayfront Gallery */}
+        <div
+          className="lg:col-span-5 flex flex-col gap-3"
+          onMouseEnter={() => setIsPaused(true)}
+          onMouseLeave={() => setIsPaused(false)}
+        >
+          <div className="relative overflow-hidden rounded-2xl shadow-sm border border-zinc-200/70 bg-zinc-100 h-[380px] md:h-[440px]">
             <Image
-              width={600}
-              height={800}
+              width={800}
+              height={900}
               unoptimized
-              src="https://images.unsplash.com/photo-1540541338287-41700207dee6?w=800&auto=format&fit=crop"
-              alt="Resort pool aerial view"
-              className="w-full h-[400px] md:h-[480px] object-cover group-hover:scale-[1.03] transition-transform duration-700 ease-out"
+              src={GALLERY_SLIDES[activeSlide].src}
+              alt={GALLERY_SLIDES[activeSlide].title}
+              className="w-full h-full object-cover transition-all duration-700 ease-out"
             />
+            <div className="absolute inset-0 bg-linear-to-t from-black/65 via-black/10 to-transparent" />
+
+            <div className="absolute top-4 left-4 bg-black/60 backdrop-blur-xs text-white text-[10px] font-bold uppercase tracking-widest px-2.5 py-1 rounded-sm">
+              {activeSlide + 1} / {GALLERY_SLIDES.length}
+            </div>
+
+            <div className="absolute top-4 right-4 flex items-center gap-1.5">
+              <button
+                type="button"
+                aria-label="Previous gallery photo"
+                onClick={() =>
+                  setActiveSlide(
+                    (prev) => (prev - 1 + GALLERY_SLIDES.length) % GALLERY_SLIDES.length
+                  )
+                }
+                className="w-8 h-8 rounded-full bg-white/90 hover:bg-white text-zinc-900 flex items-center justify-center shadow-xs cursor-pointer transition-colors"
+              >
+                <ChevronLeft size={15} />
+              </button>
+              <button
+                type="button"
+                aria-label="Next gallery photo"
+                onClick={() =>
+                  setActiveSlide((prev) => (prev + 1) % GALLERY_SLIDES.length)
+                }
+                className="w-8 h-8 rounded-full bg-white/90 hover:bg-white text-zinc-900 flex items-center justify-center shadow-xs cursor-pointer transition-colors"
+              >
+                <ChevronRight size={15} />
+              </button>
+            </div>
+
+            <div className="absolute bottom-4 left-4 right-4 text-white">
+              <p className="font-serif text-xl leading-tight">
+                {GALLERY_SLIDES[activeSlide].title}
+              </p>
+              <p className="text-xs text-white/85 mt-0.5">
+                {GALLERY_SLIDES[activeSlide].caption}
+              </p>
+            </div>
           </div>
 
-          {/* Secondary Stacked Column */}
-          <div className="col-span-4 flex flex-col gap-4 justify-between h-full">
-            {/* Small Detail Image 1 */}
-            <div className="overflow-hidden rounded-2xl shadow-sm hover:shadow-md transition-all duration-500 group h-[190px] md:h-[230px]">
-              <Image
-                width={300}
-                height={400}
-                unoptimized
-                src="https://images.unsplash.com/photo-1582719478250-c89cae4dc85b?w=400&auto=format&fit=crop"
-                alt="Luxury room interior design"
-                className="w-full h-full object-cover group-hover:scale-[1.04] transition-transform duration-700 ease-out"
-              />
-            </div>
-            
-            {/* Small Detail Image 2 - Adds depth to the layout */}
-            <div className="overflow-hidden rounded-2xl shadow-sm hover:shadow-md transition-all duration-500 group h-[190px] md:h-[230px]">
-              <Image
-                width={300}
-                height={400}
-                unoptimized
-                src="https://images.unsplash.com/photo-1566073771259-6a8506099945?w=400&auto=format&fit=crop"
-                alt="Resort architecture detail"
-                className="w-full h-full object-cover group-hover:scale-[1.04] transition-transform duration-700 ease-out"
-              />
-            </div>
+          <div className="grid grid-cols-4 gap-2.5">
+            {GALLERY_SLIDES.map((slide, idx) => (
+              <button
+                key={slide.src}
+                type="button"
+                aria-label={`View ${slide.title}`}
+                onClick={() => setActiveSlide(idx)}
+                className={`relative aspect-[4/3] rounded-lg overflow-hidden border-2 transition-all cursor-pointer ${
+                  activeSlide === idx
+                    ? "border-zinc-950 ring-1 ring-zinc-950"
+                    : "border-transparent opacity-70 hover:opacity-100"
+                }`}
+              >
+                <Image
+                  width={200}
+                  height={150}
+                  unoptimized
+                  src={slide.src}
+                  alt={slide.title}
+                  className="w-full h-full object-cover"
+                />
+              </button>
+            ))}
           </div>
         </div>
 

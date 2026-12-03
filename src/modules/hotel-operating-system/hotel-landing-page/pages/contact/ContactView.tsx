@@ -1,7 +1,65 @@
 "use client";
 
 import { useState } from "react";
-import { Mail, Phone, MapPin } from "lucide-react";
+import { Mail, Phone, MapPin, ChevronDown } from "lucide-react";
+
+type PolicyTabId = "checkin" | "transfers" | "cancellation" | "parking";
+
+const POLICY_TABS: Array<{
+  id: PolicyTabId;
+  label: string;
+  items: Array<{ title: string; detail: string }>;
+}> = [
+  {
+    id: "checkin",
+    label: "Check-in / Out",
+    items: [
+      { title: "Standard Check-in", detail: "2:00 PM (early check-in subject to room availability)" },
+      { title: "Standard Check-out", detail: "12:00 PM (late check-out until 3:00 PM upon request)" },
+      { title: "Required at Front Desk", detail: "Valid government-issued ID or passport for registered guests" },
+    ],
+  },
+  {
+    id: "transfers",
+    label: "NAIA Transfers",
+    items: [
+      { title: "NAIA Terminals 1–4", detail: "15–35 min via Skyway (6.2 km); private sedans & vans from ₱1,500" },
+      { title: "24/7 Dispatch", detail: "Flight-tracked pickups coordinated by our Transport Concierge" },
+    ],
+  },
+  {
+    id: "cancellation",
+    label: "Cancellation",
+    items: [
+      { title: "Standard Reservations", detail: "Free modification or cancellation up to 48 hours before arrival" },
+      { title: "Group & Event Blocks", detail: "Cutoff dates & deposit terms follow your signed group contract" },
+    ],
+  },
+  {
+    id: "parking",
+    label: "Parking & Stay Rules",
+    items: [
+      { title: "Guest Parking", detail: "Complimentary overnight basement parking for in-house guests" },
+      { title: "Smoke-Free Property", detail: "All rooms and indoor areas are 100% non-smoking" },
+      { title: "Children & Extra Beds", detail: "Children under 12 stay free using existing bedding" },
+    ],
+  },
+];
+
+const FAQS = [
+  {
+    q: "How do I request an airport pickup from NAIA?",
+    a: "Include your flight number and arrival time in your booking's Special Requests or submit an inquiry above — our Transport Concierge will confirm your driver.",
+  },
+  {
+    q: "Do room rates include taxes and pool/Wi-Fi access?",
+    a: "Yes. Every published nightly rate includes high-speed Wi-Fi, Skyline Infinity Pool access, and applicable taxes & fees.",
+  },
+  {
+    q: "Can we book multiple rooms for a corporate retreat or wedding?",
+    a: "Yes — select multiple rooms in our catalog or send your dates and room count above for dedicated Group Block rates.",
+  },
+];
 
 export function ContactView() {
   const [name, setName] = useState("");
@@ -9,6 +67,8 @@ export function ContactView() {
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [submitted, setSubmitted] = useState(false);
+  const [activePolicy, setActivePolicy] = useState<PolicyTabId>("checkin");
+  const [openFaq, setOpenFaq] = useState<number | null>(0);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -30,15 +90,15 @@ export function ContactView() {
         <h1 className="text-3xl font-serif text-zinc-950">Inquiries & Connectivity</h1>
       </div>
 
-      {/* Functional Google Maps Embed (Public URL - No API Key Required) */}
+      {/* Manila Bayfront Map Embed */}
       <div className="w-full aspect-[4/3] bg-zinc-100 rounded-xl overflow-hidden mb-12 border border-zinc-200 shadow-sm">
         <iframe
-          src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d61545.98771439972!2d120.3109315867936!3d16.03923058866567!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x3391667b36f18395%3A0x6b498f395e86574f!2sDagupan%20City%2C%20Pangasinan!5e0!3m2!1sen!2sph!4v1716382000000!5m2!1sen!2sph"
+          title="Manila Bayfront Hotel Map"
+          src="https://www.openstreetmap.org/export/embed.html?bbox=120.970%2C14.525%2C120.995%2C14.545&layer=mapnik&marker=14.5350,120.9802"
           width="100%"
           height="100%"
           style={{ border: 0 }}
           loading="lazy"
-          referrerPolicy="no-referrer-when-downgrade"
         />
       </div>
 
@@ -84,21 +144,81 @@ export function ContactView() {
       </div>
 
       {/* Contact Details */}
-      <div className="bg-zinc-50 p-6 rounded-xl border border-zinc-200 space-y-4">
-        <h3 className="text-lg font-serif">Operations Sanctuary</h3>
+      <div className="bg-zinc-50 p-6 rounded-xl border border-zinc-200 space-y-4 mb-12">
+        <h2 className="text-lg font-serif text-zinc-950">Guest Relations &amp; Concierge</h2>
         <div className="space-y-4 pt-4 border-t border-zinc-200">
           <div className="flex items-center gap-3">
-            <MapPin size={16} className="text-zinc-400" />
-            <p className="text-xs text-zinc-500 font-light">Dagupan City, Pangasinan, Philippines</p>
+            <MapPin size={16} className="text-zinc-600" />
+            <p className="text-xs text-zinc-700 font-normal">Bayfront District, Pasay City, Metro Manila, Philippines</p>
           </div>
           <div className="flex items-center gap-3">
-            <Mail size={16} className="text-zinc-400" />
-            <p className="text-xs text-zinc-500 font-light">concierge@brand.com</p>
+            <Mail size={16} className="text-zinc-600" />
+            <p className="text-xs text-zinc-700 font-normal">concierge@brand.com</p>
           </div>
           <div className="flex items-center gap-3">
-            <Phone size={16} className="text-zinc-400" />
-            <p className="text-xs text-zinc-500 font-light">+63 (75) 555-0123</p>
+            <Phone size={16} className="text-zinc-600" />
+            <p className="text-xs text-zinc-700 font-normal">+63 (02) 8555-0123 (24/7 Front Desk)</p>
           </div>
+        </div>
+      </div>
+
+      {/* Tabbed Hotel Policies */}
+      <div className="border border-zinc-200 bg-white rounded-xl p-6 mb-12">
+        <h2 className="text-xl font-serif text-zinc-950 mb-4">Hotel Policies</h2>
+        <div className="flex flex-wrap gap-2 border-b border-zinc-200 pb-4 mb-4">
+          {POLICY_TABS.map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setActivePolicy(tab.id)}
+              className={`px-3.5 py-1.5 text-xs font-semibold rounded-sm border transition-colors cursor-pointer ${
+                activePolicy === tab.id
+                  ? "bg-zinc-950 text-white border-zinc-950"
+                  : "bg-zinc-50 text-zinc-700 border-zinc-200 hover:bg-zinc-100"
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+        <div className="divide-y divide-zinc-100">
+          {(POLICY_TABS.find((t) => t.id === activePolicy)?.items ?? []).map((row) => (
+            <div key={row.title} className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-1">
+              <span className="text-xs font-bold text-zinc-900">{row.title}</span>
+              <span className="text-xs text-zinc-600">{row.detail}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* Expandable FAQ */}
+      <div className="border border-zinc-200 bg-white rounded-xl p-6">
+        <h2 className="text-xl font-serif text-zinc-950 mb-4">Frequently Asked Questions</h2>
+        <div className="divide-y divide-zinc-100">
+          {FAQS.map((item, idx) => {
+            const isOpen = openFaq === idx;
+            return (
+              <div key={item.q} className="py-3">
+                <button
+                  type="button"
+                  aria-expanded={isOpen}
+                  onClick={() => setOpenFaq(isOpen ? null : idx)}
+                  className="w-full flex items-center justify-between gap-4 text-left text-sm font-semibold text-zinc-900 cursor-pointer"
+                >
+                  <span>{item.q}</span>
+                  <ChevronDown
+                    size={15}
+                    className={`text-zinc-600 shrink-0 transition-transform ${isOpen ? "rotate-180" : ""}`}
+                  />
+                </button>
+                {isOpen && (
+                  <p className="text-xs text-zinc-600 leading-relaxed mt-2 pr-6">
+                    {item.a}
+                  </p>
+                )}
+              </div>
+            );
+          })}
         </div>
       </div>
     </div>

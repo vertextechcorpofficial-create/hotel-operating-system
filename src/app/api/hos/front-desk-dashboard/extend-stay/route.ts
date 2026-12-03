@@ -1,8 +1,26 @@
 import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
+import { z } from 'zod';
 import { decodeJwtPayload, COOKIE_NAME } from '@/lib/auth-utils';
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL || process.env.API_BASE_URL;
+
+async function requireStaffUserId(): Promise<number | null> {
+    const cookieStore = await cookies();
+    const token = cookieStore.get(COOKIE_NAME)?.value;
+    if (!token) return null;
+    const payload = decodeJwtPayload(token);
+    if (!payload?.sub) return null;
+    if (typeof payload.exp === 'number' && payload.exp * 1000 < Date.now()) return null;
+    const parsed = parseInt(String(payload.sub), 10);
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
+}
+
+const extendStayPostSchema = z.object({
+    reservationId: z.coerce.number().int().positive(),
+    newCheckOutDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    newRoomId: z.coerce.number().int().positive().nullable().optional(),
+});
 
 const getManilaDateString = (d: Date = new Date()) => {
     const manilaDate = new Date(d.getTime() + 8 * 60 * 60 * 1000);
@@ -12,6 +30,11 @@ const getManilaDateString = (d: Date = new Date()) => {
 // GET: Check availability of current room and fetch alternative rooms if there's a conflict
 export async function GET(request: Request) {
     try {
+        const userId = await requireStaffUserId();
+        if (!userId) {
+            return NextResponse.json({ error: 'Unauthorized.' }, { status: 401 });
+        }
+
         if (!API_BASE_URL) {
             return NextResponse.json({ error: 'Missing API configuration.' }, { status: 500 });
         }
@@ -20,8 +43,8 @@ export async function GET(request: Request) {
         const reservationId = searchParams.get('reservationId');
         const newCheckOutDate = searchParams.get('newCheckOutDate');
 
-        if (!reservationId || !newCheckOutDate) {
-            return NextResponse.json({ error: 'Missing required parameters.' }, { status: 400 });
+        if (!reservationId || !/^\d+$/.test(reservationId) || parseInt(reservationId, 10) <= 0 || !newCheckOutDate || !/^\d{4}-\d{2}-\d{2}$/.test(newCheckOutDate)) {
+            return NextResponse.json({ error: 'Valid reservationId and YYYY-MM-DD newCheckOutDate are required.' }, { status: 400 });
         }
 
         const staticToken = process.env.DIRECTUS_STATIC_TOKEN;
@@ -182,24 +205,32 @@ export async function GET(request: Request) {
 // POST: Execute the stay extension and update Directus records
 export async function POST(request: Request) {
     try {
+        const userId = await requireStaffUserId();
+        if (!userId) {
+            return NextResponse.json({ error: 'Unauthorized.' }, { status: 401 });
+        }
+
         if (!API_BASE_URL) {
             return NextResponse.json({ error: 'Missing API configuration.' }, { status: 500 });
         }
 
-        const cookieStore = await cookies();
-        const token = cookieStore.get(COOKIE_NAME)?.value;
-        let userId = null;
-        if (token) {
-            const payload = decodeJwtPayload(token);
-            if (payload && payload.sub) userId = parseInt(payload.sub, 10);
+        let rawBody: unknown;
+        try {
+            rawBody = await request.json();
+        } catch {
+            return NextResponse.json({ error: 'Invalid JSON body.' }, { status: 400 });
         }
 
-        const body = await request.json();
-        const { reservationId, newCheckOutDate, newRoomId } = body;
-
-        if (!reservationId || !newCheckOutDate) {
-            return NextResponse.json({ error: 'Missing required fields.' }, { status: 400 });
+        const parsed = extendStayPostSchema.safeParse(rawBody);
+        if (!parsed.success) {
+            return NextResponse.json(
+                { error: 'Invalid extend-stay payload.', issues: parsed.error.flatten().fieldErrors },
+                { status: 400 }
+            );
         }
+
+        const { reservationId: resIdNum, newCheckOutDate, newRoomId } = parsed.data;
+        const reservationId = String(resIdNum);
 
         const staticToken = process.env.DIRECTUS_STATIC_TOKEN;
         const headers: Record<string, string> = {

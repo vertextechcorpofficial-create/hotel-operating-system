@@ -17,19 +17,19 @@ export function GuestReviews() {
         {/* Column 1 — Header & CTA */}
         <div className="lg:col-span-4 flex flex-col items-start text-left lg:pr-4 lg:sticky lg:top-32">
           <div className="flex items-center gap-2 mb-4">
-            <span className="text-[10px] font-bold text-zinc-400 tracking-[0.2em] uppercase">
-           Testimonials
+            <span className="text-[10px] font-bold text-zinc-600 tracking-[0.2em] uppercase">
+              Testimonials
             </span>
           </div>
 
           <h2 className="text-4xl md:text-5xl font-serif tracking-tight text-zinc-900 leading-[1.15] mb-5 font-normal">
             What our guests{" "}
-            <span className="italic font-light text-zinc-500">
+            <span className="italic font-light text-zinc-600 ml-1">
               say about us
             </span>
           </h2>
 
-          <p className="text-[13px] text-zinc-400 font-sans tracking-wide leading-relaxed max-w-[280px] mb-8">
+          <p className="text-[13px] text-zinc-600 font-sans tracking-wide leading-relaxed max-w-[280px] mb-8">
             Real stories from real guests who have experienced our world-class hospitality matrix.
           </p>
 
@@ -38,7 +38,7 @@ export function GuestReviews() {
             <div className="flex items-center gap-1.5">
               <span className="text-base font-bold text-zinc-950 font-sans tracking-tight">4.9 / 5.0 Rating</span>
             </div>
-            <p className="text-[11px] text-zinc-400 tracking-wide font-sans">
+            <p className="text-[11px] text-zinc-600 tracking-wide font-sans">
               Based on 640+ verified premium stays
             </p>
           </div>

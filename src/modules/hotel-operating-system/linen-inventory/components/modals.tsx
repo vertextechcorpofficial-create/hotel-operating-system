@@ -582,8 +582,8 @@ export function StockAuditModal({
   const defaultItem =
     inventory.find((i) => i.sku === initialSku) || inventory[0];
   const [sku, setSku] = useState(defaultItem?.sku || "");
-  const [clean, setClean] = useState(defaultItem?.cleanStock ?? 0);
-  const [soiled, setSoiled] = useState(defaultItem?.soiledStock ?? 0);
+  const [clean, setClean] = useState<number | "">(defaultItem?.cleanStock ?? 0);
+  const [soiled, setSoiled] = useState<number | "">(defaultItem?.soiledStock ?? 0);
   const [reason, setReason] = useState("");
 
   if (!open || !defaultItem) return null;
@@ -622,7 +622,12 @@ export function StockAuditModal({
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            onSave(activeItem.sku, clean, soiled, reason);
+            onSave(
+              activeItem.sku,
+              Math.max(0, Number(clean) || 0),
+              Math.max(0, Number(soiled) || 0),
+              reason
+            );
           }}
           className="p-6 space-y-4 text-xs"
         >
@@ -652,7 +657,9 @@ export function StockAuditModal({
                 min={0}
                 required
                 value={clean}
-                onChange={(e) => setClean(Number(e.target.value))}
+                onChange={(e) =>
+                  setClean(e.target.value === "" ? "" : Number(e.target.value))
+                }
                 className="w-full rounded-lg border border-border bg-background text-foreground px-3 py-2 focus:outline-none focus:border-[#1a68ff]"
               />
             </div>
@@ -665,7 +672,9 @@ export function StockAuditModal({
                   type="number"
                   min={0}
                   value={soiled}
-                  onChange={(e) => setSoiled(Number(e.target.value))}
+                  onChange={(e) =>
+                    setSoiled(e.target.value === "" ? "" : Number(e.target.value))
+                  }
                   className="w-full rounded-lg border border-border bg-background text-foreground px-3 py-2 focus:outline-none focus:border-[#1a68ff]"
                 />
               </div>

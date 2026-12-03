@@ -218,7 +218,7 @@ export function Footer() {
         </div>
 
         {/* 2. Legal Row Area */}
-        <div className="pt-6 pb-4 flex flex-col gap-4 sm:flex-row justify-between items-center text-[13px] text-[#666666] relative z-20">
+        <div className="pt-6 pb-4 flex flex-col gap-4 sm:flex-row justify-between items-center text-[13px] text-zinc-400 relative z-20">
           <span className="text-center sm:text-left">
             &copy; 2026 Brand. All rights reserved.
           </span>

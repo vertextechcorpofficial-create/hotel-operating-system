@@ -5,8 +5,24 @@ import { roomSchema, validateImagePayload } from './validation';
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL || process.env.API_BASE_URL;
 
+async function requireStaffUserId(): Promise<number | null> {
+    const cookieStore = await cookies();
+    const token = cookieStore.get(COOKIE_NAME)?.value;
+    if (!token) return null;
+    const payload = decodeJwtPayload(token);
+    if (!payload?.sub) return null;
+    if (typeof payload.exp === 'number' && payload.exp * 1000 < Date.now()) return null;
+    const parsed = parseInt(String(payload.sub), 10);
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
+}
+
 export async function GET(request: Request) {
     try {
+        const userId = await requireStaffUserId();
+        if (!userId) {
+            return NextResponse.json({ error: 'Unauthorized.' }, { status: 401 });
+        }
+
         if (!API_BASE_URL) {
             console.warn('API_BASE_URL is not defined in environment variables.');
             return NextResponse.json({ error: 'Missing API configuration.' }, { status: 500 });
@@ -47,19 +63,13 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
     try {
-        if (!API_BASE_URL) {
-            return NextResponse.json({ error: 'Missing API configuration.' }, { status: 500 });
+        const userId = await requireStaffUserId();
+        if (!userId) {
+            return NextResponse.json({ error: 'Unauthorized.' }, { status: 401 });
         }
 
-        // Get user info from cookie
-        const cookieStore = await cookies();
-        const token = cookieStore.get(COOKIE_NAME)?.value;
-        let userId = null;
-        if (token) {
-            const payload = decodeJwtPayload(token);
-            if (payload && payload.sub) {
-                userId = parseInt(payload.sub, 10);
-            }
+        if (!API_BASE_URL) {
+            return NextResponse.json({ error: 'Missing API configuration.' }, { status: 500 });
         }
 
         const parsedBody = roomSchema.safeParse(await request.json().catch(() => null));

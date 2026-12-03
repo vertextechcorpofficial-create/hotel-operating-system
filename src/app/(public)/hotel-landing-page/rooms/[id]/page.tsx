@@ -2,7 +2,10 @@ import { notFound } from "next/navigation";
 import { DM_Sans } from "next/font/google";
 import { NavBar, Footer } from "../../../../../modules/hotel-operating-system/hotel-landing-page";
 import { RoomDetailsView } from "@/modules/hotel-operating-system/hotel-landing-page/pages/rooms/RoomDetailsView";
-import { getRoomByIdService } from "@/modules/hotel-operating-system/hotel-landing-page/pages/home/services/room.service";
+import {
+  getRoomByIdService,
+  getRoomsService,
+} from "@/modules/hotel-operating-system/hotel-landing-page/pages/home/services/room.service";
 
 const dmSans = DM_Sans({
   subsets: ["latin"],
@@ -36,8 +39,12 @@ export default async function HotelLandingPageRooms({ params }: PageProps) {
   }
 
   let room = null;
+  let allRooms = [] as Awaited<ReturnType<typeof getRoomsService>>;
   try {
-    room = await getRoomByIdService(roomId);
+    [room, allRooms] = await Promise.all([
+      getRoomByIdService(roomId),
+      getRoomsService().catch(() => []),
+    ]);
   } catch (error) {
     console.error(`🚨 Failed to fetch room details for ID ${roomId}:`, error);
   }
@@ -48,14 +55,16 @@ export default async function HotelLandingPageRooms({ params }: PageProps) {
     return <div>Room not found: {roomId}</div>;
   }
 
+  const otherRooms = allRooms.filter((r) => r.id !== room.id);
+
   return (
-    <main className={`${dmSans.className} min-h-screen bg-white`}>
+    <div className={`${dmSans.className} min-h-screen bg-white`}>
       <NavBar />
       <div className="pt-24 pb-16">
         {/* Removed redundant client-side Suspense since server component awaits data above */}
-        <RoomDetailsView room={room} />
+        <RoomDetailsView room={room} otherRooms={otherRooms} />
       </div>
       <Footer />
-    </main>
+    </div>
   );
 }
