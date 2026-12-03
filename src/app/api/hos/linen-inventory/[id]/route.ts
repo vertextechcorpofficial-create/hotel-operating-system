@@ -10,8 +10,10 @@ import {
   isManagerQA,
 } from "@/modules/hotel-operating-system/linen-inventory/lib/linen-engine";
 import {
+  findDirectusLostFoundByCode,
   getAuthActor,
   getLinenStore,
+  syncDirectusLostFoundItem,
 } from "@/modules/hotel-operating-system/linen-inventory/lib/linen-store";
 import type { LinenRole } from "@/modules/hotel-operating-system/linen-inventory/types";
 
@@ -66,12 +68,34 @@ export async function PATCH(
 
   const { id } = await context.params;
   const store = getLinenStore();
-  const item = store.lostAndFound.find((i) => i.id === id);
+  const liveMatch = await findDirectusLostFoundByCode(
+    id,
+    getManilaDateString(),
+    actor.token
+  );
+  const item = liveMatch?.item ?? store.lostAndFound.find((i) => i.id === id);
   if (!item) {
     return NextResponse.json(
       { success: false, error: "Lost & Found item not found" },
       { status: 404 }
     );
+  }
+
+  async function respondWithSync(resBody: Record<string, unknown>) {
+    if (liveMatch && item && actor) {
+      const synced = await syncDirectusLostFoundItem(
+        liveMatch.rowId,
+        item,
+        actor.token
+      );
+      if (!synced.ok) {
+        return NextResponse.json(
+          { success: false, error: synced.error },
+          { status: 502 }
+        );
+      }
+    }
+    return NextResponse.json(resBody);
   }
 
   let body: unknown;
@@ -118,7 +142,7 @@ export async function PATCH(
       action: "Vault Verified",
       detail: `Supervisor verified high-value custody in ${item.storageBin}.`,
     });
-    return NextResponse.json({
+    return respondWithSync({
       success: true,
       message: `Vault verification completed for ${id}.`,
       data: item,
@@ -134,7 +158,7 @@ export async function PATCH(
       action: "Guest Notified",
       detail: `Contacted ${item.guestName || "guest"} on file.`,
     });
-    return NextResponse.json({
+    return respondWithSync({
       success: true,
       message: `${id} marked as Guest Notified.`,
       data: item,
@@ -177,7 +201,7 @@ export async function PATCH(
         payload.notes || ""
       }`.trim(),
     });
-    return NextResponse.json({
+    return respondWithSync({
       success: true,
       message: `${id} marked Claimed. Claim Receipt ready.`,
       data: item,
@@ -212,7 +236,7 @@ export async function PATCH(
       action: "Marked Shipped",
       detail: "Dispatched via guest-arranged courier.",
     });
-    return NextResponse.json({
+    return respondWithSync({
       success: true,
       message: `${id} marked as Shipped.`,
       data: item,
@@ -242,7 +266,7 @@ export async function PATCH(
       ? "Past 90-day retention; approved for disposal/donation."
       : "Manager / QA early retention override logged.",
   });
-  return NextResponse.json({
+  return respondWithSync({
     success: true,
     message: `${id} marked as Disposed / Donated.`,
     data: item,

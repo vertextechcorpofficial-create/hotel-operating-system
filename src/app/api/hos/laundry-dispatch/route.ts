@@ -6,11 +6,14 @@ import {
 } from "@/modules/hotel-operating-system/laundry-dispatch/lib/laundry-engine";
 import {
   API_BASE_URL,
+  fetchDirectusLaundryOrders,
   getAuthActor,
   getDirectusHeaders,
   getLaundryStore,
   getManilaBusinessDate,
   getManilaTimestamp,
+  mapDirectusLaundryRow,
+  toDirectusLaundryPayload,
 } from "@/modules/hotel-operating-system/laundry-dispatch/lib/laundry-store";
 import type {
   LaundryCategory,
@@ -66,22 +69,22 @@ export async function GET() {
   }
 
   const store = getLaundryStore();
-  const [directusLaundryMode, directusChargesMode] = await Promise.all([
-    probeDirectusCollection("laundry_orders_hos"),
+  const [liveOrders, directusChargesMode] = await Promise.all([
+    fetchDirectusLaundryOrders(),
     probeDirectusCollection("guest_charges_hos"),
   ]);
 
   return NextResponse.json({
     success: true,
     data: {
-      orders: store.orders,
+      orders: liveOrders.ok ? liveOrders.orders : store.orders,
       vendorBatches: store.vendorBatches,
       linenStock: store.linenStock,
       folios: store.folios,
       checkoutAlert: store.checkoutAlert,
       meta: {
         businessDate: getManilaBusinessDate(),
-        directusLaundryMode,
+        directusLaundryMode: liveOrders.ok ? "live" : "fallback",
         directusChargesMode,
       },
     },
@@ -130,7 +133,12 @@ export async function POST(request: Request) {
   }
 
   const store = getLaundryStore();
-  const newId = `LND-${store.nextOrderNum++}`;
+  const liveOrders = await fetchDirectusLaundryOrders();
+  const existingOrders = liveOrders.ok ? liveOrders.orders : store.orders;
+  const candidateId = `LND-${store.nextOrderNum++}`;
+  const newId = existingOrders.some((o) => o.id === candidateId)
+    ? `LND-${Date.now().toString().slice(-4)}`
+    : candidateId;
   const initialStatus =
     input.channel === "Outsourced" ? "Outsourced" : "Collected";
 
@@ -169,6 +177,36 @@ export async function POST(request: Request) {
       },
     ],
   };
+
+  if (liveOrders.ok && API_BASE_URL) {
+    const res = await fetch(`${API_BASE_URL}/items/laundry_orders_hos`, {
+      method: "POST",
+      headers: getDirectusHeaders(),
+      body: JSON.stringify(toDirectusLaundryPayload(newOrder)),
+      signal: AbortSignal.timeout(5000),
+    });
+    if (!res.ok) {
+      const errText = await res.text().catch(() => "");
+      return NextResponse.json(
+        { error: `Directus save failed (${res.status}): ${errText || res.statusText}` },
+        { status: 502 }
+      );
+    }
+    const createdJson = (await res.json().catch(() => null)) as {
+      data?: Record<string, unknown>;
+    } | null;
+    const saved = createdJson?.data
+      ? mapDirectusLaundryRow(createdJson.data, 0)
+      : newOrder;
+    return NextResponse.json(
+      {
+        success: true,
+        data: saved,
+        message: `Created tagged ticket ${saved.id} for ${saved.roomOrDept}.`,
+      },
+      { status: 201 }
+    );
+  }
 
   store.orders.unshift(newOrder);
   return NextResponse.json(

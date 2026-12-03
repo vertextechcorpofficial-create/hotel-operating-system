@@ -8,9 +8,12 @@ import {
   validateCsvRoomingRows,
 } from "@/modules/hotel-operating-system/group-bookings/lib/group-engine";
 import {
+  findDirectusGroupBlockByCode,
   getAuthActor,
   getGroupStore,
+  getManilaBusinessDate,
   getManilaTimestamp,
+  syncDirectusGroupBlock,
 } from "@/modules/hotel-operating-system/group-bookings/lib/group-store";
 import type {
   GroupBlockStatus,
@@ -89,9 +92,20 @@ export async function PATCH(
 
   const { id } = await context.params;
   const store = getGroupStore();
-  const group = store.groupBlocks.find((g) => g.id === id);
+  const liveMatch = await findDirectusGroupBlockByCode(id, getManilaBusinessDate());
+  const group = liveMatch?.groupBlock ?? store.groupBlocks.find((g) => g.id === id);
   if (!group) {
     return NextResponse.json({ error: "Group block not found." }, { status: 404 });
+  }
+
+  async function respondWithSync(resBody: Record<string, unknown>) {
+    if (liveMatch && group) {
+      const synced = await syncDirectusGroupBlock(liveMatch.rowId, group);
+      if (!synced.ok) {
+        return NextResponse.json({ error: synced.error }, { status: 502 });
+      }
+    }
+    return NextResponse.json(resBody);
   }
 
   let body: unknown;
@@ -149,7 +163,7 @@ export async function PATCH(
       action: `Transitioned to ${nextState}`,
       reason: payload.reason?.trim() || `Status updated to ${nextState}`,
     });
-    return NextResponse.json({ success: true, data: group });
+    return respondWithSync({ success: true, data: group });
   }
 
   if (payload.action === "extend_cutoff") {
@@ -176,7 +190,7 @@ export async function PATCH(
       action: `Extended Cutoff Date to ${group.cutoffDate}`,
       reason: payload.reason.trim(),
     });
-    return NextResponse.json({ success: true, data: group });
+    return respondWithSync({ success: true, data: group });
   }
 
   if (payload.action === "enforce_cutoff") {
@@ -193,7 +207,7 @@ export async function PATCH(
       action: "Released Unassigned Cutoff Rooms",
       reason: `Returned ${releasedCount} unassigned rooms to public/OTA inventory.`,
     });
-    return NextResponse.json({
+    return respondWithSync({
       success: true,
       data: group,
       releasedCount,
@@ -219,14 +233,14 @@ export async function PATCH(
       action: "Reopened Block (+5 rooms)",
       reason: payload.reason.trim(),
     });
-    return NextResponse.json({ success: true, data: group });
+    return respondWithSync({ success: true, data: group });
   }
 
   if (payload.action === "toggle_routing") {
     group.routingRule = group.routingRule.startsWith("Room & Tax")
       ? "All Charges (Room + Incidentals) → Master Folio"
       : "Room & Tax → Master Folio | Incidentals → Individual Folio";
-    return NextResponse.json({ success: true, data: group });
+    return respondWithSync({ success: true, data: group });
   }
 
   if (payload.action === "mark_clean") {
@@ -235,7 +249,7 @@ export async function PATCH(
       return NextResponse.json({ error: "Guest record not found." }, { status: 404 });
     }
     guest.roomCleanStatus = "Clean";
-    return NextResponse.json({ success: true, data: group, guest });
+    return respondWithSync({ success: true, data: group, guest });
   }
 
   if (payload.action === "remove_guest") {
@@ -250,7 +264,7 @@ export async function PATCH(
       action: "Early Departure / Cancel",
       reason: `Removed ${guest.firstName} ${guest.lastName} (${guest.id}) while preserving Master Folio totals.`,
     });
-    return NextResponse.json({ success: true, data: group, removedGuest: guest });
+    return respondWithSync({ success: true, data: group, removedGuest: guest });
   }
 
   if (payload.action === "batch_checkin") {
@@ -297,7 +311,7 @@ export async function PATCH(
       action: "Executed Batch Check-In",
       reason: `Checked in ${group.roomingList.length} rooms.`,
     });
-    return NextResponse.json({ success: true, data: group });
+    return respondWithSync({ success: true, data: group });
   }
 
   if (payload.action === "settle_master_folio") {
@@ -335,7 +349,7 @@ export async function PATCH(
       action: "Reconciled Master Folio",
       reason: `Posted ₱${amount.toLocaleString()} (${posting.folioId})`,
     });
-    return NextResponse.json({ success: true, data: { group, posting } });
+    return respondWithSync({ success: true, data: { group, posting } });
   }
 
   // action === 'import_csv'
@@ -353,7 +367,7 @@ export async function PATCH(
     });
   }
 
-  return NextResponse.json({
+  return respondWithSync({
     success: true,
     data: {
       group,

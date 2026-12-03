@@ -1,9 +1,12 @@
 import { cookies } from "next/headers";
 import { COOKIE_NAME, decodeJwtPayload } from "@/lib/auth-utils";
 import type {
+  BookingStatus,
   DriverRoster,
+  FlightStatus,
   FolioPostingEntry,
   ReservationSource,
+  ServiceType,
   TransportBooking,
   VehicleMaster,
 } from "../types";
@@ -437,3 +440,124 @@ export const FALLBACK_RESERVATIONS: ReservationSource[] = [
     departure: getManilaBusinessDate(),
   },
 ];
+
+function extractNum(val: unknown): number | null {
+  if (typeof val === "number") return val;
+  if (typeof val === "string" && /^\d+$/.test(val)) return parseInt(val, 10);
+  if (val && typeof val === "object" && "id" in val) {
+    return extractNum((val as { id: unknown }).id);
+  }
+  return null;
+}
+
+export function mapDirectusBookingRow(
+  row: Record<string, unknown>,
+  fallbackDate: string,
+  idx = 0
+): TransportBooking {
+  const rawDate = String(row.date || fallbackDate);
+  return {
+    id: String(row.booking_code || row.id || `TRN-LIVE-${idx + 1}`),
+    reservationId: String(row.reservation_id || "WALK-IN"),
+    numericReservationId: extractNum(row.reservation_id),
+    guestName: String(row.guest_name || "Guest"),
+    room: String(row.room || "N/A"),
+    folioId: row.folio_id ? String(row.folio_id) : null,
+    serviceType: (row.service_type as ServiceType) || "Airport Pickup",
+    flightNo: String(row.flight_no || "N/A"),
+    flightStatus: (row.flight_status as FlightStatus) || "On Time",
+    date: rawDate.split("T")[0].split(" ")[0] || fallbackDate,
+    pickupTime: String(row.pickup_time || "09:00").slice(0, 5),
+    durationMins: Number(row.duration_mins || 60),
+    pax: Number(row.pax || 1),
+    pickupLocation: String(row.pickup_location || "Hotel Lobby"),
+    dropoffLocation: String(row.dropoff_location || "Airport"),
+    vehicleId: String(row.vehicle_id || ""),
+    driverId: String(row.driver_id || ""),
+    rate: Number(row.rate || 0),
+    status: (row.status as BookingStatus) || "Confirmed",
+    billed: Boolean(row.billed),
+    billingRef: row.billing_ref ? String(row.billing_ref) : null,
+    auditLog: Array.isArray(row.audit_log) ? row.audit_log : [],
+  };
+}
+
+export function toDirectusBookingPayload(booking: TransportBooking): Record<string, unknown> {
+  return {
+    booking_code: booking.id,
+    reservation_id: booking.reservationId,
+    guest_name: booking.guestName,
+    room: booking.room,
+    folio_id: booking.folioId,
+    service_type: booking.serviceType,
+    flight_no: booking.flightNo,
+    flight_status: booking.flightStatus,
+    date: booking.date,
+    pickup_time: booking.pickupTime,
+    duration_mins: booking.durationMins,
+    pax: booking.pax,
+    pickup_location: booking.pickupLocation,
+    dropoff_location: booking.dropoffLocation,
+    vehicle_id: booking.vehicleId,
+    driver_id: booking.driverId,
+    rate: booking.rate,
+    status: booking.status,
+    billed: booking.billed ? 1 : 0,
+    billing_ref: booking.billingRef,
+    audit_log: booking.auditLog,
+  };
+}
+
+export async function fetchDirectusTransportBookings(
+  fallbackDate: string
+): Promise<{ ok: boolean; bookings: TransportBooking[] }> {
+  if (!API_BASE_URL) return { ok: false, bookings: [] };
+  try {
+    const res = await fetch(
+      `${API_BASE_URL}/items/transport_bookings_hos?limit=200&sort=-id`,
+      {
+        headers: getDirectusHeaders(),
+        cache: "no-store",
+        signal: AbortSignal.timeout(5000),
+      }
+    );
+    if (!res.ok) return { ok: false, bookings: [] };
+    const json = (await res.json()) as { data?: Record<string, unknown>[] };
+    const rows = Array.isArray(json.data) ? json.data : [];
+    return {
+      ok: true,
+      bookings: rows.map((row, idx) => mapDirectusBookingRow(row, fallbackDate, idx)),
+    };
+  } catch {
+    return { ok: false, bookings: [] };
+  }
+}
+
+export async function findDirectusBookingByCode(
+  bookingCode: string,
+  fallbackDate: string
+): Promise<{ rowId: number | string; booking: TransportBooking } | null> {
+  if (!API_BASE_URL) return null;
+  try {
+    const res = await fetch(
+      `${API_BASE_URL}/items/transport_bookings_hos?filter[booking_code][_eq]=${encodeURIComponent(
+        bookingCode
+      )}&limit=1`,
+      {
+        headers: getDirectusHeaders(),
+        cache: "no-store",
+        signal: AbortSignal.timeout(5000),
+      }
+    );
+    if (!res.ok) return null;
+    const json = (await res.json()) as { data?: Record<string, unknown>[] };
+    const row = Array.isArray(json.data) ? json.data[0] : undefined;
+    if (!row || row.id === undefined) return null;
+    return {
+      rowId: row.id as number | string,
+      booking: mapDirectusBookingRow(row, fallbackDate, 0),
+    };
+  } catch {
+    return null;
+  }
+}

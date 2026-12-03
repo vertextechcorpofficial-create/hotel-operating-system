@@ -206,3 +206,156 @@ export function getGroupStore(): GroupMemoryStore {
   }
   return globalForGroups.__hosGroupBookingsStore;
 }
+
+function parseJsonArray<T>(val: unknown): T[] {
+  if (Array.isArray(val)) return val as T[];
+  if (typeof val === "string") {
+    try {
+      const parsed = JSON.parse(val);
+      return Array.isArray(parsed) ? (parsed as T[]) : [];
+    } catch {
+      return [];
+    }
+  }
+  return [];
+}
+
+function normalizeDate(raw: unknown, fallback: string): string {
+  if (!raw) return fallback;
+  return String(raw).split("T")[0].split(" ")[0] || fallback;
+}
+
+export function mapDirectusGroupBlockRow(
+  row: Record<string, unknown>,
+  fallbackDate: string,
+  idx = 0
+): GroupBlock {
+  return {
+    id: String(row.block_code || row.id || `GRP-LIVE-${idx + 1}`),
+    name: String(row.name || "Group Block"),
+    status: (row.status as GroupBlock["status"]) || "Inquiry",
+    arrivalDate: normalizeDate(row.arrival_date, fallbackDate),
+    departureDate: normalizeDate(row.departure_date, fallbackDate),
+    cutoffDate: normalizeDate(row.cutoff_date, fallbackDate),
+    allottedRooms: Number(row.allotted_rooms ?? 0),
+    roomTypeMix: String(row.room_type_mix || ""),
+    depositPaid: Number(row.deposit_paid ?? 0),
+    negotiatedRate: Number(row.negotiated_rate ?? 0),
+    routingRule: String(row.routing_rule || ""),
+    masterFolioTotal: Number(row.master_folio_total ?? 0),
+    incidentalFolioTotal: Number(row.incidental_folio_total ?? 0),
+    auditLogs: parseJsonArray<GroupBlock["auditLogs"][number]>(row.audit_logs),
+    roomingList: parseJsonArray<GroupBlock["roomingList"][number]>(row.rooming_list),
+  };
+}
+
+export function toDirectusGroupBlockPayload(
+  block: GroupBlock
+): Record<string, unknown> {
+  return {
+    block_code: block.id,
+    name: block.name,
+    status: block.status,
+    arrival_date: block.arrivalDate,
+    departure_date: block.departureDate,
+    cutoff_date: block.cutoffDate,
+    allotted_rooms: block.allottedRooms,
+    room_type_mix: block.roomTypeMix,
+    deposit_paid: block.depositPaid,
+    negotiated_rate: block.negotiatedRate,
+    routing_rule: block.routingRule,
+    master_folio_total: block.masterFolioTotal,
+    incidental_folio_total: block.incidentalFolioTotal,
+    audit_logs: block.auditLogs,
+    rooming_list: block.roomingList,
+  };
+}
+
+export async function fetchDirectusGroupBlocks(
+  fallbackDate: string
+): Promise<{ ok: boolean; groupBlocks: GroupBlock[] }> {
+  if (!API_BASE_URL) return { ok: false, groupBlocks: [] };
+  try {
+    const res = await fetch(
+      `${API_BASE_URL}/items/group_blocks_hos?limit=200&sort=-id`,
+      {
+        headers: getDirectusHeaders(),
+        cache: "no-store",
+        signal: AbortSignal.timeout(5000),
+      }
+    );
+    if (!res.ok) return { ok: false, groupBlocks: [] };
+    const json = (await res.json()) as { data?: Record<string, unknown>[] };
+    const rows = Array.isArray(json.data) ? json.data : [];
+    return {
+      ok: true,
+      groupBlocks: rows.map((row, idx) =>
+        mapDirectusGroupBlockRow(row, fallbackDate, idx)
+      ),
+    };
+  } catch {
+    return { ok: false, groupBlocks: [] };
+  }
+}
+
+export async function findDirectusGroupBlockByCode(
+  blockCode: string,
+  fallbackDate: string
+): Promise<{ rowId: number | string; groupBlock: GroupBlock } | null> {
+  if (!API_BASE_URL) return null;
+  try {
+    const res = await fetch(
+      `${API_BASE_URL}/items/group_blocks_hos?filter[block_code][_eq]=${encodeURIComponent(
+        blockCode
+      )}&limit=1`,
+      {
+        headers: getDirectusHeaders(),
+        cache: "no-store",
+        signal: AbortSignal.timeout(5000),
+      }
+    );
+    if (!res.ok) return null;
+    const json = (await res.json()) as { data?: Record<string, unknown>[] };
+    const row = Array.isArray(json.data) ? json.data[0] : undefined;
+    if (!row || row.id === undefined) return null;
+    return {
+      rowId: row.id as number | string,
+      groupBlock: mapDirectusGroupBlockRow(row, fallbackDate, 0),
+    };
+  } catch {
+    return null;
+  }
+}
+
+export async function syncDirectusGroupBlock(
+  rowId: number | string,
+  block: GroupBlock
+): Promise<{ ok: boolean; status: number; error?: string }> {
+  if (!API_BASE_URL) return { ok: false, status: 500, error: "API_BASE_URL not configured." };
+  try {
+    const res = await fetch(
+      `${API_BASE_URL}/items/group_blocks_hos/${encodeURIComponent(String(rowId))}`,
+      {
+        method: "PATCH",
+        headers: getDirectusHeaders(),
+        body: JSON.stringify(toDirectusGroupBlockPayload(block)),
+        signal: AbortSignal.timeout(5000),
+      }
+    );
+    if (!res.ok) {
+      const errText = await res.text().catch(() => "");
+      return {
+        ok: false,
+        status: res.status,
+        error: `Directus update failed (${res.status}): ${errText || res.statusText}`,
+      };
+    }
+    return { ok: true, status: res.status };
+  } catch (err) {
+    return {
+      ok: false,
+      status: 502,
+      error: err instanceof Error ? err.message : "Directus update failed.",
+    };
+  }
+}

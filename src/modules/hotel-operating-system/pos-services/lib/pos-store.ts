@@ -555,3 +555,280 @@ export async function postChargeToGuestChargesHos(
     // Non-blocking mirror write when Directus reservation_id isn't linked
   }
 }
+
+function parseJsonValue<T>(val: unknown, fallback: T): T {
+  if (val === null || val === undefined) return fallback;
+  if (typeof val === "string") {
+    try {
+      return JSON.parse(val) as T;
+    } catch {
+      return fallback;
+    }
+  }
+  return val as T;
+}
+
+export function mapDirectusPosCatalogRow(
+  row: Record<string, unknown>,
+  idx = 0
+): CatalogItem {
+  const tracked = Boolean(row.tracked);
+  return {
+    sku: String(row.sku || `SRV-LIVE-${idx + 1}`),
+    name: String(row.name || "Service Item"),
+    category: (row.category as CatalogItem["category"]) || "Room Service Meals",
+    price: Number(row.price ?? 0),
+    tracked,
+    stock: tracked ? Number(row.stock ?? 0) : null,
+    active: row.active === undefined ? true : Boolean(row.active),
+  };
+}
+
+export function toDirectusPosCatalogPayload(
+  item: CatalogItem
+): Record<string, unknown> {
+  return {
+    sku: item.sku,
+    name: item.name,
+    category: item.category,
+    price: item.price,
+    tracked: item.tracked ? 1 : 0,
+    stock: item.tracked ? (item.stock ?? 0) : null,
+    active: item.active ? 1 : 0,
+  };
+}
+
+export async function fetchDirectusPosCatalog(actorToken?: string): Promise<{
+  ok: boolean;
+  items: CatalogItem[];
+  rowIdsBySku: Map<string, number | string>;
+}> {
+  const rowIdsBySku = new Map<string, number | string>();
+  if (!API_BASE_URL) return { ok: false, items: [], rowIdsBySku };
+  try {
+    const res = await fetch(
+      `${API_BASE_URL}/items/pos_catalog_hos?limit=200&sort=sku`,
+      {
+        headers: getDirectusHeaders(actorToken),
+        cache: "no-store",
+        signal: AbortSignal.timeout(5000),
+      }
+    );
+    if (!res.ok) return { ok: false, items: [], rowIdsBySku };
+    const json = (await res.json()) as { data?: Record<string, unknown>[] };
+    const rows = Array.isArray(json.data) ? json.data : [];
+    const items = rows.map((row, idx) => {
+      const mapped = mapDirectusPosCatalogRow(row, idx);
+      if (row.id !== undefined) {
+        rowIdsBySku.set(mapped.sku, row.id as number | string);
+      }
+      return mapped;
+    });
+    return { ok: true, items, rowIdsBySku };
+  } catch {
+    return { ok: false, items: [], rowIdsBySku };
+  }
+}
+
+export async function findDirectusPosCatalogBySku(
+  sku: string,
+  actorToken?: string
+): Promise<{ rowId: number | string; item: CatalogItem } | null> {
+  if (!API_BASE_URL) return null;
+  try {
+    const res = await fetch(
+      `${API_BASE_URL}/items/pos_catalog_hos?filter[sku][_eq]=${encodeURIComponent(
+        sku
+      )}&limit=1`,
+      {
+        headers: getDirectusHeaders(actorToken),
+        cache: "no-store",
+        signal: AbortSignal.timeout(5000),
+      }
+    );
+    if (!res.ok) return null;
+    const json = (await res.json()) as { data?: Record<string, unknown>[] };
+    const row = Array.isArray(json.data) ? json.data[0] : undefined;
+    if (!row || row.id === undefined) return null;
+    return {
+      rowId: row.id as number | string,
+      item: mapDirectusPosCatalogRow(row, 0),
+    };
+  } catch {
+    return null;
+  }
+}
+
+export async function syncDirectusPosCatalogItem(
+  rowId: number | string,
+  item: CatalogItem,
+  actorToken?: string
+): Promise<{ ok: boolean; status: number; error?: string }> {
+  if (!API_BASE_URL) {
+    return { ok: false, status: 500, error: "API_BASE_URL not configured." };
+  }
+  try {
+    const res = await fetch(
+      `${API_BASE_URL}/items/pos_catalog_hos/${encodeURIComponent(String(rowId))}`,
+      {
+        method: "PATCH",
+        headers: getDirectusHeaders(actorToken),
+        body: JSON.stringify(toDirectusPosCatalogPayload(item)),
+        signal: AbortSignal.timeout(5000),
+      }
+    );
+    if (!res.ok) {
+      const errText = await res.text().catch(() => "");
+      return {
+        ok: false,
+        status: res.status,
+        error: `Directus update failed (${res.status}): ${errText || res.statusText}`,
+      };
+    }
+    return { ok: true, status: res.status };
+  } catch (err) {
+    return {
+      ok: false,
+      status: 502,
+      error: err instanceof Error ? err.message : "Directus update failed.",
+    };
+  }
+}
+
+export function mapDirectusPosOrderRow(
+  row: Record<string, unknown>,
+  idx = 0
+): ServiceOrder {
+  return {
+    id: String(row.order_code || row.id || `ORD-LIVE-${idx + 1}`),
+    createdAt: String(row.created_at_label || row.created_at || ""),
+    settlementType: row.settlement_type === "cash" ? "cash" : "room",
+    paymentMode: String(row.payment_mode || "Cash"),
+    folioId: row.folio_id ? String(row.folio_id) : null,
+    room: String(row.room || "Walk-in"),
+    guestName: String(row.guest_name || "Guest"),
+    items: parseJsonValue<ServiceOrder["items"]>(row.items, []),
+    subtotal: Number(row.subtotal ?? 0),
+    serviceCharge: Number(row.service_charge ?? 0),
+    total: Number(row.total ?? 0),
+    notes: String(row.notes || ""),
+    status: (row.status as ServiceOrder["status"]) || "Ordered",
+    ledgerRef: String(row.ledger_ref || ""),
+    reversalRef: row.reversal_ref ? String(row.reversal_ref) : null,
+    auditLog: parseJsonValue<ServiceOrder["auditLog"]>(row.audit_log, []),
+  };
+}
+
+export function toDirectusPosOrderPayload(
+  order: ServiceOrder
+): Record<string, unknown> {
+  return {
+    order_code: order.id,
+    created_at_label: order.createdAt,
+    settlement_type: order.settlementType,
+    payment_mode: order.paymentMode,
+    folio_id: order.folioId,
+    room: order.room,
+    guest_name: order.guestName,
+    items: order.items,
+    subtotal: order.subtotal,
+    service_charge: order.serviceCharge,
+    total: order.total,
+    notes: order.notes,
+    status: order.status,
+    ledger_ref: order.ledgerRef,
+    reversal_ref: order.reversalRef,
+    audit_log: order.auditLog,
+  };
+}
+
+export async function fetchDirectusPosOrders(actorToken?: string): Promise<{
+  ok: boolean;
+  orders: ServiceOrder[];
+}> {
+  if (!API_BASE_URL) return { ok: false, orders: [] };
+  try {
+    const res = await fetch(
+      `${API_BASE_URL}/items/pos_orders_hos?limit=200&sort=-id`,
+      {
+        headers: getDirectusHeaders(actorToken),
+        cache: "no-store",
+        signal: AbortSignal.timeout(5000),
+      }
+    );
+    if (!res.ok) return { ok: false, orders: [] };
+    const json = (await res.json()) as { data?: Record<string, unknown>[] };
+    const rows = Array.isArray(json.data) ? json.data : [];
+    return {
+      ok: true,
+      orders: rows.map((row, idx) => mapDirectusPosOrderRow(row, idx)),
+    };
+  } catch {
+    return { ok: false, orders: [] };
+  }
+}
+
+export async function findDirectusPosOrderByCode(
+  orderCode: string,
+  actorToken?: string
+): Promise<{ rowId: number | string; order: ServiceOrder } | null> {
+  if (!API_BASE_URL) return null;
+  try {
+    const res = await fetch(
+      `${API_BASE_URL}/items/pos_orders_hos?filter[order_code][_eq]=${encodeURIComponent(
+        orderCode
+      )}&limit=1`,
+      {
+        headers: getDirectusHeaders(actorToken),
+        cache: "no-store",
+        signal: AbortSignal.timeout(5000),
+      }
+    );
+    if (!res.ok) return null;
+    const json = (await res.json()) as { data?: Record<string, unknown>[] };
+    const row = Array.isArray(json.data) ? json.data[0] : undefined;
+    if (!row || row.id === undefined) return null;
+    return {
+      rowId: row.id as number | string,
+      order: mapDirectusPosOrderRow(row, 0),
+    };
+  } catch {
+    return null;
+  }
+}
+
+export async function syncDirectusPosOrder(
+  rowId: number | string,
+  order: ServiceOrder,
+  actorToken?: string
+): Promise<{ ok: boolean; status: number; error?: string }> {
+  if (!API_BASE_URL) {
+    return { ok: false, status: 500, error: "API_BASE_URL not configured." };
+  }
+  try {
+    const res = await fetch(
+      `${API_BASE_URL}/items/pos_orders_hos/${encodeURIComponent(String(rowId))}`,
+      {
+        method: "PATCH",
+        headers: getDirectusHeaders(actorToken),
+        body: JSON.stringify(toDirectusPosOrderPayload(order)),
+        signal: AbortSignal.timeout(5000),
+      }
+    );
+    if (!res.ok) {
+      const errText = await res.text().catch(() => "");
+      return {
+        ok: false,
+        status: res.status,
+        error: `Directus update failed (${res.status}): ${errText || res.statusText}`,
+      };
+    }
+    return { ok: true, status: res.status };
+  } catch (err) {
+    return {
+      ok: false,
+      status: 502,
+      error: err instanceof Error ? err.message : "Directus update failed.",
+    };
+  }
+}

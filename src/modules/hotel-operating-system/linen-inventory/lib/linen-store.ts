@@ -466,3 +466,290 @@ export async function fetchLiveGuestsForMatch(
     return FALLBACK_GUESTS;
   }
 }
+
+function parseJsonValue<T>(val: unknown, fallback: T): T {
+  if (val === null || val === undefined) return fallback;
+  if (typeof val === "string") {
+    try {
+      return JSON.parse(val) as T;
+    } catch {
+      return fallback;
+    }
+  }
+  return val as T;
+}
+
+export function mapDirectusInventoryRow(
+  row: Record<string, unknown>,
+  idx = 0
+): InventoryItem {
+  return {
+    sku: String(row.sku || `SKU-${idx + 1}`),
+    name: String(row.name || "Inventory Item"),
+    category: row.category === "Consumables" ? "Consumables" : "Linens",
+    cleanStock: Number(row.clean_stock ?? 0),
+    soiledStock: Number(row.soiled_stock ?? 0),
+    parLevel: Number(row.par_level ?? 0),
+    turnoverQty: Number(row.turnover_qty ?? 1),
+    status: (row.status as InventoryItem["status"]) || "In Stock",
+    auditLog: parseJsonValue<InventoryItem["auditLog"]>(row.audit_log, []),
+  };
+}
+
+export function toDirectusInventoryPayload(
+  item: InventoryItem
+): Record<string, unknown> {
+  return {
+    sku: item.sku,
+    name: item.name,
+    category: item.category,
+    clean_stock: item.cleanStock,
+    soiled_stock: item.soiledStock,
+    par_level: item.parLevel,
+    turnover_qty: item.turnoverQty,
+    status: item.status,
+    audit_log: item.auditLog,
+  };
+}
+
+export async function fetchDirectusInventory(actorToken?: string): Promise<{
+  ok: boolean;
+  items: InventoryItem[];
+  rowIdsBySku: Map<string, number | string>;
+}> {
+  const rowIdsBySku = new Map<string, number | string>();
+  if (!API_BASE_URL) return { ok: false, items: [], rowIdsBySku };
+  try {
+    const res = await fetch(
+      `${API_BASE_URL}/items/linen_inventory_hos?limit=200&sort=sku`,
+      {
+        headers: getDirectusHeaders(actorToken),
+        cache: "no-store",
+        signal: AbortSignal.timeout(5000),
+      }
+    );
+    if (!res.ok) return { ok: false, items: [], rowIdsBySku };
+    const json = (await res.json()) as { data?: Record<string, unknown>[] };
+    const rows = Array.isArray(json.data) ? json.data : [];
+    const items = rows.map((row, idx) => {
+      const mapped = mapDirectusInventoryRow(row, idx);
+      if (row.id !== undefined) {
+        rowIdsBySku.set(mapped.sku, row.id as number | string);
+      }
+      return mapped;
+    });
+    return { ok: true, items, rowIdsBySku };
+  } catch {
+    return { ok: false, items: [], rowIdsBySku };
+  }
+}
+
+export async function findDirectusInventoryBySku(
+  sku: string,
+  actorToken?: string
+): Promise<{ rowId: number | string; item: InventoryItem } | null> {
+  if (!API_BASE_URL) return null;
+  try {
+    const res = await fetch(
+      `${API_BASE_URL}/items/linen_inventory_hos?filter[sku][_eq]=${encodeURIComponent(
+        sku
+      )}&limit=1`,
+      {
+        headers: getDirectusHeaders(actorToken),
+        cache: "no-store",
+        signal: AbortSignal.timeout(5000),
+      }
+    );
+    if (!res.ok) return null;
+    const json = (await res.json()) as { data?: Record<string, unknown>[] };
+    const row = Array.isArray(json.data) ? json.data[0] : undefined;
+    if (!row || row.id === undefined) return null;
+    return {
+      rowId: row.id as number | string,
+      item: mapDirectusInventoryRow(row, 0),
+    };
+  } catch {
+    return null;
+  }
+}
+
+export async function syncDirectusInventoryItem(
+  rowId: number | string,
+  item: InventoryItem,
+  actorToken?: string
+): Promise<{ ok: boolean; status: number; error?: string }> {
+  if (!API_BASE_URL) {
+    return { ok: false, status: 500, error: "API_BASE_URL not configured." };
+  }
+  try {
+    const res = await fetch(
+      `${API_BASE_URL}/items/linen_inventory_hos/${encodeURIComponent(String(rowId))}`,
+      {
+        method: "PATCH",
+        headers: getDirectusHeaders(actorToken),
+        body: JSON.stringify(toDirectusInventoryPayload(item)),
+        signal: AbortSignal.timeout(5000),
+      }
+    );
+    if (!res.ok) {
+      const errText = await res.text().catch(() => "");
+      return {
+        ok: false,
+        status: res.status,
+        error: `Directus update failed (${res.status}): ${errText || res.statusText}`,
+      };
+    }
+    return { ok: true, status: res.status };
+  } catch (err) {
+    return {
+      ok: false,
+      status: 502,
+      error: err instanceof Error ? err.message : "Directus update failed.",
+    };
+  }
+}
+
+export function mapDirectusLostFoundRow(
+  row: Record<string, unknown>,
+  fallbackDate: string,
+  idx = 0
+): LostFoundItem {
+  const rawDate = String(row.found_date || fallbackDate);
+  const id = String(row.item_code || row.id || `LNF-LIVE-${idx + 1}`);
+  return {
+    id,
+    description: String(row.description || "Found Item"),
+    foundDate: rawDate.split("T")[0].split(" ")[0] || fallbackDate,
+    locationType: row.location_type === "Public Area" ? "Public Area" : "Room",
+    location: String(row.location || "N/A"),
+    finderId: String(row.finder_id || "HK-01"),
+    storageBin: String(row.storage_bin || "Lost & Found Shelf"),
+    highValue: Boolean(row.high_value),
+    vaultVerified: Boolean(row.vault_verified),
+    photoUrl:
+      typeof row.photo_url === "string" && row.photo_url
+        ? row.photo_url
+        : `https://placehold.co/560x360/f1f5f9/334155?text=${encodeURIComponent(id)}`,
+    guestId: row.guest_id ? String(row.guest_id) : null,
+    guestName: row.guest_name ? String(row.guest_name) : null,
+    status: (row.status as LostFoundItem["status"]) || "Logged / Stored",
+    claimant: parseJsonValue<LostFoundItem["claimant"]>(row.claimant, null),
+    auditLog: parseJsonValue<LostFoundItem["auditLog"]>(row.audit_log, []),
+  };
+}
+
+export function toDirectusLostFoundPayload(
+  item: LostFoundItem
+): Record<string, unknown> {
+  return {
+    item_code: item.id,
+    description: item.description,
+    found_date: item.foundDate,
+    location_type: item.locationType,
+    location: item.location,
+    finder_id: item.finderId,
+    storage_bin: item.storageBin,
+    high_value: item.highValue ? 1 : 0,
+    vault_verified: item.vaultVerified ? 1 : 0,
+    photo_url: item.photoUrl,
+    guest_id: item.guestId,
+    guest_name: item.guestName,
+    status: item.status,
+    claimant: item.claimant,
+    audit_log: item.auditLog,
+  };
+}
+
+export async function fetchDirectusLostFound(
+  fallbackDate: string,
+  actorToken?: string
+): Promise<{ ok: boolean; items: LostFoundItem[] }> {
+  if (!API_BASE_URL) return { ok: false, items: [] };
+  try {
+    const res = await fetch(
+      `${API_BASE_URL}/items/lost_found_items_hos?limit=200&sort=-id`,
+      {
+        headers: getDirectusHeaders(actorToken),
+        cache: "no-store",
+        signal: AbortSignal.timeout(5000),
+      }
+    );
+    if (!res.ok) return { ok: false, items: [] };
+    const json = (await res.json()) as { data?: Record<string, unknown>[] };
+    const rows = Array.isArray(json.data) ? json.data : [];
+    return {
+      ok: true,
+      items: rows.map((row, idx) =>
+        mapDirectusLostFoundRow(row, fallbackDate, idx)
+      ),
+    };
+  } catch {
+    return { ok: false, items: [] };
+  }
+}
+
+export async function findDirectusLostFoundByCode(
+  itemCode: string,
+  fallbackDate: string,
+  actorToken?: string
+): Promise<{ rowId: number | string; item: LostFoundItem } | null> {
+  if (!API_BASE_URL) return null;
+  try {
+    const res = await fetch(
+      `${API_BASE_URL}/items/lost_found_items_hos?filter[item_code][_eq]=${encodeURIComponent(
+        itemCode
+      )}&limit=1`,
+      {
+        headers: getDirectusHeaders(actorToken),
+        cache: "no-store",
+        signal: AbortSignal.timeout(5000),
+      }
+    );
+    if (!res.ok) return null;
+    const json = (await res.json()) as { data?: Record<string, unknown>[] };
+    const row = Array.isArray(json.data) ? json.data[0] : undefined;
+    if (!row || row.id === undefined) return null;
+    return {
+      rowId: row.id as number | string,
+      item: mapDirectusLostFoundRow(row, fallbackDate, 0),
+    };
+  } catch {
+    return null;
+  }
+}
+
+export async function syncDirectusLostFoundItem(
+  rowId: number | string,
+  item: LostFoundItem,
+  actorToken?: string
+): Promise<{ ok: boolean; status: number; error?: string }> {
+  if (!API_BASE_URL) {
+    return { ok: false, status: 500, error: "API_BASE_URL not configured." };
+  }
+  try {
+    const res = await fetch(
+      `${API_BASE_URL}/items/lost_found_items_hos/${encodeURIComponent(String(rowId))}`,
+      {
+        method: "PATCH",
+        headers: getDirectusHeaders(actorToken),
+        body: JSON.stringify(toDirectusLostFoundPayload(item)),
+        signal: AbortSignal.timeout(5000),
+      }
+    );
+    if (!res.ok) {
+      const errText = await res.text().catch(() => "");
+      return {
+        ok: false,
+        status: res.status,
+        error: `Directus update failed (${res.status}): ${errText || res.statusText}`,
+      };
+    }
+    return { ok: true, status: res.status };
+  } catch (err) {
+    return {
+      ok: false,
+      status: 502,
+      error: err instanceof Error ? err.message : "Directus update failed.",
+    };
+  }
+}

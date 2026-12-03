@@ -8,12 +8,18 @@ import {
   canRoleTransitionLaundryStatus,
 } from "@/modules/hotel-operating-system/laundry-dispatch/lib/laundry-engine";
 import {
+  deleteDirectusLaundryOrder,
+  findDirectusLaundryOrderByCode,
   getAuthActor,
   getLaundryStore,
   getManilaTimeLabel,
   getManilaTimestamp,
+  syncDirectusLaundryOrder,
 } from "@/modules/hotel-operating-system/laundry-dispatch/lib/laundry-store";
-import type { LaundryRole } from "@/modules/hotel-operating-system/laundry-dispatch/types";
+import type {
+  LaundryOrder,
+  LaundryRole,
+} from "@/modules/hotel-operating-system/laundry-dispatch/types";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -60,9 +66,8 @@ const deleteSchema = z.object({
 
 function postValetChargeInternal(
   store: ReturnType<typeof getLaundryStore>,
-  orderIndex: number
+  order: LaundryOrder
 ): { ok: true; amount: number } | { ok: false; error: string } {
-  const order = store.orders[orderIndex];
   if (order.category === "LINEN") {
     return {
       ok: false,
@@ -100,9 +105,20 @@ export async function PATCH(
 
   const { id } = await context.params;
   const store = getLaundryStore();
-  const idx = store.orders.findIndex((o) => o.id === id);
-  if (idx === -1) {
+  const liveMatch = await findDirectusLaundryOrderByCode(id);
+  const order = liveMatch?.order ?? store.orders.find((o) => o.id === id);
+  if (!order) {
     return NextResponse.json({ error: "Laundry ticket not found." }, { status: 404 });
+  }
+
+  async function respondWithSync(resBody: Record<string, unknown>) {
+    if (liveMatch && order) {
+      const synced = await syncDirectusLaundryOrder(liveMatch.rowId, order);
+      if (!synced.ok) {
+        return NextResponse.json({ error: synced.error }, { status: 502 });
+      }
+    }
+    return NextResponse.json(resBody);
   }
 
   let body: unknown;
@@ -121,7 +137,6 @@ export async function PATCH(
   }
 
   const input = parsed.data;
-  const order = store.orders[idx];
   const actorLabel = `${input.role} (${auth.actorName})`;
 
   switch (input.action) {
@@ -157,7 +172,7 @@ export async function PATCH(
         (nextStatus === "Quality Check / Ready" || nextStatus === "Delivered") &&
         !order.billedToFolio
       ) {
-        const res = postValetChargeInternal(store, idx);
+        const res = postValetChargeInternal(store, order);
         if (res.ok) {
           folioPostedMessage = ` Auto-posted ₱${res.amount.toLocaleString()} to folios_hos.`;
         }
@@ -171,7 +186,7 @@ export async function PATCH(
         next: nextStatus,
       });
 
-      return NextResponse.json({
+      return respondWithSync({
         success: true,
         message: `Ticket ${order.id} transitioned to "${nextStatus}".${folioPostedMessage}`,
         tone: "success",
@@ -185,7 +200,7 @@ export async function PATCH(
           { status: 403 }
         );
       }
-      const res = postValetChargeInternal(store, idx);
+      const res = postValetChargeInternal(store, order);
       if (!res.ok) {
         return NextResponse.json({ error: res.error }, { status: 400 });
       }
@@ -196,7 +211,7 @@ export async function PATCH(
         prev: "Unbilled",
         next: `Posted ₱${res.amount.toLocaleString()}`,
       });
-      return NextResponse.json({
+      return respondWithSync({
         success: true,
         message: `Posted ₱${res.amount.toLocaleString()} for ${order.id} to folios_hos.`,
         tone: "success",
@@ -208,7 +223,7 @@ export async function PATCH(
       order.status = "Quality Check / Ready";
       order.slaRemainingMins = 10;
       if (order.category === "VALET" && !order.billedToFolio) {
-        postValetChargeInternal(store, idx);
+        postValetChargeInternal(store, order);
       }
       store.checkoutAlert = null;
       order.auditLogs.unshift({
@@ -219,7 +234,7 @@ export async function PATCH(
         next: "Quality Check / Ready",
         reason: "Guest early checkout runner notification",
       });
-      return NextResponse.json({
+      return respondWithSync({
         success: true,
         message: `Ticket ${order.id} expedited to Ready & posted to folio.`,
         tone: "success",
@@ -250,7 +265,7 @@ export async function PATCH(
         next: "Quality Check / Ready",
         reason: input.reason,
       });
-      return NextResponse.json({
+      return respondWithSync({
         success: true,
         message: `Ticket ${order.id} reopened. Reason logged: ${input.reason}`,
         tone: "info",
@@ -289,7 +304,7 @@ export async function PATCH(
         next: `-₱${credit.toLocaleString()} Credit`,
         reason: input.reason,
       });
-      return NextResponse.json({
+      return respondWithSync({
         success: true,
         message: `Issued ₱${credit.toLocaleString()} garment credit & linked /hos/guest-relations.`,
         tone: "success",
@@ -309,8 +324,10 @@ export async function DELETE(
 
   const { id } = await context.params;
   const store = getLaundryStore();
+  const liveMatch = await findDirectusLaundryOrderByCode(id);
   const idx = store.orders.findIndex((o) => o.id === id);
-  if (idx === -1) {
+  const targetOrder = liveMatch?.order ?? (idx !== -1 ? store.orders[idx] : undefined);
+  if (!targetOrder) {
     return NextResponse.json({ error: "Laundry ticket not found." }, { status: 404 });
   }
 
@@ -333,12 +350,19 @@ export async function DELETE(
     );
   }
 
-  const check = canDeleteLaundryOrder(store.orders[idx]);
+  const check = canDeleteLaundryOrder(targetOrder);
   if (!check.allowed) {
     return NextResponse.json({ error: check.reason }, { status: 409 });
   }
 
-  store.orders.splice(idx, 1);
+  if (liveMatch) {
+    const deleted = await deleteDirectusLaundryOrder(liveMatch.rowId);
+    if (!deleted.ok) {
+      return NextResponse.json({ error: deleted.error }, { status: 502 });
+    }
+  } else if (idx !== -1) {
+    store.orders.splice(idx, 1);
+  }
   return NextResponse.json({
     success: true,
     message: `Unbilled ticket ${id} removed from queue.`,

@@ -300,3 +300,177 @@ export function getLaundryStore(): LaundryMemoryStore {
   }
   return globalForLaundry.__hosLaundryDispatchStore;
 }
+
+function parseJsonArray<T>(val: unknown): T[] {
+  if (Array.isArray(val)) return val as T[];
+  if (typeof val === "string") {
+    try {
+      const parsed = JSON.parse(val);
+      return Array.isArray(parsed) ? (parsed as T[]) : [];
+    } catch {
+      return [];
+    }
+  }
+  return [];
+}
+
+export function mapDirectusLaundryRow(
+  row: Record<string, unknown>,
+  idx = 0
+): LaundryOrder {
+  return {
+    id: String(row.order_code || row.id || `LND-LIVE-${idx + 1}`),
+    category: row.category === "LINEN" ? "LINEN" : "VALET",
+    roomOrDept: String(row.room_or_dept || "Room N/A"),
+    tier: row.tier === "Express" ? "Express" : "Standard",
+    channel: row.channel === "Outsourced" ? "Outsourced" : "Internal",
+    vendorBatchId: row.vendor_batch_id ? String(row.vendor_batch_id) : undefined,
+    slaRemainingMins: Number(row.sla_remaining_mins ?? 240),
+    status: (row.status as LaundryOrder["status"]) || "Collected",
+    billedToFolio: Boolean(row.billed_to_folio),
+    damageNotes: String(row.damage_notes || ""),
+    items: parseJsonArray<LaundryOrder["items"][number]>(row.items),
+    auditLogs: parseJsonArray<LaundryOrder["auditLogs"][number]>(row.audit_logs),
+  };
+}
+
+export function toDirectusLaundryPayload(
+  order: LaundryOrder
+): Record<string, unknown> {
+  return {
+    order_code: order.id,
+    category: order.category,
+    room_or_dept: order.roomOrDept,
+    tier: order.tier,
+    channel: order.channel,
+    vendor_batch_id: order.vendorBatchId ?? null,
+    sla_remaining_mins: order.slaRemainingMins,
+    status: order.status,
+    billed_to_folio: order.billedToFolio ? 1 : 0,
+    damage_notes: order.damageNotes,
+    items: order.items,
+    audit_logs: order.auditLogs,
+  };
+}
+
+export async function fetchDirectusLaundryOrders(): Promise<{
+  ok: boolean;
+  orders: LaundryOrder[];
+}> {
+  if (!API_BASE_URL) return { ok: false, orders: [] };
+  try {
+    const res = await fetch(
+      `${API_BASE_URL}/items/laundry_orders_hos?limit=200&sort=-id`,
+      {
+        headers: getDirectusHeaders(),
+        cache: "no-store",
+        signal: AbortSignal.timeout(5000),
+      }
+    );
+    if (!res.ok) return { ok: false, orders: [] };
+    const json = (await res.json()) as { data?: Record<string, unknown>[] };
+    const rows = Array.isArray(json.data) ? json.data : [];
+    return {
+      ok: true,
+      orders: rows.map((row, idx) => mapDirectusLaundryRow(row, idx)),
+    };
+  } catch {
+    return { ok: false, orders: [] };
+  }
+}
+
+export async function findDirectusLaundryOrderByCode(
+  orderCode: string
+): Promise<{ rowId: number | string; order: LaundryOrder } | null> {
+  if (!API_BASE_URL) return null;
+  try {
+    const res = await fetch(
+      `${API_BASE_URL}/items/laundry_orders_hos?filter[order_code][_eq]=${encodeURIComponent(
+        orderCode
+      )}&limit=1`,
+      {
+        headers: getDirectusHeaders(),
+        cache: "no-store",
+        signal: AbortSignal.timeout(5000),
+      }
+    );
+    if (!res.ok) return null;
+    const json = (await res.json()) as { data?: Record<string, unknown>[] };
+    const row = Array.isArray(json.data) ? json.data[0] : undefined;
+    if (!row || row.id === undefined) return null;
+    return {
+      rowId: row.id as number | string,
+      order: mapDirectusLaundryRow(row, 0),
+    };
+  } catch {
+    return null;
+  }
+}
+
+export async function syncDirectusLaundryOrder(
+  rowId: number | string,
+  order: LaundryOrder
+): Promise<{ ok: boolean; status: number; error?: string }> {
+  if (!API_BASE_URL) {
+    return { ok: false, status: 500, error: "API_BASE_URL not configured." };
+  }
+  try {
+    const res = await fetch(
+      `${API_BASE_URL}/items/laundry_orders_hos/${encodeURIComponent(String(rowId))}`,
+      {
+        method: "PATCH",
+        headers: getDirectusHeaders(),
+        body: JSON.stringify(toDirectusLaundryPayload(order)),
+        signal: AbortSignal.timeout(5000),
+      }
+    );
+    if (!res.ok) {
+      const errText = await res.text().catch(() => "");
+      return {
+        ok: false,
+        status: res.status,
+        error: `Directus update failed (${res.status}): ${errText || res.statusText}`,
+      };
+    }
+    return { ok: true, status: res.status };
+  } catch (err) {
+    return {
+      ok: false,
+      status: 502,
+      error: err instanceof Error ? err.message : "Directus update failed.",
+    };
+  }
+}
+
+export async function deleteDirectusLaundryOrder(
+  rowId: number | string
+): Promise<{ ok: boolean; status: number; error?: string }> {
+  if (!API_BASE_URL) {
+    return { ok: false, status: 500, error: "API_BASE_URL not configured." };
+  }
+  try {
+    const res = await fetch(
+      `${API_BASE_URL}/items/laundry_orders_hos/${encodeURIComponent(String(rowId))}`,
+      {
+        method: "DELETE",
+        headers: getDirectusHeaders(),
+        signal: AbortSignal.timeout(5000),
+      }
+    );
+    if (!res.ok) {
+      const errText = await res.text().catch(() => "");
+      return {
+        ok: false,
+        status: res.status,
+        error: `Directus delete failed (${res.status}): ${errText || res.statusText}`,
+      };
+    }
+    return { ok: true, status: res.status };
+  } catch (err) {
+    return {
+      ok: false,
+      status: 502,
+      error: err instanceof Error ? err.message : "Directus delete failed.",
+    };
+  }
+}

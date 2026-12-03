@@ -9,9 +9,19 @@ import {
   SERVICE_CHARGE_RATE,
 } from "@/modules/hotel-operating-system/pos-services/lib/pos-engine";
 import {
+  API_BASE_URL,
+  fetchDirectusPosCatalog,
+  fetchDirectusPosOrders,
+  findDirectusPosCatalogBySku,
   getAuthActor,
+  getDirectusHeaders,
   getPosStore,
+  mapDirectusPosCatalogRow,
+  mapDirectusPosOrderRow,
   postChargeToGuestChargesHos,
+  syncDirectusPosCatalogItem,
+  toDirectusPosCatalogPayload,
+  toDirectusPosOrderPayload,
 } from "@/modules/hotel-operating-system/pos-services/lib/pos-store";
 import type {
   PosCategory,
@@ -89,14 +99,19 @@ export async function GET() {
   }
 
   const store = getPosStore();
+  const [liveCat, liveOrders] = await Promise.all([
+    fetchDirectusPosCatalog(actor.token),
+    fetchDirectusPosOrders(actor.token),
+  ]);
+
   return NextResponse.json({
     success: true,
     data: {
       businessDate: getManilaDateString(),
       shiftState: store.shiftState,
       rooms: store.rooms,
-      catalog: store.catalog,
-      orders: store.orders,
+      catalog: liveCat.ok ? liveCat.items : store.catalog,
+      orders: liveOrders.ok ? liveOrders.orders : store.orders,
       folioItems: store.folioItems,
       shiftEntries: store.shiftEntries,
     },
@@ -149,9 +164,16 @@ export async function POST(request: Request) {
       );
     }
 
+    const [liveCat, liveOrders] = await Promise.all([
+      fetchDirectusPosCatalog(actor.token),
+      fetchDirectusPosOrders(actor.token),
+    ]);
+    const activeCatalog = liveCat.ok ? liveCat.items : store.catalog;
+    const activeOrders = liveOrders.ok ? liveOrders.orders : store.orders;
+
     const snapshotItems = [];
     for (const line of payload.items) {
-      const cat = store.catalog.find((c) => c.sku === line.sku);
+      const cat = activeCatalog.find((c) => c.sku === line.sku);
       if (!cat || !cat.active) {
         return NextResponse.json(
           {
@@ -185,10 +207,13 @@ export async function POST(request: Request) {
     const serviceCharge =
       Math.round(subtotal * SERVICE_CHARGE_RATE * 100) / 100;
     const total = subtotal + serviceCharge;
-    const orderId = `ORD-2612-${String(store.orders.length + 1).padStart(
+    const candidateId = `ORD-2612-${String(activeOrders.length + 1).padStart(
       3,
       "0"
     )}`;
+    const orderId = activeOrders.some((o) => o.id === candidateId)
+      ? `ORD-2612-${Date.now().toString().slice(-4)}`
+      : candidateId;
     const descSummary = snapshotItems
       .map((i) => `${i.qty}x ${i.name}`)
       .join(", ");
@@ -266,12 +291,18 @@ export async function POST(request: Request) {
       });
     }
 
-    snapshotItems.forEach((line) => {
-      const cat = store.catalog.find((c) => c.sku === line.sku);
+    for (const line of snapshotItems) {
+      const cat = activeCatalog.find((c) => c.sku === line.sku);
       if (cat && cat.tracked && cat.stock !== null) {
         cat.stock = Math.max(0, cat.stock - line.qty);
+        if (liveCat.ok) {
+          const rowId = liveCat.rowIdsBySku.get(cat.sku);
+          if (rowId !== undefined) {
+            await syncDirectusPosCatalogItem(rowId, cat, actor.token);
+          }
+        }
       }
-    });
+    }
 
     const newOrder: ServiceOrder = {
       id: orderId,
@@ -304,6 +335,36 @@ export async function POST(request: Request) {
       ],
     };
 
+    if (liveOrders.ok && API_BASE_URL) {
+      const res = await fetch(`${API_BASE_URL}/items/pos_orders_hos`, {
+        method: "POST",
+        headers: getDirectusHeaders(actor.token),
+        body: JSON.stringify(toDirectusPosOrderPayload(newOrder)),
+        signal: AbortSignal.timeout(5000),
+      });
+      if (!res.ok) {
+        const errText = await res.text().catch(() => "");
+        return NextResponse.json(
+          {
+            success: false,
+            error: `Directus save failed (${res.status}): ${errText || res.statusText}`,
+          },
+          { status: 502 }
+        );
+      }
+      const createdJson = (await res.json().catch(() => null)) as {
+        data?: Record<string, unknown>;
+      } | null;
+      const saved = createdJson?.data
+        ? mapDirectusPosOrderRow(createdJson.data, 0)
+        : newOrder;
+      return NextResponse.json({
+        success: true,
+        message: `Order ${saved.id} confirmed (${formatPhp(total)}).`,
+        data: saved,
+      });
+    }
+
     store.orders.unshift(newOrder);
     return NextResponse.json({
       success: true,
@@ -325,7 +386,12 @@ export async function POST(request: Request) {
     }
 
     if (payload.editSku) {
-      const existing = store.catalog.find((c) => c.sku === payload.editSku);
+      const liveMatch = await findDirectusPosCatalogBySku(
+        payload.editSku,
+        actor.token
+      );
+      const existing =
+        liveMatch?.item ?? store.catalog.find((c) => c.sku === payload.editSku);
       if (!existing) {
         return NextResponse.json(
           { success: false, error: "Catalog item not found" },
@@ -339,6 +405,20 @@ export async function POST(request: Request) {
       existing.tracked = payload.tracked;
       existing.stock = payload.tracked ? (payload.stock ?? 0) : null;
       existing.active = payload.active;
+
+      if (liveMatch) {
+        const synced = await syncDirectusPosCatalogItem(
+          liveMatch.rowId,
+          existing,
+          actor.token
+        );
+        if (!synced.ok) {
+          return NextResponse.json(
+            { success: false, error: synced.error },
+            { status: 502 }
+          );
+        }
+      }
 
       return NextResponse.json({
         success: true,
@@ -354,7 +434,12 @@ export async function POST(request: Request) {
       });
     }
 
-    const newSku = `SRV-${String(store.catalog.length + 1).padStart(3, "0")}`;
+    const liveCat = await fetchDirectusPosCatalog(actor.token);
+    const activeCatalog = liveCat.ok ? liveCat.items : store.catalog;
+    const candidateSku = `SRV-${String(activeCatalog.length + 1).padStart(3, "0")}`;
+    const newSku = activeCatalog.some((c) => c.sku === candidateSku)
+      ? `SRV-${Date.now().toString().slice(-4)}`
+      : candidateSku;
     const created = {
       sku: newSku,
       name: payload.name,
@@ -364,6 +449,37 @@ export async function POST(request: Request) {
       stock: payload.tracked ? (payload.stock ?? 20) : null,
       active: payload.active,
     };
+
+    if (liveCat.ok && API_BASE_URL) {
+      const res = await fetch(`${API_BASE_URL}/items/pos_catalog_hos`, {
+        method: "POST",
+        headers: getDirectusHeaders(actor.token),
+        body: JSON.stringify(toDirectusPosCatalogPayload(created)),
+        signal: AbortSignal.timeout(5000),
+      });
+      if (!res.ok) {
+        const errText = await res.text().catch(() => "");
+        return NextResponse.json(
+          {
+            success: false,
+            error: `Directus save failed (${res.status}): ${errText || res.statusText}`,
+          },
+          { status: 502 }
+        );
+      }
+      const createdJson = (await res.json().catch(() => null)) as {
+        data?: Record<string, unknown>;
+      } | null;
+      const saved = createdJson?.data
+        ? mapDirectusPosCatalogRow(createdJson.data, 0)
+        : created;
+      return NextResponse.json({
+        success: true,
+        message: `Added ${saved.name} (${saved.sku}) to Service Catalog.`,
+        data: saved,
+      });
+    }
+
     store.catalog.unshift(created);
     return NextResponse.json({
       success: true,
@@ -383,7 +499,12 @@ export async function POST(request: Request) {
         { status: 403 }
       );
     }
-    const item = store.catalog.find((c) => c.sku === payload.sku);
+    const liveMatch = await findDirectusPosCatalogBySku(
+      payload.sku,
+      actor.token
+    );
+    const item =
+      liveMatch?.item ?? store.catalog.find((c) => c.sku === payload.sku);
     if (!item) {
       return NextResponse.json(
         { success: false, error: "Catalog item not found" },
@@ -391,6 +512,19 @@ export async function POST(request: Request) {
       );
     }
     item.active = !item.active;
+    if (liveMatch) {
+      const synced = await syncDirectusPosCatalogItem(
+        liveMatch.rowId,
+        item,
+        actor.token
+      );
+      if (!synced.ok) {
+        return NextResponse.json(
+          { success: false, error: synced.error },
+          { status: 502 }
+        );
+      }
+    }
     return NextResponse.json({
       success: true,
       message: `${item.name} marked ${item.active ? "Active" : "Inactive"}.`,

@@ -8,9 +8,17 @@ import {
   RETENTION_DAYS,
 } from "@/modules/hotel-operating-system/linen-inventory/lib/linen-engine";
 import {
+  API_BASE_URL,
+  fetchDirectusInventory,
+  fetchDirectusLostFound,
   fetchLiveGuestsForMatch,
+  findDirectusInventoryBySku,
   getAuthActor,
+  getDirectusHeaders,
   getLinenStore,
+  mapDirectusLostFoundRow,
+  syncDirectusInventoryItem,
+  toDirectusLostFoundPayload,
 } from "@/modules/hotel-operating-system/linen-inventory/lib/linen-store";
 import type { LinenRole, LostFoundItem } from "@/modules/hotel-operating-system/linen-inventory/types";
 
@@ -83,15 +91,20 @@ export async function GET() {
   }
 
   const store = getLinenStore();
-  const guests = await fetchLiveGuestsForMatch(actor.token);
+  const today = getManilaDateString();
+  const [liveLf, liveInv, guests] = await Promise.all([
+    fetchDirectusLostFound(today, actor.token),
+    fetchDirectusInventory(actor.token),
+    fetchLiveGuestsForMatch(actor.token),
+  ]);
 
   return NextResponse.json({
     success: true,
     data: {
-      systemDate: getManilaDateString(),
+      systemDate: today,
       retentionDays: RETENTION_DAYS,
-      lostAndFound: store.lostAndFound,
-      inventory: store.inventory,
+      lostAndFound: liveLf.ok ? liveLf.items : store.lostAndFound,
+      inventory: liveInv.ok ? liveInv.items : store.inventory,
       turnoverTasks: store.turnoverTasks,
       guests,
     },
@@ -147,8 +160,13 @@ export async function POST(request: Request) {
       );
     }
 
-    const nextNum = String(store.lostAndFound.length + 1).padStart(3, "0");
-    const newId = `LNF-2026-${nextNum}`;
+    const liveLf = await fetchDirectusLostFound(payload.foundDate, actor.token);
+    const existingItems = liveLf.ok ? liveLf.items : store.lostAndFound;
+    const nextNum = String(existingItems.length + 1).padStart(3, "0");
+    const candidateId = `LNF-2026-${nextNum}`;
+    const newId = existingItems.some((i) => i.id === candidateId)
+      ? `LNF-2026-${Date.now().toString().slice(-4)}`
+      : candidateId;
     const item: LostFoundItem = {
       id: newId,
       description: payload.description,
@@ -179,6 +197,36 @@ export async function POST(request: Request) {
       ],
     };
 
+    if (liveLf.ok && API_BASE_URL) {
+      const res = await fetch(`${API_BASE_URL}/items/lost_found_items_hos`, {
+        method: "POST",
+        headers: getDirectusHeaders(actor.token),
+        body: JSON.stringify(toDirectusLostFoundPayload(item)),
+        signal: AbortSignal.timeout(5000),
+      });
+      if (!res.ok) {
+        const errText = await res.text().catch(() => "");
+        return NextResponse.json(
+          {
+            success: false,
+            error: `Directus save failed (${res.status}): ${errText || res.statusText}`,
+          },
+          { status: 502 }
+        );
+      }
+      const createdJson = (await res.json().catch(() => null)) as {
+        data?: Record<string, unknown>;
+      } | null;
+      const saved = createdJson?.data
+        ? mapDirectusLostFoundRow(createdJson.data, payload.foundDate, 0)
+        : item;
+      return NextResponse.json({
+        success: true,
+        message: `Logged ${saved.id}.`,
+        data: saved,
+      });
+    }
+
     store.lostAndFound.unshift(item);
     return NextResponse.json({
       success: true,
@@ -198,7 +246,8 @@ export async function POST(request: Request) {
         { status: 403 }
       );
     }
-    const item = store.inventory.find((i) => i.sku === payload.sku);
+    const liveMatch = await findDirectusInventoryBySku(payload.sku, actor.token);
+    const item = liveMatch?.item ?? store.inventory.find((i) => i.sku === payload.sku);
     if (!item) {
       return NextResponse.json(
         { success: false, error: "Inventory item not found" },
@@ -215,6 +264,19 @@ export async function POST(request: Request) {
       change: `${diff >= 0 ? "+" : ""}${diff}`,
       note: payload.reason,
     });
+    if (liveMatch) {
+      const synced = await syncDirectusInventoryItem(
+        liveMatch.rowId,
+        item,
+        actor.token
+      );
+      if (!synced.ok) {
+        return NextResponse.json(
+          { success: false, error: synced.error },
+          { status: 502 }
+        );
+      }
+    }
     return NextResponse.json({
       success: true,
       message: `Stock audit recorded for ${item.name}.`,
@@ -223,7 +285,8 @@ export async function POST(request: Request) {
   }
 
   if (payload.action === "trigger_reorder") {
-    const item = store.inventory.find((i) => i.sku === payload.sku);
+    const liveMatch = await findDirectusInventoryBySku(payload.sku, actor.token);
+    const item = liveMatch?.item ?? store.inventory.find((i) => i.sku === payload.sku);
     if (!item) {
       return NextResponse.json(
         { success: false, error: "Inventory item not found" },
@@ -237,6 +300,19 @@ export async function POST(request: Request) {
       change: "PO Requested",
       note: "Submitted to /hos/procurement-inventory",
     });
+    if (liveMatch) {
+      const synced = await syncDirectusInventoryItem(
+        liveMatch.rowId,
+        item,
+        actor.token
+      );
+      if (!synced.ok) {
+        return NextResponse.json(
+          { success: false, error: synced.error },
+          { status: 502 }
+        );
+      }
+    }
     return NextResponse.json({
       success: true,
       message: `Reorder requested for ${item.name}.`,
@@ -245,7 +321,8 @@ export async function POST(request: Request) {
   }
 
   if (payload.action === "receive_restock") {
-    const item = store.inventory.find((i) => i.sku === payload.sku);
+    const liveMatch = await findDirectusInventoryBySku(payload.sku, actor.token);
+    const item = liveMatch?.item ?? store.inventory.find((i) => i.sku === payload.sku);
     if (!item) {
       return NextResponse.json(
         { success: false, error: "Inventory item not found" },
@@ -261,6 +338,19 @@ export async function POST(request: Request) {
       change: `+${addQty}`,
       note: "Restock transfer received from /hos/procurement-inventory",
     });
+    if (liveMatch) {
+      const synced = await syncDirectusInventoryItem(
+        liveMatch.rowId,
+        item,
+        actor.token
+      );
+      if (!synced.ok) {
+        return NextResponse.json(
+          { success: false, error: synced.error },
+          { status: 502 }
+        );
+      }
+    }
     return NextResponse.json({
       success: true,
       message: `Received +${addQty} ${item.name} from Procurement.`,
@@ -286,7 +376,10 @@ export async function POST(request: Request) {
       });
     }
 
-    store.inventory.forEach((item) => {
+    const liveInv = await fetchDirectusInventory(actor.token);
+    const invItems = liveInv.ok ? liveInv.items : store.inventory;
+
+    invItems.forEach((item) => {
       const qty = Math.min(item.cleanStock, item.turnoverQty);
       item.cleanStock -= qty;
       if (item.category === "Linens") {
@@ -307,6 +400,17 @@ export async function POST(request: Request) {
       }
       item.status = recomputeInvStatus(item);
     });
+
+    if (liveInv.ok) {
+      await Promise.all(
+        invItems.map((item) => {
+          const rowId = liveInv.rowIdsBySku.get(item.sku);
+          return rowId !== undefined
+            ? syncDirectusInventoryItem(rowId, item, actor.token)
+            : Promise.resolve({ ok: true, status: 200 });
+        })
+      );
+    }
 
     task.status = "Completed";
     task.deducted = true;
@@ -333,22 +437,36 @@ export async function POST(request: Request) {
   }
 
   // process_laundry_return
+  const liveInv = await fetchDirectusInventory(actor.token);
+  const invItems = liveInv.ok ? liveInv.items : store.inventory;
   let returned = 0;
-  store.inventory
-    .filter((i) => i.category === "Linens" && i.soiledStock > 0)
-    .forEach((linen) => {
-      const qty = linen.soiledStock;
-      linen.soiledStock = 0;
-      linen.cleanStock += qty;
-      returned += qty;
-      linen.status = recomputeInvStatus(linen);
-      linen.auditLog.push({
-        timestamp: ts,
-        actor: "Laundry Sync",
-        change: `+${qty} clean / -${qty} soiled`,
-        note: "Bulk batch returned from /hos/laundry-dispatch",
-      });
+  const updatedLinens = invItems.filter(
+    (i) => i.category === "Linens" && i.soiledStock > 0
+  );
+  updatedLinens.forEach((linen) => {
+    const qty = linen.soiledStock;
+    linen.soiledStock = 0;
+    linen.cleanStock += qty;
+    returned += qty;
+    linen.status = recomputeInvStatus(linen);
+    linen.auditLog.push({
+      timestamp: ts,
+      actor: "Laundry Sync",
+      change: `+${qty} clean / -${qty} soiled`,
+      note: "Bulk batch returned from /hos/laundry-dispatch",
     });
+  });
+
+  if (liveInv.ok && updatedLinens.length > 0) {
+    await Promise.all(
+      updatedLinens.map((linen) => {
+        const rowId = liveInv.rowIdsBySku.get(linen.sku);
+        return rowId !== undefined
+          ? syncDirectusInventoryItem(rowId, linen, actor.token)
+          : Promise.resolve({ ok: true, status: 200 });
+      })
+    );
+  }
 
   return NextResponse.json({
     success: true,

@@ -9,17 +9,35 @@ import {
 } from "@/modules/hotel-operating-system/transport-concierge/lib/dispatch-engine";
 import {
   API_BASE_URL,
+  fetchDirectusTransportBookings,
+  findDirectusBookingByCode,
   getAuthActor,
   getDirectusHeaders,
+  getManilaBusinessDate,
   getManilaTimestamp,
   getTransportStore,
+  toDirectusBookingPayload,
 } from "@/modules/hotel-operating-system/transport-concierge/lib/transport-store";
 import type {
   BookingStatus,
   FlightStatus,
   ServiceType,
+  TransportBooking,
   TransportRole,
 } from "@/modules/hotel-operating-system/transport-concierge/types";
+
+async function syncDirectusBooking(
+  rowId: number | string | null,
+  booking: TransportBooking
+): Promise<void> {
+  if (!rowId || !API_BASE_URL) return;
+  await fetch(`${API_BASE_URL}/items/transport_bookings_hos/${rowId}`, {
+    method: "PATCH",
+    headers: getDirectusHeaders(),
+    body: JSON.stringify(toDirectusBookingPayload(booking)),
+    signal: AbortSignal.timeout(5000),
+  });
+}
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -93,10 +111,18 @@ export async function PATCH(
 
   const { id } = await context.params;
   const store = getTransportStore();
+  const today = getManilaBusinessDate();
+  const liveFound = await findDirectusBookingByCode(id, today);
   const idx = store.bookings.findIndex((b) => b.id === id);
-  if (idx === -1) {
+
+  if (!liveFound && idx === -1) {
     return NextResponse.json({ error: "Booking not found." }, { status: 404 });
   }
+
+  const directusRowId = liveFound ? liveFound.rowId : null;
+  const existing: TransportBooking = liveFound
+    ? { ...liveFound.booking, auditLog: [...liveFound.booking.auditLog] }
+    : store.bookings[idx];
 
   let body: unknown;
   try {
@@ -114,7 +140,6 @@ export async function PATCH(
   }
 
   const payload = parsed.data;
-  const existing = store.bookings[idx];
   const role = payload.role as TransportRole;
   const nowTs = getManilaTimestamp();
 
@@ -132,6 +157,11 @@ export async function PATCH(
       );
     }
 
+    const liveList = directusRowId
+      ? await fetchDirectusTransportBookings(today)
+      : { ok: false, bookings: store.bookings };
+    const conflictPool = liveList.ok ? liveList.bookings : store.bookings;
+
     const conflict = checkResourceConflicts({
       excludeBookingId: existing.id,
       date: payload.date,
@@ -140,7 +170,7 @@ export async function PATCH(
       vehicleId: payload.vehicleId || undefined,
       driverId: payload.driverId || undefined,
       pax: payload.pax,
-      bookings: store.bookings,
+      bookings: conflictPool,
       vehicles: store.vehicles,
       drivers: store.drivers,
     });
@@ -157,7 +187,7 @@ export async function PATCH(
       nextStatus = "Driver Assigned";
     }
 
-    store.bookings[idx] = {
+    const updatedBooking: TransportBooking = {
       ...existing,
       reservationId: payload.reservationId,
       numericReservationId: payload.numericReservationId ?? existing.numericReservationId,
@@ -190,7 +220,10 @@ export async function PATCH(
       ],
     };
 
-    return NextResponse.json({ success: true, data: store.bookings[idx] });
+    if (idx !== -1) store.bookings[idx] = updatedBooking;
+    await syncDirectusBooking(directusRowId, updatedBooking);
+
+    return NextResponse.json({ success: true, data: updatedBooking });
   }
 
   if (payload.action === "transition") {
@@ -235,6 +268,7 @@ export async function PATCH(
       reason: payload.reason?.trim() || "Standard workflow update",
     });
 
+    await syncDirectusBooking(directusRowId, existing);
     return NextResponse.json({ success: true, data: existing });
   }
 
@@ -327,6 +361,7 @@ export async function PATCH(
     reason: "Completed trip charge verified",
   });
 
+  await syncDirectusBooking(directusRowId, existing);
   return NextResponse.json({ success: true, data: { booking: existing, posting } });
 }
 
@@ -357,7 +392,9 @@ export async function DELETE(
   }
 
   const store = getTransportStore();
-  const target = store.bookings.find((b) => b.id === id);
+  const today = getManilaBusinessDate();
+  const liveFound = await findDirectusBookingByCode(id, today);
+  const target = liveFound ? liveFound.booking : store.bookings.find((b) => b.id === id);
   if (!target) {
     return NextResponse.json({ error: "Booking not found." }, { status: 404 });
   }
@@ -367,6 +404,14 @@ export async function DELETE(
       { error: "Constraint: Cannot delete records with posted folio charges." },
       { status: 409 }
     );
+  }
+
+  if (liveFound && API_BASE_URL) {
+    await fetch(`${API_BASE_URL}/items/transport_bookings_hos/${liveFound.rowId}`, {
+      method: "DELETE",
+      headers: getDirectusHeaders(),
+      signal: AbortSignal.timeout(5000),
+    });
   }
 
   store.bookings = store.bookings.filter((b) => b.id !== id);

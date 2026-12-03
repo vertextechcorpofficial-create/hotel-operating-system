@@ -3,11 +3,14 @@ import { z } from "zod";
 import { canRoleTransitionPreArrival } from "@/modules/hotel-operating-system/group-bookings/lib/group-engine";
 import {
   API_BASE_URL,
+  fetchDirectusGroupBlocks,
   getAuthActor,
   getDirectusHeaders,
   getGroupStore,
   getManilaBusinessDate,
   getManilaTimestamp,
+  mapDirectusGroupBlockRow,
+  toDirectusGroupBlockPayload,
 } from "@/modules/hotel-operating-system/group-bookings/lib/group-store";
 import type {
   GroupBlock,
@@ -34,20 +37,6 @@ const createBlockSchema = z.object({
   routingRule: z.string().min(1).max(200),
 });
 
-async function probeDirectusGroupBlocks(): Promise<"live" | "fallback"> {
-  if (!API_BASE_URL) return "fallback";
-  try {
-    const res = await fetch(`${API_BASE_URL}/items/group_blocks_hos?limit=1`, {
-      headers: getDirectusHeaders(),
-      cache: "no-store",
-      signal: AbortSignal.timeout(3000),
-    });
-    return res.ok ? "live" : "fallback";
-  } catch {
-    return "fallback";
-  }
-}
-
 export async function GET() {
   const auth = await getAuthActor();
   if (!auth.authenticated) {
@@ -56,16 +45,16 @@ export async function GET() {
 
   const store = getGroupStore();
   const today = getManilaBusinessDate();
-  const directusGroupsMode = await probeDirectusGroupBlocks();
+  const live = await fetchDirectusGroupBlocks(today);
 
   return NextResponse.json({
     success: true,
     data: {
-      groupBlocks: store.groupBlocks,
+      groupBlocks: live.ok ? live.groupBlocks : store.groupBlocks,
       folioPostings: store.folioPostings,
       meta: {
         businessDate: today,
-        directusGroupsMode,
+        directusGroupsMode: live.ok ? "live" : "fallback",
       },
     },
   });
@@ -111,8 +100,15 @@ export async function POST(request: Request) {
   }
 
   const store = getGroupStore();
+  const live = await fetchDirectusGroupBlocks(input.arrivalDate);
+  const existingBlocks = live.ok ? live.groupBlocks : store.groupBlocks;
+  const candidateId = `GRP-2026-${String(existingBlocks.length + 1).padStart(2, "0")}`;
+  const blockCode = existingBlocks.some((b) => b.id === candidateId)
+    ? `GRP-2026-${Date.now().toString().slice(-4)}`
+    : candidateId;
+
   const newBlock: GroupBlock = {
-    id: `GRP-2026-${String(store.groupBlocks.length + 1).padStart(2, "0")}`,
+    id: blockCode,
     name: input.name.trim(),
     status: input.status as GroupBlockStatus,
     arrivalDate: input.arrivalDate,
@@ -135,6 +131,29 @@ export async function POST(request: Request) {
     ],
     roomingList: [],
   };
+
+  if (live.ok && API_BASE_URL) {
+    const res = await fetch(`${API_BASE_URL}/items/group_blocks_hos`, {
+      method: "POST",
+      headers: getDirectusHeaders(),
+      body: JSON.stringify(toDirectusGroupBlockPayload(newBlock)),
+      signal: AbortSignal.timeout(5000),
+    });
+    if (!res.ok) {
+      const errText = await res.text().catch(() => "");
+      return NextResponse.json(
+        { error: `Directus save failed (${res.status}): ${errText || res.statusText}` },
+        { status: 502 }
+      );
+    }
+    const createdJson = (await res.json().catch(() => null)) as {
+      data?: Record<string, unknown>;
+    } | null;
+    const saved = createdJson?.data
+      ? mapDirectusGroupBlockRow(createdJson.data, input.arrivalDate, 0)
+      : newBlock;
+    return NextResponse.json({ success: true, data: saved }, { status: 201 });
+  }
 
   store.groupBlocks.unshift(newBlock);
   return NextResponse.json({ success: true, data: newBlock }, { status: 201 });

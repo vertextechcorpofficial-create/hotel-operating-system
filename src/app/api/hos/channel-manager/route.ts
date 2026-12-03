@@ -9,12 +9,14 @@ import {
   findDuplicateExternalBooking,
 } from "@/modules/hotel-operating-system/channel-manager/lib/channel-engine";
 import {
-  API_BASE_URL,
-  appendSyncLog,
+  appendAndPersistSyncLog,
+  fetchDirectusChannels,
+  fetchDirectusSyncLogs,
   getAuthActor,
   getChannelStore,
-  getDirectusHeaders,
   getManilaBusinessDate,
+  syncDirectusChannel,
+  syncDirectusSyncLog,
 } from "@/modules/hotel-operating-system/channel-manager/lib/channel-store";
 import type {
   ChannelConnectionStatus,
@@ -102,22 +104,6 @@ const actionSchema = z.discriminatedUnion("action", [
   }),
 ]);
 
-async function probeDirectusCollection(
-  collection: string
-): Promise<"live" | "fallback"> {
-  if (!API_BASE_URL) return "fallback";
-  try {
-    const res = await fetch(`${API_BASE_URL}/items/${collection}?limit=1`, {
-      headers: getDirectusHeaders(),
-      cache: "no-store",
-      signal: AbortSignal.timeout(2500),
-    });
-    return res.ok ? "live" : "fallback";
-  } catch {
-    return "fallback";
-  }
-}
-
 export async function GET() {
   const auth = await getAuthActor();
   if (!auth.authenticated) {
@@ -125,24 +111,24 @@ export async function GET() {
   }
 
   const store = getChannelStore();
-  const [directusChannelsMode, directusLogsMode] = await Promise.all([
-    probeDirectusCollection("ota_channels_hos"),
-    probeDirectusCollection("channel_sync_logs_hos"),
+  const [liveChannels, liveLogs] = await Promise.all([
+    fetchDirectusChannels(),
+    fetchDirectusSyncLogs(),
   ]);
 
   return NextResponse.json({
     success: true,
     data: {
-      channels: store.channels,
+      channels: liveChannels.ok ? liveChannels.channels : store.channels,
       dates: store.dates,
       roomInventory: store.roomInventory,
       ingestedReservations: store.ingestedReservations,
-      syncLogs: store.syncLogs,
+      syncLogs: liveLogs.ok ? liveLogs.syncLogs : store.syncLogs,
       overbookingAlert: store.overbookingAlert,
       meta: {
         businessDate: getManilaBusinessDate(),
-        directusChannelsMode,
-        directusLogsMode,
+        directusChannelsMode: liveChannels.ok ? "live" : "fallback",
+        directusLogsMode: liveLogs.ok ? "live" : "fallback",
       },
     },
   });
@@ -172,6 +158,22 @@ export async function POST(request: Request) {
   const input = parsed.data;
   const store = getChannelStore();
   const actorLabel = `${input.role} (${auth.actorName})`;
+  const [liveChannels, liveLogs] = await Promise.all([
+    fetchDirectusChannels(),
+    fetchDirectusSyncLogs(),
+  ]);
+  const channelsList = liveChannels.ok ? liveChannels.channels : store.channels;
+  const logsList = liveLogs.ok ? liveLogs.syncLogs : store.syncLogs;
+
+  const logAction = (
+    entry: Parameters<typeof appendAndPersistSyncLog>[1]
+  ) =>
+    appendAndPersistSyncLog(
+      store,
+      entry,
+      liveLogs.ok,
+      liveLogs.ok ? liveLogs.syncLogs.length : undefined
+    );
 
   switch (input.action) {
     case "cycle_channel": {
@@ -184,7 +186,7 @@ export async function POST(request: Request) {
           { status: 403 }
         );
       }
-      const ch = store.channels.find((c) => c.id === input.channelId);
+      const ch = channelsList.find((c) => c.id === input.channelId);
       if (!ch) {
         return NextResponse.json(
           { error: "Channel not found." },
@@ -208,7 +210,12 @@ export async function POST(request: Request) {
         order[(order.indexOf(ch.status) + 1) % order.length] || "Active";
       ch.status = nextStatus;
 
-      appendSyncLog(store, {
+      if (liveChannels.ok) {
+        const rowId = liveChannels.rowIdsByCode.get(ch.id);
+        if (rowId !== undefined) await syncDirectusChannel(rowId, ch);
+      }
+
+      await logAction({
         channelName: ch.name,
         direction: "State Change",
         action: `Channel Connection transitioned to ${nextStatus}`,
@@ -247,7 +254,7 @@ export async function POST(request: Request) {
       const capped = Math.min(room.physicalRooms, Math.max(0, input.cap));
       room.dates[input.dateStr].cap = capped;
 
-      appendSyncLog(store, {
+      await logAction({
         channelName: "All Active OTAs",
         direction: "Allocation Cap Update",
         action: `Set ${room.roomType} allocation cap to ${capped} on ${input.dateStr}`,
@@ -286,7 +293,7 @@ export async function POST(request: Request) {
       const nextStopSell = !room.dates[input.dateStr].stopSell;
       room.dates[input.dateStr].stopSell = nextStopSell;
 
-      appendSyncLog(store, {
+      await logAction({
         channelName: "All Active OTAs",
         direction: "Stop-Sell Override",
         action: `${nextStopSell ? "ENABLED" : "LIFTED"} Stop-Sell for ${room.roomType} on ${input.dateStr}`,
@@ -314,7 +321,7 @@ export async function POST(request: Request) {
           { status: 403 }
         );
       }
-      const activeChannels = store.channels.filter(
+      const activeChannels = channelsList.filter(
         (c) => c.status === "Active" && c.apiKeyValid
       );
       if (activeChannels.length === 0) {
@@ -329,9 +336,13 @@ export async function POST(request: Request) {
 
       for (const ch of activeChannels) {
         ch.lastSync = "Just now";
+        if (liveChannels.ok) {
+          const rowId = liveChannels.rowIdsByCode.get(ch.id);
+          if (rowId !== undefined) await syncDirectusChannel(rowId, ch);
+        }
       }
 
-      appendSyncLog(store, {
+      await logAction({
         channelName: activeChannels.map((c) => c.name).join(", "),
         direction: "Manual Sync Now",
         action:
@@ -359,7 +370,7 @@ export async function POST(request: Request) {
         );
       }
       for (const cfg of input.configs) {
-        const ch = store.channels.find((c) => c.id === cfg.id);
+        const ch = channelsList.find((c) => c.id === cfg.id);
         if (!ch) continue;
         ch.apiKeyValid = cfg.apiKeyValid;
         ch.commissionPct = cfg.commissionPct;
@@ -367,9 +378,13 @@ export async function POST(request: Request) {
         if (!cfg.apiKeyValid) {
           ch.status = "Disconnected";
         }
+        if (liveChannels.ok) {
+          const rowId = liveChannels.rowIdsByCode.get(ch.id);
+          if (rowId !== undefined) await syncDirectusChannel(rowId, ch);
+        }
       }
 
-      appendSyncLog(store, {
+      await logAction({
         channelName: "Channel Configurations",
         direction: "Credentials & iCal",
         action:
@@ -388,7 +403,7 @@ export async function POST(request: Request) {
     }
 
     case "ingest_webhook": {
-      const ch = store.channels.find((c) => c.id === input.channelId);
+      const ch = channelsList.find((c) => c.id === input.channelId);
       if (!ch) {
         return NextResponse.json(
           { error: "Source OTA channel not found." },
@@ -446,7 +461,7 @@ export async function POST(request: Request) {
           );
         }
 
-        appendSyncLog(store, {
+        await logAction({
           channelName: ch.name,
           direction: "Inbound Cancellation",
           action: `Cancelled ${input.externalId} (${existing.resId}) and restored +1 inventory`,
@@ -463,7 +478,7 @@ export async function POST(request: Request) {
       }
 
       if (existing) {
-        appendSyncLog(store, {
+        await logAction({
           channelName: ch.name,
           direction: "Idempotency Guard",
           action: `Ignored duplicate webhook payload for external ID ${input.externalId} (${existing.resId})`,
@@ -490,7 +505,7 @@ export async function POST(request: Request) {
           dateStr: input.dateStr,
         };
 
-        appendSyncLog(store, {
+        await logAction({
           channelName: ch.name,
           direction: "Overbooking Flag",
           action: `Flagged last-room race condition on ${input.externalId} (${input.roomType} • ${input.dateStr})`,
@@ -528,7 +543,7 @@ export async function POST(request: Request) {
       store.ingestedReservations.unshift(newRes);
       roomRow.dates[input.dateStr].confirmed += 1;
 
-      appendSyncLog(store, {
+      await logAction({
         channelName: ch.name,
         direction: "Inbound Webhook",
         action: `Ingested ${input.externalId} → ${newRes.resId} (${input.roomType} • Comm ₱${breakdown.commissionAmount.toLocaleString()})`,
@@ -550,11 +565,11 @@ export async function POST(request: Request) {
 
     case "simulate_timeout": {
       const ch =
-        store.channels.find((c) => c.id === input.channelId) ||
-        store.channels[1] ||
-        store.channels[0];
+        channelsList.find((c) => c.id === input.channelId) ||
+        channelsList[1] ||
+        channelsList[0];
       const backoffMs = computeExponentialBackoffMs(2);
-      const log = appendSyncLog(store, {
+      const log = await logAction({
         channelName: ch.name,
         direction: "Inbound Webhook",
         action:
@@ -574,7 +589,7 @@ export async function POST(request: Request) {
     }
 
     case "complete_backoff_retry": {
-      const targetLog = store.syncLogs.find((l) => l.logId === input.logId);
+      const targetLog = logsList.find((l) => l.logId === input.logId);
       if (!targetLog) {
         return NextResponse.json(
           { error: "Sync log job not found." },
@@ -585,6 +600,10 @@ export async function POST(request: Request) {
       targetLog.attempts = Math.max(2, targetLog.attempts + 1);
       targetLog.action =
         "Recovered via Exponential Backoff Retry #2 — Payload committed cleanly";
+      if (liveLogs.ok) {
+        const rowId = liveLogs.rowIdsByCode.get(targetLog.logId);
+        if (rowId !== undefined) await syncDirectusSyncLog(rowId, targetLog);
+      }
 
       return NextResponse.json({
         success: true,
@@ -595,11 +614,15 @@ export async function POST(request: Request) {
 
     case "retry_failed": {
       let retried = 0;
-      for (const log of store.syncLogs) {
+      for (const log of logsList) {
         if (log.status === "Failed") {
           log.status = "Synced";
           log.attempts += 1;
           log.action += " (Manually Retried & Synced)";
+          if (liveLogs.ok) {
+            const rowId = liveLogs.rowIdsByCode.get(log.logId);
+            if (rowId !== undefined) await syncDirectusSyncLog(rowId, log);
+          }
           retried += 1;
         }
       }
@@ -635,7 +658,7 @@ export async function POST(request: Request) {
 
       const alert = store.overbookingAlert;
       store.overbookingAlert = null;
-      appendSyncLog(store, {
+      await logAction({
         channelName: alert.channelName,
         direction: "Overbooking Resolved",
         action: `Front Desk upgraded/rebalanced ${alert.externalId} (${alert.guestName})`,

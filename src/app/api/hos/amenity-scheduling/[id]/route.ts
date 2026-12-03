@@ -6,9 +6,11 @@ import {
 } from "@/modules/hotel-operating-system/amenity-scheduling/lib/slot-engine";
 import {
   API_BASE_URL,
+  findDirectusAmenityByCode,
   getAmenityStore,
   getAuthActor,
   getDirectusHeaders,
+  getManilaBusinessDate,
   getManilaTimestamp,
 } from "@/modules/hotel-operating-system/amenity-scheduling/lib/amenity-store";
 import type {
@@ -43,7 +45,9 @@ export async function PATCH(
 
   const { id } = await context.params;
   const store = getAmenityStore();
-  const booking = store.bookings.find((b) => b.id === id);
+  const today = getManilaBusinessDate();
+  const liveMatch = await findDirectusAmenityByCode(id, today);
+  const booking = liveMatch?.booking ?? store.bookings.find((b) => b.id === id);
   if (!booking) {
     return NextResponse.json({ error: "Booking not found." }, { status: 404 });
   }
@@ -150,6 +154,29 @@ export async function PATCH(
       settlementType,
       timestamp: nowTs,
     });
+  }
+
+  if (liveMatch && API_BASE_URL) {
+    const patchRes = await fetch(
+      `${API_BASE_URL}/items/amenity_bookings_hos/${encodeURIComponent(String(liveMatch.rowId))}`,
+      {
+        method: "PATCH",
+        headers: getDirectusHeaders(),
+        body: JSON.stringify({
+          status: booking.status,
+          billed: booking.billed ? 1 : 0,
+          audit_log: booking.auditLog,
+        }),
+        signal: AbortSignal.timeout(5000),
+      }
+    );
+    if (!patchRes.ok) {
+      const errText = await patchRes.text().catch(() => "");
+      return NextResponse.json(
+        { error: `Directus update failed (${patchRes.status}): ${errText || patchRes.statusText}` },
+        { status: 502 }
+      );
+    }
   }
 
   return NextResponse.json({ success: true, data: booking });

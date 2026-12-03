@@ -7,11 +7,14 @@ import {
 import {
   API_BASE_URL,
   FALLBACK_RESERVATIONS,
+  fetchDirectusTransportBookings,
   getAuthActor,
   getDirectusHeaders,
   getManilaBusinessDate,
   getManilaTimestamp,
   getTransportStore,
+  mapDirectusBookingRow,
+  toDirectusBookingPayload,
 } from "@/modules/hotel-operating-system/transport-concierge/lib/transport-store";
 import type {
   BookingStatus,
@@ -195,31 +198,10 @@ export async function GET() {
   let bookings: TransportBooking[] = store.bookings;
   const directusBookingsMode: "live" | "fallback" = tbResult.ok ? "live" : "fallback";
 
-  if (tbResult.ok && tbResult.data.length > 0) {
-    bookings = tbResult.data.map((row, idx) => ({
-      id: String(row.booking_code || row.id || `TRN-LIVE-${idx + 1}`),
-      reservationId: String(row.reservation_id || "WALK-IN"),
-      numericReservationId: extractNumericId(row.reservation_id),
-      guestName: String(row.guest_name || "Guest"),
-      room: String(row.room || "N/A"),
-      folioId: row.folio_id ? String(row.folio_id) : null,
-      serviceType: (row.service_type as ServiceType) || "Airport Pickup",
-      flightNo: String(row.flight_no || "N/A"),
-      flightStatus: (row.flight_status as FlightStatus) || "On Time",
-      date: normalizeDateOnly(String(row.date || today)) || today,
-      pickupTime: String(row.pickup_time || "09:00").slice(0, 5),
-      durationMins: Number(row.duration_mins || 60),
-      pax: Number(row.pax || 1),
-      pickupLocation: String(row.pickup_location || "Hotel Lobby"),
-      dropoffLocation: String(row.dropoff_location || "Airport"),
-      vehicleId: String(row.vehicle_id || ""),
-      driverId: String(row.driver_id || ""),
-      rate: Number(row.rate || 0),
-      status: (row.status as BookingStatus) || "Confirmed",
-      billed: Boolean(row.billed),
-      billingRef: row.billing_ref ? String(row.billing_ref) : null,
-      auditLog: Array.isArray(row.audit_log) ? row.audit_log : [],
-    }));
+  if (tbResult.ok) {
+    bookings = tbResult.data.map((row, idx) =>
+      mapDirectusBookingRow(row, today, idx)
+    );
   }
 
   const liveTransportCharges: FolioPostingEntry[] = [];
@@ -297,6 +279,12 @@ export async function POST(request: Request) {
   }
 
   const store = getTransportStore();
+  const today = getManilaBusinessDate();
+  const liveBookingsRes = await fetchDirectusTransportBookings(today);
+  const existingBookings = liveBookingsRes.ok
+    ? liveBookingsRes.bookings
+    : store.bookings;
+
   const conflict = checkResourceConflicts({
     date: input.date,
     pickupTime: input.pickupTime,
@@ -304,7 +292,7 @@ export async function POST(request: Request) {
     vehicleId: input.vehicleId || undefined,
     driverId: input.driverId || undefined,
     pax: input.pax,
-    bookings: store.bookings,
+    bookings: existingBookings,
     vehicles: store.vehicles,
     drivers: store.drivers,
   });
@@ -313,7 +301,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: conflict.message }, { status: 409 });
   }
 
-  const nextNumber = store.bookings.length + 1;
+  const nextNumber = existingBookings.length + 1;
   const newId = `TRN-${input.date.slice(2, 4)}${input.date.slice(5, 7)}-${String(
     nextNumber
   ).padStart(3, "0")}`;
@@ -354,6 +342,27 @@ export async function POST(request: Request) {
       },
     ],
   };
+
+  if (API_BASE_URL) {
+    try {
+      const dbRes = await fetch(`${API_BASE_URL}/items/transport_bookings_hos`, {
+        method: "POST",
+        headers: getDirectusHeaders(),
+        body: JSON.stringify(toDirectusBookingPayload(newBooking)),
+        signal: AbortSignal.timeout(5000),
+      });
+      if (!dbRes.ok) {
+        const errText = await dbRes.text();
+        return NextResponse.json(
+          { error: `Directus save failed (${dbRes.status}): ${errText}` },
+          { status: 502 }
+        );
+      }
+      return NextResponse.json({ success: true, data: newBooking }, { status: 201 });
+    } catch {
+      // Fallback to in-memory store if Directus is unreachable
+    }
+  }
 
   store.bookings.push(newBooking);
 

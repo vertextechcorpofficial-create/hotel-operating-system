@@ -8,8 +8,12 @@ import {
   ORDER_FLOW,
 } from "@/modules/hotel-operating-system/pos-services/lib/pos-engine";
 import {
+  fetchDirectusPosCatalog,
+  findDirectusPosOrderByCode,
   getAuthActor,
   getPosStore,
+  syncDirectusPosCatalogItem,
+  syncDirectusPosOrder,
 } from "@/modules/hotel-operating-system/pos-services/lib/pos-store";
 import type {
   PosRole,
@@ -59,7 +63,8 @@ export async function PATCH(
 
   const { id } = await context.params;
   const store = getPosStore();
-  const order = store.orders.find((o) => o.id === id);
+  const liveMatch = await findDirectusPosOrderByCode(id, actor.token);
+  const order = liveMatch?.order ?? store.orders.find((o) => o.id === id);
   if (!order) {
     return NextResponse.json(
       { success: false, error: "Service order not found" },
@@ -111,6 +116,20 @@ export async function PATCH(
       action: `Status → ${payload.targetStatus}`,
       detail: `Progressed from ${ORDER_FLOW[currentIdx]} to ${payload.targetStatus}.`,
     });
+
+    if (liveMatch) {
+      const synced = await syncDirectusPosOrder(
+        liveMatch.rowId,
+        order,
+        actor.token
+      );
+      if (!synced.ok) {
+        return NextResponse.json(
+          { success: false, error: synced.error },
+          { status: 502 }
+        );
+      }
+    }
 
     return NextResponse.json({
       success: true,
@@ -165,12 +184,20 @@ export async function PATCH(
   }
 
   if (payload.targetAction === "Cancelled") {
-    order.items.forEach((line) => {
-      const cat = store.catalog.find((c) => c.sku === line.sku);
+    const liveCat = await fetchDirectusPosCatalog(actor.token);
+    const activeCatalog = liveCat.ok ? liveCat.items : store.catalog;
+    for (const line of order.items) {
+      const cat = activeCatalog.find((c) => c.sku === line.sku);
       if (cat && cat.tracked && cat.stock !== null) {
         cat.stock += line.qty;
+        if (liveCat.ok) {
+          const rowId = liveCat.rowIdsBySku.get(cat.sku);
+          if (rowId !== undefined) {
+            await syncDirectusPosCatalogItem(rowId, cat, actor.token);
+          }
+        }
       }
-    });
+    }
   }
 
   order.status = payload.targetAction;
@@ -183,6 +210,20 @@ export async function PATCH(
       order.total
     )}).`,
   });
+
+  if (liveMatch) {
+    const synced = await syncDirectusPosOrder(
+      liveMatch.rowId,
+      order,
+      actor.token
+    );
+    if (!synced.ok) {
+      return NextResponse.json(
+        { success: false, error: synced.error },
+        { status: 502 }
+      );
+    }
+  }
 
   return NextResponse.json({
     success: true,

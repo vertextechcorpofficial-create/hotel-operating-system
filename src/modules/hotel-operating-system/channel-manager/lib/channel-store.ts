@@ -297,3 +297,206 @@ export function appendSyncLog(
   store.syncLogs.unshift(log);
   return log;
 }
+
+export function mapDirectusChannelRow(
+  row: Record<string, unknown>,
+  idx = 0
+): OtaChannel {
+  return {
+    id: String(row.channel_code || row.id || `OTA-LIVE-${idx + 1}`),
+    name: String(row.name || "OTA Channel"),
+    status: (row.status as OtaChannel["status"]) || "Active",
+    commissionPct: Number(row.commission_pct ?? 15),
+    apiKeyValid: row.api_key_valid === undefined ? true : Boolean(row.api_key_valid),
+    webhookSecret: String(row.webhook_secret || ""),
+    icalUrl: String(row.ical_url || ""),
+    lastSync: String(row.last_sync || "Just now"),
+  };
+}
+
+export function toDirectusChannelPayload(
+  ch: OtaChannel
+): Record<string, unknown> {
+  return {
+    channel_code: ch.id,
+    name: ch.name,
+    status: ch.status,
+    commission_pct: ch.commissionPct,
+    api_key_valid: ch.apiKeyValid ? 1 : 0,
+    webhook_secret: ch.webhookSecret,
+    ical_url: ch.icalUrl,
+    last_sync: ch.lastSync,
+  };
+}
+
+export async function fetchDirectusChannels(): Promise<{
+  ok: boolean;
+  channels: OtaChannel[];
+  rowIdsByCode: Map<string, number | string>;
+}> {
+  const rowIdsByCode = new Map<string, number | string>();
+  if (!API_BASE_URL) return { ok: false, channels: [], rowIdsByCode };
+  try {
+    const res = await fetch(
+      `${API_BASE_URL}/items/ota_channels_hos?limit=100&sort=id`,
+      {
+        headers: getDirectusHeaders(),
+        cache: "no-store",
+        signal: AbortSignal.timeout(4000),
+      }
+    );
+    if (!res.ok) return { ok: false, channels: [], rowIdsByCode };
+    const json = (await res.json()) as { data?: Record<string, unknown>[] };
+    const rows = Array.isArray(json.data) ? json.data : [];
+    const channels = rows.map((row, idx) => {
+      const mapped = mapDirectusChannelRow(row, idx);
+      if (row.id !== undefined) {
+        rowIdsByCode.set(mapped.id, row.id as number | string);
+      }
+      return mapped;
+    });
+    return { ok: true, channels, rowIdsByCode };
+  } catch {
+    return { ok: false, channels: [], rowIdsByCode };
+  }
+}
+
+export async function syncDirectusChannel(
+  rowId: number | string,
+  ch: OtaChannel
+): Promise<boolean> {
+  if (!API_BASE_URL) return false;
+  try {
+    const res = await fetch(
+      `${API_BASE_URL}/items/ota_channels_hos/${encodeURIComponent(String(rowId))}`,
+      {
+        method: "PATCH",
+        headers: getDirectusHeaders(),
+        body: JSON.stringify(toDirectusChannelPayload(ch)),
+        signal: AbortSignal.timeout(4000),
+      }
+    );
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+export function mapDirectusSyncLogRow(
+  row: Record<string, unknown>,
+  idx = 0
+): ChannelSyncLog {
+  return {
+    logId: String(row.log_code || row.id || `SYNC-LIVE-${idx + 1}`),
+    channelName: String(row.channel_name || "All Active OTAs"),
+    direction: String(row.direction || "Outbound Push"),
+    action: String(row.action || ""),
+    status: (row.status as ChannelSyncLog["status"]) || "Synced",
+    actor: String(row.actor || "System"),
+    timestamp: String(row.timestamp_label || row.created_at || ""),
+    attempts: Number(row.attempts ?? 1),
+  };
+}
+
+export function toDirectusSyncLogPayload(
+  log: ChannelSyncLog
+): Record<string, unknown> {
+  return {
+    log_code: log.logId,
+    channel_name: log.channelName,
+    direction: log.direction,
+    action: log.action,
+    status: log.status,
+    actor: log.actor,
+    timestamp_label: log.timestamp,
+    attempts: log.attempts,
+  };
+}
+
+export async function fetchDirectusSyncLogs(): Promise<{
+  ok: boolean;
+  syncLogs: ChannelSyncLog[];
+  rowIdsByCode: Map<string, number | string>;
+}> {
+  const rowIdsByCode = new Map<string, number | string>();
+  if (!API_BASE_URL) return { ok: false, syncLogs: [], rowIdsByCode };
+  try {
+    const res = await fetch(
+      `${API_BASE_URL}/items/channel_sync_logs_hos?limit=200&sort=-id`,
+      {
+        headers: getDirectusHeaders(),
+        cache: "no-store",
+        signal: AbortSignal.timeout(4000),
+      }
+    );
+    if (!res.ok) return { ok: false, syncLogs: [], rowIdsByCode };
+    const json = (await res.json()) as { data?: Record<string, unknown>[] };
+    const rows = Array.isArray(json.data) ? json.data : [];
+    const syncLogs = rows.map((row, idx) => {
+      const mapped = mapDirectusSyncLogRow(row, idx);
+      if (row.id !== undefined) {
+        rowIdsByCode.set(mapped.logId, row.id as number | string);
+      }
+      return mapped;
+    });
+    return { ok: true, syncLogs, rowIdsByCode };
+  } catch {
+    return { ok: false, syncLogs: [], rowIdsByCode };
+  }
+}
+
+export async function syncDirectusSyncLog(
+  rowId: number | string,
+  log: ChannelSyncLog
+): Promise<boolean> {
+  if (!API_BASE_URL) return false;
+  try {
+    const res = await fetch(
+      `${API_BASE_URL}/items/channel_sync_logs_hos/${encodeURIComponent(String(rowId))}`,
+      {
+        method: "PATCH",
+        headers: getDirectusHeaders(),
+        body: JSON.stringify(toDirectusSyncLogPayload(log)),
+        signal: AbortSignal.timeout(4000),
+      }
+    );
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+export async function appendAndPersistSyncLog(
+  store: ChannelMemoryStore,
+  entry: Omit<ChannelSyncLog, "logId" | "timestamp">,
+  persistToDirectus: boolean,
+  existingCount?: number
+): Promise<ChannelSyncLog> {
+  const baseNum =
+    existingCount !== undefined
+      ? Math.max(store.nextSyncNumber, 501 + existingCount)
+      : store.nextSyncNumber++;
+  if (existingCount !== undefined) {
+    store.nextSyncNumber = baseNum + 1;
+  }
+  const log: ChannelSyncLog = {
+    logId: `SYNC-${baseNum}`,
+    timestamp: getManilaTimeLabel(),
+    ...entry,
+  };
+  store.syncLogs.unshift(log);
+
+  if (persistToDirectus && API_BASE_URL) {
+    try {
+      await fetch(`${API_BASE_URL}/items/channel_sync_logs_hos`, {
+        method: "POST",
+        headers: getDirectusHeaders(),
+        body: JSON.stringify(toDirectusSyncLogPayload(log)),
+        signal: AbortSignal.timeout(4000),
+      });
+    } catch {
+      // Keep in-memory log if Directus write fails
+    }
+  }
+  return log;
+}

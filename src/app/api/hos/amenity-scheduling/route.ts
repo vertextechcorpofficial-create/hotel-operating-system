@@ -7,11 +7,14 @@ import {
 import {
   API_BASE_URL,
   FALLBACK_AMENITY_RESERVATIONS,
+  fetchDirectusAmenityBookings,
   getAmenityStore,
   getAuthActor,
   getDirectusHeaders,
   getManilaBusinessDate,
   getManilaTimestamp,
+  mapDirectusAmenityRow,
+  toDirectusAmenityPayload,
 } from "@/modules/hotel-operating-system/amenity-scheduling/lib/amenity-store";
 import type {
   AmenityBooking,
@@ -179,11 +182,16 @@ export async function GET() {
     ...liveAmenityCharges.filter((p) => !seenIds.has(p.folioId)),
   ];
 
+  const activeBookings =
+    abResult.ok && Array.isArray(abResult.data)
+      ? abResult.data.map((row, idx) => mapDirectusAmenityRow(row, today, idx))
+      : store.bookings;
+
   return NextResponse.json({
     success: true,
     data: {
       resources: store.resources,
-      bookings: store.bookings,
+      bookings: activeBookings,
       folioPostings: combinedPostings,
       reservations,
       meta: {
@@ -230,6 +238,9 @@ export async function POST(request: Request) {
   }
 
   const store = getAmenityStore();
+  const liveBookings = await fetchDirectusAmenityBookings(input.date);
+  const existingBookings = liveBookings.ok ? liveBookings.bookings : store.bookings;
+
   const validation = validateSlotReservation({
     date: input.date,
     startHour: input.startHour,
@@ -237,7 +248,7 @@ export async function POST(request: Request) {
     resourceId: input.resourceId,
     therapistIds: input.therapistIds,
     resources: store.resources,
-    bookings: store.bookings,
+    bookings: existingBookings,
   });
 
   if (!validation.valid) {
@@ -250,8 +261,13 @@ export async function POST(request: Request) {
   const durationHours = Math.ceil(pkg.durationMins / 60);
   const bufferHours = pkg.bufferMins > 0 ? 1 : 0;
 
+  const candidateId = `AMN-2026-${104 + existingBookings.length}`;
+  const bookingId = existingBookings.some((b) => b.id === candidateId)
+    ? `AMN-2026-${Date.now().toString().slice(-4)}`
+    : candidateId;
+
   const newBooking: AmenityBooking = {
-    id: `AMN-2026-${104 + store.bookings.length}`,
+    id: bookingId,
     date: input.date,
     guest: input.guest.trim(),
     reservationId: input.reservationId,
@@ -278,6 +294,29 @@ export async function POST(request: Request) {
       },
     ],
   };
+
+  if (liveBookings.ok && API_BASE_URL) {
+    const res = await fetch(`${API_BASE_URL}/items/amenity_bookings_hos`, {
+      method: "POST",
+      headers: getDirectusHeaders(),
+      body: JSON.stringify(toDirectusAmenityPayload(newBooking)),
+      signal: AbortSignal.timeout(5000),
+    });
+    if (!res.ok) {
+      const errText = await res.text().catch(() => "");
+      return NextResponse.json(
+        { error: `Directus save failed (${res.status}): ${errText || res.statusText}` },
+        { status: 502 }
+      );
+    }
+    const createdJson = (await res.json().catch(() => null)) as {
+      data?: Record<string, unknown>;
+    } | null;
+    const saved = createdJson?.data
+      ? mapDirectusAmenityRow(createdJson.data, input.date, 0)
+      : newBooking;
+    return NextResponse.json({ success: true, data: saved }, { status: 201 });
+  }
 
   store.bookings.unshift(newBooking);
 

@@ -265,3 +265,129 @@ export const FALLBACK_AMENITY_RESERVATIONS: AmenityReservationOption[] = [
     status: "In-House",
   },
 ];
+
+function extractNum(val: unknown): number | null {
+  if (typeof val === "number") return val;
+  if (typeof val === "string" && /^\d+$/.test(val)) return parseInt(val, 10);
+  if (val && typeof val === "object" && "id" in val) {
+    return extractNum((val as { id: unknown }).id);
+  }
+  return null;
+}
+
+function parseJsonArray<T>(val: unknown): T[] {
+  if (Array.isArray(val)) return val as T[];
+  if (typeof val === "string") {
+    try {
+      const parsed = JSON.parse(val);
+      return Array.isArray(parsed) ? (parsed as T[]) : [];
+    } catch {
+      return [];
+    }
+  }
+  return [];
+}
+
+export function mapDirectusAmenityRow(
+  row: Record<string, unknown>,
+  fallbackDate: string,
+  idx = 0
+): AmenityBooking {
+  const rawDate = String(row.date || fallbackDate);
+  const bufferMins = Number(row.buffer_mins ?? 15);
+  return {
+    id: String(row.booking_code || row.id || `AMN-LIVE-${idx + 1}`),
+    date: rawDate.split("T")[0].split(" ")[0] || fallbackDate,
+    guest: String(row.guest || "Guest"),
+    reservationId: String(row.reservation_id || "WALK-IN"),
+    numericReservationId: extractNum(row.reservation_id),
+    billingMode: row.billing_mode === "walkin" ? "walkin" : "inhouse",
+    packageId: String(row.package_id || ""),
+    serviceName: String(row.package_name || row.service_name || "Amenity Session"),
+    resourceId: String(row.resource_id || ""),
+    therapistIds: parseJsonArray<string>(row.therapist_ids).map(String),
+    startHour: Number(row.start_hour ?? 9),
+    durationHours: Number(row.duration_hours ?? 1),
+    bufferHours: Number(row.buffer_hours ?? (bufferMins > 0 ? 1 : 0)),
+    bufferMins,
+    price: Number(row.price ?? 0),
+    status: (row.status as AmenityBooking["status"]) || "Reserved",
+    billed: Boolean(row.billed),
+    billingRef: row.billing_ref ? String(row.billing_ref) : null,
+    auditLog: parseJsonArray<AmenityBooking["auditLog"][number]>(row.audit_log),
+  };
+}
+
+export function toDirectusAmenityPayload(booking: AmenityBooking): Record<string, unknown> {
+  return {
+    booking_code: booking.id,
+    date: booking.date,
+    guest: booking.guest,
+    reservation_id: booking.reservationId,
+    billing_mode: booking.billingMode,
+    package_id: booking.packageId,
+    package_name: booking.serviceName,
+    duration_hours: booking.durationHours,
+    resource_id: booking.resourceId,
+    therapist_ids: booking.therapistIds,
+    start_hour: booking.startHour,
+    status: booking.status,
+    price: booking.price,
+    billed: booking.billed ? 1 : 0,
+    audit_log: booking.auditLog,
+  };
+}
+
+export async function fetchDirectusAmenityBookings(
+  fallbackDate: string
+): Promise<{ ok: boolean; bookings: AmenityBooking[] }> {
+  if (!API_BASE_URL) return { ok: false, bookings: [] };
+  try {
+    const res = await fetch(
+      `${API_BASE_URL}/items/amenity_bookings_hos?limit=200&sort=-id`,
+      {
+        headers: getDirectusHeaders(),
+        cache: "no-store",
+        signal: AbortSignal.timeout(5000),
+      }
+    );
+    if (!res.ok) return { ok: false, bookings: [] };
+    const json = (await res.json()) as { data?: Record<string, unknown>[] };
+    const rows = Array.isArray(json.data) ? json.data : [];
+    return {
+      ok: true,
+      bookings: rows.map((row, idx) => mapDirectusAmenityRow(row, fallbackDate, idx)),
+    };
+  } catch {
+    return { ok: false, bookings: [] };
+  }
+}
+
+export async function findDirectusAmenityByCode(
+  bookingCode: string,
+  fallbackDate: string
+): Promise<{ rowId: number | string; booking: AmenityBooking } | null> {
+  if (!API_BASE_URL) return null;
+  try {
+    const res = await fetch(
+      `${API_BASE_URL}/items/amenity_bookings_hos?filter[booking_code][_eq]=${encodeURIComponent(
+        bookingCode
+      )}&limit=1`,
+      {
+        headers: getDirectusHeaders(),
+        cache: "no-store",
+        signal: AbortSignal.timeout(5000),
+      }
+    );
+    if (!res.ok) return null;
+    const json = (await res.json()) as { data?: Record<string, unknown>[] };
+    const row = Array.isArray(json.data) ? json.data[0] : undefined;
+    if (!row || row.id === undefined) return null;
+    return {
+      rowId: row.id as number | string,
+      booking: mapDirectusAmenityRow(row, fallbackDate, 0),
+    };
+  } catch {
+    return null;
+  }
+}
