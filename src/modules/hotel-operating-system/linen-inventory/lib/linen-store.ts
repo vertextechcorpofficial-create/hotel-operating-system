@@ -428,6 +428,45 @@ const FALLBACK_GUESTS: GuestMatchOption[] = [
   },
 ];
 
+export async function fetchDirectusLiveTurnoverTasks(
+  actorToken?: string
+): Promise<TurnoverTask[] | null> {
+  if (!API_BASE_URL) return null;
+  try {
+    const res = await fetch(
+      `${API_BASE_URL}/items/housekeeping_tasks?filter[status][_neq]=Completed&fields=id,status,task_type,room_id.room_number&sort=-created_at&limit=20`,
+      {
+        headers: getDirectusHeaders(actorToken),
+        cache: "no-store",
+        signal: AbortSignal.timeout(4000),
+      }
+    );
+    if (!res.ok) return null;
+    const json = (await res.json()) as {
+      data?: Array<{
+        id: number;
+        status?: string;
+        task_type?: string;
+        room_id?: { room_number?: string } | number | null;
+      }>;
+    };
+    const rows = Array.isArray(json.data) ? json.data : [];
+    if (rows.length === 0) return null;
+    return rows.map((row) => ({
+      id: `HK-${row.id}`,
+      room:
+        typeof row.room_id === "object" && row.room_id?.room_number
+          ? String(row.room_id.room_number)
+          : String(row.room_id ?? "Room"),
+      guest: row.task_type || "Checkout Turnover",
+      status: "Pending" as const,
+      deducted: false,
+    }));
+  } catch {
+    return null;
+  }
+}
+
 export async function fetchLiveGuestsForMatch(
   actorToken: string
 ): Promise<GuestMatchOption[]> {

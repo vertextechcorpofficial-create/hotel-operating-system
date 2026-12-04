@@ -10,6 +10,7 @@ import {
 import {
   API_BASE_URL,
   fetchDirectusInventory,
+  fetchDirectusLiveTurnoverTasks,
   fetchDirectusLostFound,
   fetchLiveGuestsForMatch,
   findDirectusInventoryBySku,
@@ -92,11 +93,16 @@ export async function GET() {
 
   const store = getLinenStore();
   const today = getManilaDateString();
-  const [liveLf, liveInv, guests] = await Promise.all([
+  const [liveLf, liveInv, guests, liveTurnovers] = await Promise.all([
     fetchDirectusLostFound(today, actor.token),
     fetchDirectusInventory(actor.token),
     fetchLiveGuestsForMatch(actor.token),
+    fetchDirectusLiveTurnoverTasks(actor.token),
   ]);
+
+  if (liveTurnovers) {
+    store.turnoverTasks = liveTurnovers;
+  }
 
   return NextResponse.json({
     success: true,

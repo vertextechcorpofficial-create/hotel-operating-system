@@ -156,6 +156,56 @@ export async function POST(request: Request) {
             console.error('Failed to create housekeeping task');
         }
 
+        // 4. Auto-create bulk linen turnover ticket in laundry_orders_hos
+        try {
+            const roomInfoRes = await fetch(
+                `${API_BASE_URL}/items/rooms_hos/${roomId}?fields=room_number`,
+                { headers }
+            );
+            const roomInfo = roomInfoRes.ok
+                ? ((await roomInfoRes.json()) as { data?: { room_number?: string } })
+                : null;
+            const roomLabel = roomInfo?.data?.room_number
+                ? `Room ${roomInfo.data.room_number}`
+                : `Room #${roomId}`;
+
+            await fetch(`${API_BASE_URL}/items/laundry_orders_hos`, {
+                method: 'POST',
+                headers,
+                body: JSON.stringify({
+                    order_code: `LND-CO-${reservationId}-${Date.now().toString().slice(-4)}`,
+                    category: 'LINEN',
+                    room_or_dept: roomLabel,
+                    tier: 'Standard',
+                    channel: 'Internal',
+                    vendor_batch_id: null,
+                    sla_remaining_mins: 1440,
+                    status: 'Collected / Tagged',
+                    billed_to_folio: 0,
+                    damage_notes: 'Auto-dispatched checkout linen turnover.',
+                    items: [
+                        {
+                            name: 'Bed Sheet & Bath Towel Set',
+                            service: 'Bulk Wash',
+                            qty: 1,
+                            unitPrice: 0,
+                        },
+                    ],
+                    audit_logs: [
+                        {
+                            timestamp: new Date().toISOString(),
+                            actor: `Front Desk Check-Out (User #${userId})`,
+                            action: 'Auto-Dispatched Checkout Linen',
+                            prev: '—',
+                            next: 'Collected / Tagged',
+                        },
+                    ],
+                }),
+            });
+        } catch (laundryErr) {
+            console.warn('Non-blocking checkout laundry dispatch error:', laundryErr);
+        }
+
         return NextResponse.json({ success: true, message: 'Check-out completed successfully.' });
     } catch (error) {
         console.error('Error during check-out:', error);
