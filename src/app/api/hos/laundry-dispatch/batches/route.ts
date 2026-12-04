@@ -1,22 +1,39 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { canRoleTransitionLaundryStatus } from "@/modules/hotel-operating-system/laundry-dispatch/lib/laundry-engine";
 import {
+  fetchDirectusLaundryOrders,
   getAuthActor,
   getLaundryStore,
 } from "@/modules/hotel-operating-system/laundry-dispatch/lib/laundry-store";
+import type { LaundryRole } from "@/modules/hotel-operating-system/laundry-dispatch/types";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+const roleSchema = z
+  .enum([
+    "Laundry Supervisor",
+    "Valet Runner",
+    "Front Desk Supervisor",
+    "Revenue Manager",
+    "Sales Manager",
+    "System Admin",
+  ])
+  .default("Laundry Supervisor");
+
 const batchActionSchema = z.discriminatedUnion("action", [
   z.object({
     action: z.literal("dispatch_vendor_batch"),
+    role: roleSchema,
   }),
   z.object({
     action: z.literal("trigger_checkout_alert"),
+    role: roleSchema,
   }),
   z.object({
     action: z.literal("dismiss_checkout_alert"),
+    role: roleSchema,
   }),
 ]);
 
@@ -41,6 +58,13 @@ export async function POST(request: Request) {
     );
   }
 
+  if (!canRoleTransitionLaundryStatus(parsed.data.role as LaundryRole)) {
+    return NextResponse.json(
+      { error: `Role "${parsed.data.role}" cannot manage batches or checkout alerts.` },
+      { status: 403 }
+    );
+  }
+
   const store = getLaundryStore();
   if (parsed.data.action === "dispatch_vendor_batch") {
     const id = `VND-BATCH-${store.nextBatchNum++}`;
@@ -60,14 +84,23 @@ export async function POST(request: Request) {
   }
 
   if (parsed.data.action === "trigger_checkout_alert") {
+    const live = await fetchDirectusLaundryOrders();
+    const activeOrders = live.ok ? live.orders : store.orders;
     const pendingValet =
-      store.orders.find(
+      activeOrders.find(
         (o) =>
           o.category === "VALET" &&
           !["Delivered", "Cancelled", "Quality Check / Ready"].includes(
             o.status
           )
-      ) || store.orders[0];
+      ) || activeOrders[0];
+
+    if (!pendingValet) {
+      return NextResponse.json(
+        { error: "No active laundry tickets found to trigger an alert." },
+        { status: 400 }
+      );
+    }
 
     store.checkoutAlert = {
       ticketId: pendingValet.id,

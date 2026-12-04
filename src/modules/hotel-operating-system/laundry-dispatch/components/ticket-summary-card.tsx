@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import {
   NEXT_LAUNDRY_TRANSITIONS,
   calculateLaundryOrderTotal,
@@ -26,6 +27,8 @@ export function TicketSummaryCard({
   onRequestOverride,
   onDeleteTicket,
 }: TicketSummaryCardProps) {
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+
   if (!order) {
     return (
       <div className="xl:col-span-4 bg-card text-card-foreground rounded-2xl border border-border shadow-2xs p-5 text-xs text-muted-foreground text-center">
@@ -147,25 +150,49 @@ export function TicketSummaryCard({
             </button>
           ) : null}
 
-          <button
-            type="button"
-            disabled={mutating || order.billedToFolio}
-            title={
-              order.billedToFolio
-                ? "Billed valet tickets cannot be deleted"
-                : "Delete unbilled ticket"
-            }
-            onClick={() => onDeleteTicket(order.id)}
-            className={`w-full py-2 rounded-xl border text-xs font-semibold transition ${
-              order.billedToFolio
-                ? "border-border bg-muted/50 text-muted-foreground cursor-not-allowed opacity-70"
-                : "border-red-200 dark:border-red-900 text-red-700 dark:text-red-300 hover:bg-red-50 dark:hover:bg-red-950/40"
-            }`}
-          >
-            {order.billedToFolio
-              ? "Delete Blocked (Posted to Folio)"
-              : "Remove Unbilled Ticket"}
-          </button>
+          {confirmingDelete && !order.billedToFolio ? (
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                disabled={mutating}
+                onClick={() => {
+                  setConfirmingDelete(false);
+                  onDeleteTicket(order.id);
+                }}
+                className="flex-1 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-semibold transition disabled:opacity-50"
+              >
+                Confirm Delete
+              </button>
+              <button
+                type="button"
+                disabled={mutating}
+                onClick={() => setConfirmingDelete(false)}
+                className="px-3 py-2 rounded-xl border border-border text-xs font-semibold text-foreground hover:bg-muted"
+              >
+                Cancel
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              disabled={mutating || order.billedToFolio}
+              title={
+                order.billedToFolio
+                  ? "Billed valet tickets cannot be deleted"
+                  : "Delete unbilled ticket"
+              }
+              onClick={() => setConfirmingDelete(true)}
+              className={`w-full py-2 rounded-xl border text-xs font-semibold transition ${
+                order.billedToFolio
+                  ? "border-border bg-muted/50 text-muted-foreground cursor-not-allowed opacity-70"
+                  : "border-red-200 dark:border-red-900 text-red-700 dark:text-red-300 hover:bg-red-50 dark:hover:bg-red-950/40"
+              }`}
+            >
+              {order.billedToFolio
+                ? "Delete Blocked (Posted to Folio)"
+                : "Remove Unbilled Ticket"}
+            </button>
+          )}
         </div>
 
         <p className="text-[11px] text-muted-foreground italic text-center mt-4 leading-relaxed">

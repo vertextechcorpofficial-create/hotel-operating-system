@@ -8,10 +8,13 @@ import {
   canRoleTransitionLaundryStatus,
 } from "@/modules/hotel-operating-system/laundry-dispatch/lib/laundry-engine";
 import {
+  API_BASE_URL,
   deleteDirectusLaundryOrder,
   findDirectusLaundryOrderByCode,
   getAuthActor,
+  getDirectusHeaders,
   getLaundryStore,
+  getManilaBusinessDate,
   getManilaTimeLabel,
   getManilaTimestamp,
   syncDirectusLaundryOrder,
@@ -94,6 +97,49 @@ function postValetChargeInternal(
   return { ok: true, amount };
 }
 
+async function mirrorValetChargeToDirectus(
+  order: LaundryOrder,
+  amount: number,
+  description: string
+): Promise<void> {
+  if (!API_BASE_URL || amount === 0) return;
+  try {
+    const headers = getDirectusHeaders();
+    const roomToken = order.roomOrDept.replace(/^room\s*/i, "").trim();
+    let matchedReservationId: number | null = null;
+    if (roomToken) {
+      const itemRes = await fetch(
+        `${API_BASE_URL}/items/reservation_items_hos?filter[room_id][room_number][_eq]=${encodeURIComponent(
+          roomToken
+        )}&filter[reservation_id][status][_eq]=Checked-In&fields=reservation_id&limit=1`,
+        { headers, signal: AbortSignal.timeout(4000) }
+      );
+      if (itemRes.ok) {
+        const itemJson = (await itemRes.json()) as {
+          data?: Array<{ reservation_id?: number | { id?: number } }>;
+        };
+        const first = itemJson.data?.[0]?.reservation_id;
+        matchedReservationId =
+          typeof first === "number" ? first : first?.id ?? null;
+      }
+    }
+    await fetch(`${API_BASE_URL}/items/guest_charges_hos`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        ...(matchedReservationId ? { reservation_id: matchedReservationId } : {}),
+        charge_type: "LAUNDRY_VALET",
+        description,
+        amount,
+        charge_date: getManilaBusinessDate(),
+      }),
+      signal: AbortSignal.timeout(4000),
+    });
+  } catch {
+    // Non-blocking folio mirror write
+  }
+}
+
 export async function PATCH(
   request: Request,
   context: { params: Promise<{ id: string }> }
@@ -162,8 +208,16 @@ export async function PATCH(
       order.status = nextStatus;
 
       if (order.category === "LINEN" && nextStatus === "Delivered") {
-        store.linenStock[0].clean += 40;
-        store.linenStock[0].inWash = Math.max(0, store.linenStock[0].inWash - 40);
+        const movedQty = order.items.reduce((sum, i) => sum + Math.max(0, i.qty), 0);
+        const firstItemName = (order.items[0]?.name || "").toLowerCase();
+        const stockIdx = store.linenStock.findIndex((s) =>
+          firstItemName.includes(s.item.toLowerCase().split(" ")[0])
+        );
+        const targetStock = store.linenStock[stockIdx >= 0 ? stockIdx : 0];
+        if (targetStock && movedQty > 0) {
+          targetStock.clean += movedQty;
+          targetStock.inWash = Math.max(0, targetStock.inWash - movedQty);
+        }
       }
 
       let folioPostedMessage = "";
@@ -174,6 +228,11 @@ export async function PATCH(
       ) {
         const res = postValetChargeInternal(store, order);
         if (res.ok) {
+          await mirrorValetChargeToDirectus(
+            order,
+            res.amount,
+            `Laundry Valet ${order.id} (${order.roomOrDept})`
+          );
           folioPostedMessage = ` Auto-posted ₱${res.amount.toLocaleString()} to folios_hos.`;
         }
       }
@@ -204,6 +263,11 @@ export async function PATCH(
       if (!res.ok) {
         return NextResponse.json({ error: res.error }, { status: 400 });
       }
+      await mirrorValetChargeToDirectus(
+        order,
+        res.amount,
+        `Laundry Valet ${order.id} (${order.roomOrDept})`
+      );
       order.auditLogs.unshift({
         timestamp: getManilaTimestamp(),
         actor: actorLabel,
@@ -219,11 +283,24 @@ export async function PATCH(
     }
 
     case "expedite": {
+      if (!canRoleTransitionLaundryStatus(input.role as LaundryRole)) {
+        return NextResponse.json(
+          { error: `Role "${input.role}" cannot expedite laundry orders.` },
+          { status: 403 }
+        );
+      }
       const prevStatus = order.status;
       order.status = "Quality Check / Ready";
       order.slaRemainingMins = 10;
       if (order.category === "VALET" && !order.billedToFolio) {
-        postValetChargeInternal(store, order);
+        const res = postValetChargeInternal(store, order);
+        if (res.ok) {
+          await mirrorValetChargeToDirectus(
+            order,
+            res.amount,
+            `Laundry Valet ${order.id} (${order.roomOrDept})`
+          );
+        }
       }
       store.checkoutAlert = null;
       order.auditLogs.unshift({

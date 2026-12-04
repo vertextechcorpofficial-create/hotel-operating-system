@@ -51,8 +51,8 @@ export function NewLaundryModal({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!roomOrDept.trim()) {
-      toast.error("Room / Guest ID or Department is required.");
+    if (roomOrDept.trim().length < 2) {
+      toast.error("Room / Guest ID or Department must be at least 2 characters.");
       return;
     }
     onSubmit({
@@ -68,7 +68,7 @@ export function NewLaundryModal({
 
   return (
     <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4">
-      <div className="bg-card text-card-foreground rounded-2xl border border-border max-w-lg w-full p-6 shadow-xl space-y-4">
+      <div className="bg-card text-card-foreground rounded-2xl border border-border max-w-lg w-full max-h-[90vh] overflow-y-auto p-6 shadow-xl space-y-4">
         <div className="flex items-center justify-between border-b border-border pb-3">
           <h3 className="text-base font-bold text-foreground">
             Create New Laundry / Valet Ticket
@@ -259,8 +259,8 @@ export function OverrideReasonModal({
   const [reason, setReason] = useState("");
 
   const handleConfirm = () => {
-    if (!reason.trim()) {
-      toast.error("A logged audit reason is mandatory.");
+    if (reason.trim().length < 3) {
+      toast.error("Audit reason must be at least 3 characters.");
       return;
     }
     onConfirm(reason.trim());
@@ -268,7 +268,7 @@ export function OverrideReasonModal({
 
   return (
     <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4">
-      <div className="bg-card text-card-foreground rounded-2xl border border-border max-w-md w-full p-6 shadow-xl space-y-4">
+      <div className="bg-card text-card-foreground rounded-2xl border border-border max-w-md w-full max-h-[90vh] overflow-y-auto p-6 shadow-xl space-y-4">
         <div className="flex items-center justify-between border-b border-border pb-3">
           <h3 className="text-base font-bold text-foreground">{title}</h3>
           <button
