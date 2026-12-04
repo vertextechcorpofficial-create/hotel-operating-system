@@ -3,7 +3,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AlertCircle, Globe, Loader2 } from "lucide-react";
 import { toast } from "sonner";
-import { ConfigModal, type ChannelConfigDraft } from "./components/config-modal";
+import {
+  ConfigModal,
+  type AddChannelPayload,
+  type ChannelConfigDraft,
+} from "./components/config-modal";
 import { CHANNEL_ROLE_EVENT } from "./components/header-role-switcher";
 import { MatrixWorkspace } from "./components/matrix-workspace";
 import { SyncLogsTab } from "./components/sync-logs-tab";
@@ -106,16 +110,16 @@ export default function ChannelManagerModule() {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ role: activeRole, ...body }),
         });
-        const json = (await res.json()) as {
+        const json = (await res.json().catch(() => null)) as {
           success?: boolean;
           error?: string;
           message?: string;
           tone?: "success" | "warning" | "info" | "error";
           nextSuggestedRef?: string;
           data?: Record<string, unknown>;
-        };
-        if (!res.ok || !json.success) {
-          toast.error(json.error || "Channel sync action failed.");
+        } | null;
+        if (!res.ok || !json?.success) {
+          toast.error(json?.error || `Channel sync action failed (${res.status}).`);
           return null;
         }
 
@@ -204,6 +208,18 @@ export default function ChannelManagerModule() {
         setConfigModalOpen(false);
       }
     })();
+  };
+
+  const handleAddChannel = async (payload: AddChannelPayload): Promise<boolean> => {
+    const res = await postChannelAction({
+      action: "add_channel",
+      ...payload,
+    });
+    if (res) {
+      setConfigModalOpen(false);
+      return true;
+    }
+    return false;
   };
 
   const handleSimulateWebhook = async (
@@ -436,6 +452,7 @@ export default function ChannelManagerModule() {
           submitting={mutating}
           onClose={() => setConfigModalOpen(false)}
           onSave={handleSaveConfigs}
+          onAddChannel={handleAddChannel}
         />
       ) : null}
     </div>

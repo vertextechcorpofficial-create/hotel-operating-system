@@ -382,6 +382,27 @@ export async function syncDirectusChannel(
   }
 }
 
+export async function createDirectusChannel(
+  ch: OtaChannel
+): Promise<{ ok: boolean; error?: string }> {
+  if (!API_BASE_URL) return { ok: false, error: "API_BASE_URL not configured." };
+  try {
+    const res = await fetch(`${API_BASE_URL}/items/ota_channels_hos`, {
+      method: "POST",
+      headers: getDirectusHeaders(),
+      body: JSON.stringify(toDirectusChannelPayload(ch)),
+      signal: AbortSignal.timeout(4000),
+    });
+    if (!res.ok) {
+      const errText = await res.text().catch(() => "");
+      return { ok: false, error: `Directus save failed (${res.status}): ${errText || res.statusText}` };
+    }
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : "Directus error" };
+  }
+}
+
 export function mapDirectusSyncLogRow(
   row: Record<string, unknown>,
   idx = 0
@@ -499,4 +520,130 @@ export async function appendAndPersistSyncLog(
     }
   }
   return log;
+}
+
+export async function fetchDirectusLiveInventory(
+  dates: string[],
+  existingRows: RoomInventoryRow[]
+): Promise<RoomInventoryRow[] | null> {
+  if (!API_BASE_URL || dates.length === 0) return null;
+  const headers = getDirectusHeaders();
+  try {
+    const [typesRes, roomsRes, itemsRes, groupsRes] = await Promise.all([
+      fetch(`${API_BASE_URL}/items/room_types_hos?fields=id,name,price&limit=50`, {
+        headers,
+        cache: "no-store",
+        signal: AbortSignal.timeout(4000),
+      }),
+      fetch(
+        `${API_BASE_URL}/items/rooms_hos?fields=id,type_id,operational_status_id&limit=-1`,
+        { headers, cache: "no-store", signal: AbortSignal.timeout(4000) }
+      ),
+      fetch(
+        `${API_BASE_URL}/items/reservation_items_hos?filter[night_date][_in]=${encodeURIComponent(
+          dates.join(",")
+        )}&fields=night_date,room_id.type_id&limit=-1`,
+        { headers, cache: "no-store", signal: AbortSignal.timeout(4000) }
+      ),
+      fetch(
+        `${API_BASE_URL}/items/group_blocks_hos?filter[status][_eq]=Definite%20%2F%20Confirmed&fields=arrival_date,departure_date,allotted_rooms,room_type_mix&limit=100`,
+        { headers, cache: "no-store", signal: AbortSignal.timeout(4000) }
+      ),
+    ]);
+
+    if (!typesRes.ok || !roomsRes.ok) return null;
+
+    const typesJson = (await typesRes.json()) as {
+      data?: Array<{ id: number; name?: string; price?: string | number }>;
+    };
+    const roomsJson = (await roomsRes.json()) as {
+      data?: Array<{
+        id: number;
+        type_id?: number | { id?: number } | null;
+        operational_status_id?: number | { id?: number } | null;
+      }>;
+    };
+    const itemsJson = itemsRes.ok
+      ? ((await itemsRes.json()) as {
+          data?: Array<{
+            night_date?: string;
+            room_id?: { type_id?: number | { id?: number } | null } | null;
+          }>;
+        })
+      : { data: [] };
+    const groupsJson = groupsRes.ok
+      ? ((await groupsRes.json()) as {
+          data?: Array<{
+            arrival_date?: string;
+            departure_date?: string;
+            allotted_rooms?: number;
+            room_type_mix?: string;
+          }>;
+        })
+      : { data: [] };
+
+    const extractId = (val: number | { id?: number } | null | undefined): number | null => {
+      if (typeof val === "number") return val;
+      if (val && typeof val === "object" && typeof val.id === "number") return val.id;
+      return null;
+    };
+
+    const existingMap = new Map(existingRows.map((r) => [r.roomType, r]));
+    const rows: RoomInventoryRow[] = [];
+
+    for (const rt of typesJson.data || []) {
+      const typeName = (rt.name || "").trim();
+      if (!typeName) continue;
+
+      const roomsOfType = (roomsJson.data || []).filter(
+        (rm) => extractId(rm.type_id) === rt.id
+      );
+      const physicalRooms = roomsOfType.length;
+      if (physicalRooms === 0) continue;
+
+      const outOfOrder = roomsOfType.filter((rm) => {
+        const opId = extractId(rm.operational_status_id);
+        return opId !== null && opId !== 1 && opId !== 2;
+      }).length;
+
+      const prevRow = existingMap.get(typeName);
+      const dateCells: RoomInventoryRow["dates"] = {};
+
+      for (const d of dates) {
+        const confirmed = (itemsJson.data || []).filter(
+          (it) =>
+            it.night_date === d &&
+            extractId(it.room_id?.type_id) === rt.id
+        ).length;
+        const groupHolds = (groupsJson.data || []).reduce((sum, gb) => {
+          if (!gb.arrival_date || !gb.departure_date) return sum;
+          if (d < gb.arrival_date || d >= gb.departure_date) return sum;
+          const mix = (gb.room_type_mix || "").toLowerCase();
+          if (mix && !mix.includes(typeName.toLowerCase())) return sum;
+          return sum + (Number(gb.allotted_rooms) || 0);
+        }, 0);
+        const prevCell = prevRow?.dates[d];
+        const effectiveHolds = groupHolds > 0 ? groupHolds : prevCell?.groupHolds ?? 0;
+        const maxAlloc = Math.max(0, physicalRooms - outOfOrder - confirmed - effectiveHolds);
+        dateCells[d] = {
+          confirmed,
+          groupHolds: effectiveHolds,
+          cap: prevCell ? Math.min(prevCell.cap, Math.max(0, physicalRooms - outOfOrder)) : maxAlloc,
+          stopSell: prevCell?.stopSell ?? false,
+        };
+      }
+
+      rows.push({
+        roomType: typeName,
+        physicalRooms,
+        outOfOrder,
+        parityRate: Number(rt.price) || 4500,
+        dates: dateCells,
+      });
+    }
+
+    return rows.length > 0 ? rows : null;
+  } catch {
+    return null;
+  }
 }

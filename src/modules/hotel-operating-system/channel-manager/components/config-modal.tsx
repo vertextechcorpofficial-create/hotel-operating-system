@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { X } from "lucide-react";
+import { Plus, X } from "lucide-react";
 import type { OtaChannel } from "../types";
 
 export interface ChannelConfigDraft {
@@ -12,11 +12,20 @@ export interface ChannelConfigDraft {
   icalUrl: string;
 }
 
+export interface AddChannelPayload {
+  name: string;
+  commissionPct: number;
+  icalUrl: string;
+  webhookSecret?: string;
+  apiKeyValid: boolean;
+}
+
 interface ConfigModalProps {
   channels: OtaChannel[];
   submitting: boolean;
   onClose: () => void;
   onSave: (configs: ChannelConfigDraft[]) => void;
+  onAddChannel: (payload: AddChannelPayload) => Promise<boolean>;
 }
 
 interface LocalConfigDraft {
@@ -32,6 +41,7 @@ export function ConfigModal({
   submitting,
   onClose,
   onSave,
+  onAddChannel,
 }: ConfigModalProps) {
   const [drafts, setDrafts] = useState<LocalConfigDraft[]>(() =>
     channels.map((ch) => ({
@@ -42,6 +52,31 @@ export function ConfigModal({
       icalUrl: ch.icalUrl,
     }))
   );
+  const [showAddForm, setShowAddForm] = useState(channels.length === 0);
+  const [newName, setNewName] = useState("");
+  const [newCommission, setNewCommission] = useState<number | "">(15);
+  const [newIcalUrl, setNewIcalUrl] = useState("");
+  const [newSecret, setNewSecret] = useState("");
+  const [newApiValid, setNewApiValid] = useState(true);
+
+  const handleCreateChannel = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newName.trim() || !newIcalUrl.trim()) return;
+    const ok = await onAddChannel({
+      name: newName.trim(),
+      commissionPct: Math.max(0, Math.min(40, Number(newCommission) || 0)),
+      icalUrl: newIcalUrl.trim(),
+      webhookSecret: newSecret.trim() || undefined,
+      apiKeyValid: newApiValid,
+    });
+    if (ok) {
+      setNewName("");
+      setNewCommission(15);
+      setNewIcalUrl("");
+      setNewSecret("");
+      setShowAddForm(false);
+    }
+  };
 
   const updateDraft = (
     idx: number,
@@ -75,7 +110,13 @@ export function ConfigModal({
           </button>
         </div>
 
-        <div className="space-y-3 max-h-[60vh] overflow-y-auto pr-1">
+        <div className="space-y-3 max-h-[60vh] overflow-y-auto pr-1 text-xs">
+          {drafts.length === 0 && !showAddForm ? (
+            <div className="p-4 rounded-xl border border-dashed border-border text-center text-muted-foreground">
+              No OTA channels configured yet. Add a booking partner below.
+            </div>
+          ) : null}
+
           {drafts.map((ch, idx) => (
             <div
               key={ch.id}
@@ -135,34 +176,148 @@ export function ConfigModal({
               </div>
             </div>
           ))}
+
+          {showAddForm ? (
+            <form
+              onSubmit={handleCreateChannel}
+              className="p-3.5 rounded-xl border border-[#1a68ff]/40 bg-[#1a68ff]/5 space-y-3"
+            >
+              <div className="flex items-center justify-between">
+                <span className="font-bold text-foreground">
+                  Add New Booking Partner / OTA
+                </span>
+                {drafts.length > 0 ? (
+                  <button
+                    type="button"
+                    onClick={() => setShowAddForm(false)}
+                    className="text-[11px] text-muted-foreground hover:text-foreground"
+                  >
+                    Cancel
+                  </button>
+                ) : null}
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <div className="sm:col-span-2">
+                  <label className="block text-[11px] font-semibold text-muted-foreground mb-0.5">
+                    Partner / Business Name *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={newName}
+                    onChange={(e) => setNewName(e.target.value)}
+                    placeholder="e.g. Booking.com, Agoda, Trip.com"
+                    className="w-full rounded-lg border border-border bg-background px-2.5 py-1.5 text-foreground focus:outline-none focus:border-[#1a68ff]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-muted-foreground mb-0.5">
+                    Commission %
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    max={40}
+                    value={newCommission}
+                    onChange={(e) =>
+                      setNewCommission(
+                        e.target.value === ""
+                          ? ""
+                          : Math.max(0, Math.min(40, Number(e.target.value)))
+                      )
+                    }
+                    className="w-full rounded-lg border border-border bg-background px-2.5 py-1.5 text-foreground focus:outline-none focus:border-[#1a68ff]"
+                  />
+                </div>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <div>
+                  <label className="block text-[11px] font-semibold text-muted-foreground mb-0.5">
+                    iCal / Sync Endpoint Link *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={newIcalUrl}
+                    onChange={(e) => setNewIcalUrl(e.target.value)}
+                    placeholder="https://admin.booking.com/ical/..."
+                    className="w-full rounded-lg border border-border bg-background px-2.5 py-1.5 text-foreground focus:outline-none focus:border-[#1a68ff]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-muted-foreground mb-0.5">
+                    Webhook Secret (Optional)
+                  </label>
+                  <input
+                    type="text"
+                    value={newSecret}
+                    onChange={(e) => setNewSecret(e.target.value)}
+                    placeholder="whsec_..."
+                    className="w-full rounded-lg border border-border bg-background px-2.5 py-1.5 text-foreground focus:outline-none focus:border-[#1a68ff]"
+                  />
+                </div>
+              </div>
+              <div className="flex items-center justify-between pt-1">
+                <label className="inline-flex items-center gap-1.5 cursor-pointer font-semibold text-foreground">
+                  <input
+                    type="checkbox"
+                    checked={newApiValid}
+                    onChange={(e) => setNewApiValid(e.target.checked)}
+                    className="rounded accent-[#1a68ff]"
+                  />
+                  <span>Activate Partner Immediately</span>
+                </label>
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="px-3.5 py-1.5 rounded-lg bg-[#1a68ff] hover:bg-[#1557d6] text-white text-xs font-semibold disabled:opacity-50"
+                >
+                  Add Partner
+                </button>
+              </div>
+            </form>
+          ) : null}
         </div>
 
-        <div className="flex justify-end gap-2 pt-3 border-t border-border">
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-border">
           <button
             type="button"
-            onClick={onClose}
-            className="px-4 py-2 rounded-xl border border-border text-xs font-semibold text-foreground hover:bg-muted"
+            onClick={() => setShowAddForm((prev) => !prev)}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-border text-xs font-semibold text-foreground hover:bg-muted"
           >
-            Close
+            <Plus className="w-3.5 h-3.5" />
+            {showAddForm ? "Hide Add Form" : "Add Partner / OTA"}
           </button>
-          <button
-            type="button"
-            disabled={submitting}
-            onClick={() =>
-              onSave(
-                drafts.map((d) => ({
-                  ...d,
-                  commissionPct: Math.max(
-                    0,
-                    Math.min(40, Number(d.commissionPct) || 0)
-                  ),
-                }))
-              )
-            }
-            className="px-4 py-2 rounded-xl bg-slate-950 hover:bg-slate-800 dark:bg-[#1a68ff] dark:hover:bg-[#1557d6] text-white text-xs font-semibold disabled:opacity-50"
-          >
-            Save &amp; Validate Tokens
-          </button>
+
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 py-2 rounded-xl border border-border text-xs font-semibold text-foreground hover:bg-muted"
+            >
+              Close
+            </button>
+            {drafts.length > 0 ? (
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={() =>
+                  onSave(
+                    drafts.map((d) => ({
+                      ...d,
+                      commissionPct: Math.max(
+                        0,
+                        Math.min(40, Number(d.commissionPct) || 0)
+                      ),
+                    }))
+                  )
+                }
+                className="px-4 py-2 rounded-xl bg-slate-950 hover:bg-slate-800 dark:bg-[#1a68ff] dark:hover:bg-[#1557d6] text-white text-xs font-semibold disabled:opacity-50"
+              >
+                Save &amp; Validate Tokens
+              </button>
+            ) : null}
+          </div>
         </div>
       </div>
     </div>

@@ -9,12 +9,16 @@ import {
   findDuplicateExternalBooking,
 } from "@/modules/hotel-operating-system/channel-manager/lib/channel-engine";
 import {
+  API_BASE_URL,
   appendAndPersistSyncLog,
+  createDirectusChannel,
   fetchDirectusChannels,
+  fetchDirectusLiveInventory,
   fetchDirectusSyncLogs,
   getAuthActor,
   getChannelStore,
   getManilaBusinessDate,
+  getManilaTimeLabel,
   syncDirectusChannel,
   syncDirectusSyncLog,
 } from "@/modules/hotel-operating-system/channel-manager/lib/channel-store";
@@ -70,6 +74,15 @@ const actionSchema = z.discriminatedUnion("action", [
       .max(20),
   }),
   z.object({
+    action: z.literal("add_channel"),
+    role: roleSchema,
+    name: z.string().trim().min(2).max(80),
+    commissionPct: z.coerce.number().min(0).max(40),
+    icalUrl: z.string().trim().min(5).max(300),
+    webhookSecret: z.string().trim().max(120).optional(),
+    apiKeyValid: z.boolean().default(true),
+  }),
+  z.object({
     action: z.literal("ingest_webhook"),
     role: roleSchema,
     channelId: z.string().min(1).max(40),
@@ -111,10 +124,14 @@ export async function GET() {
   }
 
   const store = getChannelStore();
-  const [liveChannels, liveLogs] = await Promise.all([
+  const [liveChannels, liveLogs, liveInventory] = await Promise.all([
     fetchDirectusChannels(),
     fetchDirectusSyncLogs(),
+    fetchDirectusLiveInventory(store.dates, store.roomInventory),
   ]);
+  if (liveInventory) {
+    store.roomInventory = liveInventory;
+  }
 
   return NextResponse.json({
     success: true,
@@ -404,6 +421,62 @@ export async function POST(request: Request) {
         message:
           "Updated OTA channel credentials, commission rates, and iCal endpoints.",
         tone: "success",
+      });
+    }
+
+    case "add_channel": {
+      if (!canRoleManageChannels(input.role as ChannelRole)) {
+        return NextResponse.json(
+          {
+            error:
+              "Permission Denied: Only System Administrators or Revenue Managers can add OTA partners.",
+          },
+          { status: 403 }
+        );
+      }
+      const slug =
+        input.name
+          .toUpperCase()
+          .replace(/[^A-Z0-9]+/g, "")
+          .slice(0, 6) || "OTA";
+      const channelId = `OTA-${slug}-${Date.now().toString().slice(-3)}`;
+      const newChannel = {
+        id: channelId,
+        name: input.name,
+        status: (input.apiKeyValid ? "Active" : "Disconnected") as ChannelConnectionStatus,
+        commissionPct: input.commissionPct,
+        apiKeyValid: input.apiKeyValid,
+        webhookSecret:
+          input.webhookSecret?.trim() ||
+          `whsec_${slug.toLowerCase()}_${Date.now().toString().slice(-4)}`,
+        icalUrl: input.icalUrl,
+        lastSync: getManilaTimeLabel(),
+      };
+
+      if (liveChannels.ok && API_BASE_URL) {
+        const created = await createDirectusChannel(newChannel);
+        if (!created.ok) {
+          return NextResponse.json(
+            { error: created.error || "Failed to save new OTA channel." },
+            { status: 502 }
+          );
+        }
+      } else {
+        store.channels.push(newChannel);
+      }
+
+      await logAction({
+        channelName: newChannel.name,
+        direction: "Configuration",
+        action: `Onboarded OTA Partner (${newChannel.commissionPct}% commission)`,
+        status: "Synced",
+        actor: actorLabel,
+        attempts: 1,
+      });
+
+      return NextResponse.json({
+        success: true,
+        message: `Added ${newChannel.name} (${newChannel.id}) to distribution channels.`,
       });
     }
 
