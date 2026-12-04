@@ -82,7 +82,7 @@ export function exportNightAuditPdf(data: AnalyticsReportData): void {
   autoTable(doc, {
     startY: afterMixY + 8,
     head: [["Room", "Folio ID", "Guest", "Category", "Method", "Status", "Amount"]],
-    body: data.ledger.slice(0, 40).map((row) => [
+    body: data.ledger.map((row) => [
       row.roomNumber,
       row.folioId,
       row.guestName,
@@ -97,10 +97,12 @@ export function exportNightAuditPdf(data: AnalyticsReportData): void {
   });
 
   // Signature Blocks
-  const finalY = Math.min(
-    260,
-    ((doc as unknown as { lastAutoTable?: { finalY?: number } }).lastAutoTable?.finalY ?? 200) + 18
-  );
+  const rawLastY = (doc as unknown as { lastAutoTable?: { finalY?: number } }).lastAutoTable?.finalY ?? 200;
+  let finalY = rawLastY + 18;
+  if (finalY > 265) {
+    doc.addPage();
+    finalY = 28;
+  }
   doc.setFontSize(9);
   doc.line(14, finalY, 80, finalY);
   doc.text("Prepared By (Night Auditor)", 14, finalY + 5);

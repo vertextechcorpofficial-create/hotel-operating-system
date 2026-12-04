@@ -109,8 +109,18 @@ function extractId(val: unknown): number | null {
     return null;
 }
 
+function getManilaDateString(d: Date): string {
+    return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Manila' }).format(d);
+}
+
 function normalizeDateOnly(raw?: string | null): string {
     if (!raw) return '';
+    if (raw.includes('T')) {
+        const d = new Date(raw);
+        if (!Number.isNaN(d.getTime())) {
+            return getManilaDateString(d);
+        }
+    }
     return raw.split('T')[0].split(' ')[0];
 }
 
@@ -127,14 +137,27 @@ function formatTimeLabel(iso?: string): string {
     if (!iso) return '—';
     const d = new Date(iso);
     if (Number.isNaN(d.getTime())) return '—';
-    return d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
+    return d.toLocaleTimeString('en-US', {
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: true,
+        timeZone: 'Asia/Manila',
+    });
 }
 
 function getTimeBucketIndex(iso?: string): number {
     if (!iso) return 2;
     const d = new Date(iso);
     if (Number.isNaN(d.getTime())) return 2;
-    const hour = d.getHours();
+    const manilaHour = parseInt(
+        new Intl.DateTimeFormat('en-US', {
+            hour: 'numeric',
+            hour12: false,
+            timeZone: 'Asia/Manila',
+        }).format(d),
+        10
+    );
+    const hour = Number.isNaN(manilaHour) ? 14 : manilaHour % 24;
     if (hour < 9) return 0; // 06:00 AM
     if (hour < 13) return 1; // 10:00 AM
     if (hour < 17) return 2; // 02:00 PM
@@ -238,13 +261,20 @@ export async function GET(request: Request) {
                 fetch(`${API_BASE_URL}/items/shifts_hos?limit=1&sort=-opened_at&fields=id,status,opened_at`, { headers }),
             ]);
 
-        const rooms: RawRoom[] = roomsRes.ok ? (await roomsRes.json()).data || [] : [];
+        if (!roomsRes.ok || !reservationsRes.ok || !chargesRes.ok || !paymentsRes.ok) {
+            return NextResponse.json(
+                { error: 'Failed to load core analytics data from Directus.' },
+                { status: 502 }
+            );
+        }
+
+        const rooms: RawRoom[] = (await roomsRes.json()).data || [];
         const tasks: RawTask[] = tasksRes.ok ? (await tasksRes.json()).data || [] : [];
-        const reservations: RawReservation[] = reservationsRes.ok ? (await reservationsRes.json()).data || [] : [];
+        const reservations: RawReservation[] = (await reservationsRes.json()).data || [];
         const resItems: RawReservationItem[] = resItemsRes.ok ? (await resItemsRes.json()).data || [] : [];
         const guests: RawGuest[] = guestsRes.ok ? (await guestsRes.json()).data || [] : [];
-        const charges: RawCharge[] = chargesRes.ok ? (await chargesRes.json()).data || [] : [];
-        const payments: RawPayment[] = paymentsRes.ok ? (await paymentsRes.json()).data || [] : [];
+        const charges: RawCharge[] = (await chargesRes.json()).data || [];
+        const payments: RawPayment[] = (await paymentsRes.json()).data || [];
         const latestShift = shiftsRes.ok ? ((await shiftsRes.json()).data || [])[0] : null;
 
         // 1. Active available room count (deduct OOO rooms & blocking maintenance tasks)
@@ -314,7 +344,14 @@ export async function GET(request: Request) {
             const windowCharges = charges.filter((c) => {
                 const cd = normalizeDateOnly(c.charge_date || c.created_at);
                 const typeLower = (c.charge_type || '').toLowerCase();
-                return cd >= from && cd <= to && !typeLower.includes('void');
+                if (cd < from || cd > to || typeLower.includes('void')) return false;
+                const resId = extractId(c.reservation_id);
+                if (resId !== null) {
+                    const res = reservationById.get(resId);
+                    const resSt = (res?.status || '').toLowerCase();
+                    if (resSt === 'cancelled' || resSt === 'pending') return false;
+                }
+                return true;
             });
 
             let roomRevenue = 0;
@@ -352,7 +389,26 @@ export async function GET(request: Request) {
             const occupancyRate = totalAvailableNights > 0 ? round2((occupiedNights / totalAvailableNights) * 100) : 0;
             const adr = occupiedNights > 0 ? round2(roomRevenue / occupiedNights) : 0;
             const revpar = totalAvailableNights > 0 ? round2(roomRevenue / totalAvailableNights) : 0;
-            const alos = checkInsCount > 0 ? round2(occupiedNights / checkInsCount) : 0;
+            let alos = checkInsCount > 0 ? round2(occupiedNights / checkInsCount) : 0;
+            if (alos === 0 && occupiedNights > 0) {
+                const stayLengths: number[] = [];
+                const seenStayRes = new Set<number>();
+                for (const item of occupiedItems) {
+                    const resId = extractId(item.reservation_id);
+                    if (resId !== null && !seenStayRes.has(resId)) {
+                        seenStayRes.add(resId);
+                        const res = reservationById.get(resId);
+                        const ci = normalizeDateOnly(res?.check_in);
+                        const co = normalizeDateOnly(res?.check_out);
+                        if (ci && co) {
+                            stayLengths.push(Math.max(1, Math.round((parseUtcDate(co) - parseUtcDate(ci)) / 86_400_000)));
+                        }
+                    }
+                }
+                if (stayLengths.length > 0) {
+                    alos = round2(stayLengths.reduce((s, v) => s + v, 0) / stayLengths.length);
+                }
+            }
 
             return {
                 occupancyRate,
@@ -432,7 +488,7 @@ export async function GET(request: Request) {
             }
         } else {
             const dailyMap = new Map<string, { roomCharges: number; incidentals: number }>();
-            for (let i = 0; i < Math.min(dayCount, 14); i++) {
+            for (let i = 0; i < Math.min(dayCount, 31); i++) {
                 const dStr = addDaysUtc(startDate, i);
                 dailyMap.set(dStr, { roomCharges: 0, incidentals: 0 });
             }
@@ -472,7 +528,13 @@ export async function GET(request: Request) {
 
         // 5. Reconciliation Ledger Rows
         const paymentByReservation = new Map<number, RawPayment>();
-        for (const p of windowPayments) {
+        for (const p of payments) {
+            const st = (p.status || '').toLowerCase();
+            const amt = parseFloat(String(p.amount)) || 0;
+            const notes = (p.notes || '').toLowerCase();
+            if (amt <= 0 || st === 'voided' || st === 'refunded' || notes.includes('incidental deposit')) {
+                continue;
+            }
             const rId = extractId(p.reservation_id);
             if (rId !== null && !paymentByReservation.has(rId)) {
                 paymentByReservation.set(rId, p);
@@ -533,8 +595,11 @@ export async function GET(request: Request) {
         }
 
         const isHistorical = endDate < today;
-        const shiftClosed = latestShift && (latestShift.status || '').toLowerCase() === 'closed';
-        const auditStatusLabel = isHistorical || shiftClosed
+        const shiftClosedToday =
+            latestShift &&
+            (latestShift.status || '').toLowerCase() === 'closed' &&
+            normalizeDateOnly(latestShift.opened_at) === today;
+        const auditStatusLabel = isHistorical || shiftClosedToday
             ? 'Closed (Audited & Locked)'
             : 'Open (Current Business Day)';
 

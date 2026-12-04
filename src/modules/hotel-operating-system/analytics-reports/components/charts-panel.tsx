@@ -65,7 +65,7 @@ export function ChartsPanel({ data, loading }: ChartsPanelProps) {
     <div className="space-y-4">
       {/* Row 1: 7 Cols Revenue Breakdown + 5 Cols Payment Channel Mix */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        <div className="lg:col-span-7 bg-card rounded-xl border border-border p-5 shadow-sm flex flex-col justify-between">
+        <div className="lg:col-span-7 min-w-0 bg-card rounded-xl border border-border p-5 shadow-sm flex flex-col justify-between">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
             <div>
               <h2 className="text-sm font-bold text-foreground">
@@ -151,7 +151,7 @@ export function ChartsPanel({ data, loading }: ChartsPanelProps) {
           </div>
         </div>
 
-        <div className="lg:col-span-5 bg-card rounded-xl border border-border p-5 shadow-sm flex flex-col justify-between">
+        <div className="lg:col-span-5 min-w-0 bg-card rounded-xl border border-border p-5 shadow-sm flex flex-col justify-between">
           <div>
             <h2 className="text-sm font-bold text-foreground">Payment Channel Settlement Mix</h2>
             <p className="text-[11px] text-muted-foreground">

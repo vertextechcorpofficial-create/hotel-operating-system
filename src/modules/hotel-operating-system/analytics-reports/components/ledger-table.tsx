@@ -202,7 +202,11 @@ export function LedgerTable({ rows, loading }: LedgerTableProps) {
                           : "text-amber-600 dark:text-amber-400"
                           }`}
                       >
-                        <CheckCircle2 className="w-3.5 h-3.5" />
+                        {row.auditStatus === "Settled" ? (
+                          <CheckCircle2 className="w-3.5 h-3.5" />
+                        ) : (
+                          <Clock className="w-3.5 h-3.5" />
+                        )}
                         {row.auditStatus}
                       </span>
                     </td>

@@ -86,6 +86,8 @@ export async function exportAnalyticsExcel(data: AnalyticsReportData): Promise<v
     });
   }
 
+  mixSheet.getColumn("amount").numFmt = "#,##0.00";
+
   // Tab 3: Itemized Reconciliation Ledger
   const ledgerSheet = workbook.addWorksheet("Reconciliation Ledger");
   ledgerSheet.columns = [
@@ -102,6 +104,7 @@ export async function exportAnalyticsExcel(data: AnalyticsReportData): Promise<v
   for (const row of data.ledger) {
     ledgerSheet.addRow(row);
   }
+  ledgerSheet.getColumn("amount").numFmt = "#,##0.00";
 
   const buffer = await workbook.xlsx.writeBuffer();
   const blob = new Blob([buffer], {
