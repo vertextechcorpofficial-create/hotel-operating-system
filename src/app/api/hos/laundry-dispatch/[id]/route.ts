@@ -368,7 +368,7 @@ export async function PATCH(
       store.folios.unshift({
         id: `FOL-${store.nextFolioNum++}`,
         account: order.roomOrDept,
-        source: `Damage Credit (${order.id} → /hos/guest-relations)`,
+        source: `Damage Credit (${order.id} • Guest Relations)`,
         amount: -credit,
         status: "Credit Issued",
         timestamp: getManilaTimeLabel(),
@@ -383,7 +383,7 @@ export async function PATCH(
       });
       return respondWithSync({
         success: true,
-        message: `Issued ₱${credit.toLocaleString()} garment credit & linked /hos/guest-relations.`,
+        message: `Issued ₱${credit.toLocaleString()} garment credit & logged to Guest Relations.`,
         tone: "success",
       });
     }

@@ -105,7 +105,7 @@ export function getSlotOccupancy(
   if (!entity) return { state: "inactive", label: "Inactive" };
   if (!entity.active) return { state: "inactive", label: "Deactivated Resource" };
   if (hour < entity.shiftStart || hour >= entity.shiftEnd) {
-    return { state: "offshift", label: "Off Shift (/hos/staff-roster)" };
+    return { state: "offshift", label: "Off Shift" };
   }
 
   for (const b of bookings) {

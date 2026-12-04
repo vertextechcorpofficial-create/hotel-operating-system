@@ -218,11 +218,13 @@ export default function LaundryDispatchModule() {
       );
       return;
     }
+    const actionLabel =
+      type === "damage_credit" ? "Damage / Lost Credit" : "Reopen Ticket";
     setOverrideReq({
       type,
       orderId,
       title: "Supervisor Audit Approval Required",
-      description: `Provide an audit reason for action "${type}" on ${orderId} as ${activeRole}.`,
+      description: `Provide an audit reason for ${actionLabel} on ${orderId} as ${activeRole}.`,
     });
   };
 

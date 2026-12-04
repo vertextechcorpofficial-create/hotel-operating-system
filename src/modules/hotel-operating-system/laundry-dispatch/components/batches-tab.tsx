@@ -73,7 +73,7 @@ export function BatchesTab({
       <div className="bg-card text-card-foreground rounded-2xl border border-border shadow-2xs p-5">
         <h3 className="text-sm font-bold text-foreground flex items-center gap-2 mb-3">
           <BedDouble className="w-4 h-4 text-[#1a68ff] dark:text-blue-400" />
-          <span>Housekeeping Linen Inventory Sync (/hos/linen-inventory)</span>
+          <span>Housekeeping Linen Inventory Sync</span>
         </h3>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           {linenStock.map((l) => (

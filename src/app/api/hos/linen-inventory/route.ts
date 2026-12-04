@@ -304,7 +304,7 @@ export async function POST(request: Request) {
       timestamp: ts,
       actor: payload.role,
       change: "PO Requested",
-      note: "Submitted to /hos/procurement-inventory",
+      note: "Submitted to Procurement Inventory",
     });
     if (liveMatch) {
       const synced = await syncDirectusInventoryItem(
@@ -342,7 +342,7 @@ export async function POST(request: Request) {
       timestamp: ts,
       actor: "Procurement Sync",
       change: `+${addQty}`,
-      note: "Restock transfer received from /hos/procurement-inventory",
+      note: "Restock transfer received from Procurement Inventory",
     });
     if (liveMatch) {
       const synced = await syncDirectusInventoryItem(
@@ -459,7 +459,7 @@ export async function POST(request: Request) {
       timestamp: ts,
       actor: "Laundry Sync",
       change: `+${qty} clean / -${qty} soiled`,
-      note: "Bulk batch returned from /hos/laundry-dispatch",
+      note: "Bulk batch returned from Laundry Dispatch",
     });
   });
 

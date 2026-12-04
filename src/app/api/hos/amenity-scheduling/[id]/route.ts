@@ -108,8 +108,8 @@ export async function PATCH(
     const isWalkIn = booking.billingMode === "walkin";
     let postingId = `FOL-${Math.floor(1000 + Math.random() * 9000)}`;
     let settlementType = isWalkIn
-      ? "Settled via POS Cash/Card (/hos/pos-services)"
-      : "Auto-Posted to guest_charges_hos";
+      ? "Settled via POS Cash/Card"
+      : "Auto-Posted to Guest Folio";
 
     if (!isWalkIn && booking.numericReservationId && API_BASE_URL) {
       try {

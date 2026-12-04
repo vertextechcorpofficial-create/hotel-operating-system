@@ -146,7 +146,7 @@ export function TicketSummaryCard({
               onClick={() => onRequestOverride("damage_credit", order.id)}
               className="w-full py-2.5 rounded-xl border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 hover:bg-amber-100 dark:hover:bg-amber-900/50 text-amber-900 dark:text-amber-300 text-xs font-semibold transition disabled:opacity-50"
             >
-              Issue Damage / Lost Credit (/hos/guest-relations)
+              Issue Damage / Lost Credit
             </button>
           ) : null}
 
