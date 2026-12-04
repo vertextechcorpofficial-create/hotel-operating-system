@@ -538,13 +538,15 @@ export function getPosStore(): PosStoreState {
 export async function postChargeToGuestChargesHos(
   actorToken: string,
   description: string,
-  amount: number
+  amount: number,
+  reservationId?: number | null
 ): Promise<void> {
   try {
     await fetch(`${API_BASE_URL}/items/guest_charges_hos`, {
       method: "POST",
       headers: getDirectusHeaders(actorToken),
       body: JSON.stringify({
+        ...(reservationId ? { reservation_id: reservationId } : {}),
         charge_type: "POS_SERVICE",
         description,
         amount,
@@ -553,6 +555,106 @@ export async function postChargeToGuestChargesHos(
     });
   } catch {
     // Non-blocking mirror write when Directus reservation_id isn't linked
+  }
+}
+
+export async function fetchDirectusLiveRoomsAndShift(
+  actorToken?: string
+): Promise<{
+  rooms: RoomFolioOption[] | null;
+  shiftState: ShiftState | null;
+}> {
+  if (!API_BASE_URL) return { rooms: null, shiftState: null };
+  const headers = getDirectusHeaders(actorToken);
+  try {
+    const [resRes, itemsRes, shiftRes] = await Promise.all([
+      fetch(
+        `${API_BASE_URL}/items/reservations_hos?filter[status][_in]=Checked-In,Checked-Out&fields=id,status,guest_id.first_name,guest_id.last_name&sort=-id&limit=40`,
+        { headers, cache: "no-store", signal: AbortSignal.timeout(4000) }
+      ),
+      fetch(
+        `${API_BASE_URL}/items/reservation_items_hos?fields=reservation_id,room_id.room_number&limit=200`,
+        { headers, cache: "no-store", signal: AbortSignal.timeout(4000) }
+      ),
+      fetch(
+        `${API_BASE_URL}/items/shifts_hos?filter[status][_eq]=Open&sort=-opened_at&limit=1&fields=id,opened_at,status`,
+        { headers, cache: "no-store", signal: AbortSignal.timeout(4000) }
+      ),
+    ]);
+
+    let rooms: RoomFolioOption[] | null = null;
+    if (resRes.ok) {
+      const resJson = (await resRes.json()) as {
+        data?: Array<{
+          id: number;
+          status: string;
+          guest_id?: { first_name?: string; last_name?: string } | null;
+        }>;
+      };
+      const itemsJson = itemsRes.ok
+        ? ((await itemsRes.json()) as {
+            data?: Array<{
+              reservation_id: number;
+              room_id?: { room_number?: string } | null;
+            }>;
+          })
+        : { data: [] };
+
+      const roomByResId = new Map<number, string>();
+      for (const item of itemsJson.data || []) {
+        const num = item.room_id?.room_number;
+        if (item.reservation_id && num && !roomByResId.has(item.reservation_id)) {
+          roomByResId.set(item.reservation_id, String(num));
+        }
+      }
+
+      const mapped: RoomFolioOption[] = [];
+      for (const r of resJson.data || []) {
+        const roomNo = roomByResId.get(r.id);
+        if (!roomNo) continue;
+        const guestName = r.guest_id
+          ? `${r.guest_id.first_name || ""} ${r.guest_id.last_name || ""}`.trim() || "Guest"
+          : "Guest";
+        const isCheckedIn = r.status === "Checked-In";
+        mapped.push({
+          room: roomNo,
+          guest: guestName,
+          status: isCheckedIn ? "In-House" : "Checked Out",
+          folioId: isCheckedIn ? `RES-${r.id}` : null,
+          numericReservationId: r.id,
+          canPost: isCheckedIn,
+          blockReason: isCheckedIn
+            ? undefined
+            : "Blocked: Guest folio already checked out.",
+          note: isCheckedIn
+            ? `In-House • Folio #RES-${r.id}`
+            : "Checked Out • Folio Closed",
+        });
+      }
+      if (mapped.length > 0) rooms = mapped;
+    }
+
+    let shiftState: ShiftState | null = null;
+    if (shiftRes.ok) {
+      const shiftJson = (await shiftRes.json()) as {
+        data?: Array<{ id: number; opened_at?: string; status?: string }>;
+      };
+      const active = shiftJson.data?.[0];
+      if (active) {
+        shiftState = {
+          id: `SHF-${active.id}`,
+          cashier: `Front Desk Shift #${active.id}`,
+          isOpen: true,
+          openedAt: active.opened_at
+            ? new Date(active.opened_at).toLocaleString("en-PH", { hour12: false })
+            : getManilaDateString(),
+        };
+      }
+    }
+
+    return { rooms, shiftState };
+  } catch {
+    return { rooms: null, shiftState: null };
   }
 }
 

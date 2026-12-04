@@ -10,6 +10,7 @@ import {
 } from "@/modules/hotel-operating-system/pos-services/lib/pos-engine";
 import {
   API_BASE_URL,
+  fetchDirectusLiveRoomsAndShift,
   fetchDirectusPosCatalog,
   fetchDirectusPosOrders,
   findDirectusPosCatalogBySku,
@@ -99,17 +100,18 @@ export async function GET() {
   }
 
   const store = getPosStore();
-  const [liveCat, liveOrders] = await Promise.all([
+  const [liveCat, liveOrders, liveEnv] = await Promise.all([
     fetchDirectusPosCatalog(actor.token),
     fetchDirectusPosOrders(actor.token),
+    fetchDirectusLiveRoomsAndShift(actor.token),
   ]);
 
   return NextResponse.json({
     success: true,
     data: {
       businessDate: getManilaDateString(),
-      shiftState: store.shiftState,
-      rooms: store.rooms,
+      shiftState: liveEnv.shiftState ?? store.shiftState,
+      rooms: liveEnv.rooms ?? store.rooms,
       catalog: liveCat.ok ? liveCat.items : store.catalog,
       orders: liveOrders.ok ? liveOrders.orders : store.orders,
       folioItems: store.folioItems,
@@ -225,7 +227,9 @@ export async function POST(request: Request) {
     let ledgerRef = "";
 
     if (payload.settlementType === "room") {
-      const roomObj = store.rooms.find((r) => r.room === payload.roomCode);
+      const liveEnv = await fetchDirectusLiveRoomsAndShift(actor.token);
+      const activeRooms = liveEnv.rooms ?? store.rooms;
+      const roomObj = activeRooms.find((r) => r.room === payload.roomCode);
       if (!roomObj || !roomObj.canPost || !roomObj.folioId) {
         return NextResponse.json(
           {
@@ -257,7 +261,8 @@ export async function POST(request: Request) {
       await postChargeToGuestChargesHos(
         actor.token,
         `POS Order ${orderId} (${descSummary})`,
-        total
+        total,
+        roomObj.numericReservationId
       );
     } else {
       if (!store.shiftState.isOpen) {

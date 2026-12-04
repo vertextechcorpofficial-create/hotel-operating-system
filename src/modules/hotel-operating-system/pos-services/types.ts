@@ -35,6 +35,7 @@ export interface RoomFolioOption {
   guest: string;
   status: "In-House" | "Checked Out" | "No Post / Cash Only";
   folioId: string | null;
+  numericReservationId?: number | null;
   canPost: boolean;
   blockReason?: string;
   note: string;

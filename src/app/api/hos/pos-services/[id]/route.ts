@@ -170,10 +170,14 @@ export async function PATCH(
       timestamp: ts,
       isReversal: true,
     });
+    const resIdFromFolio = order.folioId.startsWith("RES-")
+      ? Number(order.folioId.slice(4)) || null
+      : null;
     await postChargeToGuestChargesHos(
       actor.token,
       `${payload.targetAction.toUpperCase()} REVERSAL: ${order.id} (${payload.reason})`,
-      -order.total
+      -order.total,
+      resIdFromFolio
     );
   } else {
     revId = `REV-SL-${5001 + store.shiftEntries.length}`;
