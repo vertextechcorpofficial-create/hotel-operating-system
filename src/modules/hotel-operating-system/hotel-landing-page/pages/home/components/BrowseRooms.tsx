@@ -1,49 +1,254 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
+import Link from "next/link";
+import Image from "next/image";
+import {
+  ArrowRight,
+  BedDouble,
+  ChevronLeft,
+  ChevronRight,
+  Maximize2,
+  Sparkles,
+  Users,
+} from "lucide-react";
 import { RoomCard } from "./RoomCard";
 import { useRooms } from "../hooks/useRooms";
 
 export function BrowseRooms() {
   const { rooms, loading } = useRooms();
   const [activeFilter, setActiveFilter] = useState<string>("All");
+  const [spotlightIndex, setSpotlightIndex] = useState(0);
 
-  const filterTabs = [
-    "All",
-    ...Array.from(new Set(rooms.map((r) => r.badge || "Standard"))),
-  ];
+  const filterTabs = useMemo(
+    () => ["All", ...Array.from(new Set(rooms.map((r) => r.badge || "Standard")))],
+    [rooms]
+  );
 
-  const filteredRooms = activeFilter === "All"
-    ? rooms
-    : rooms.filter((r) => r.badge === activeFilter);
+  const filteredRooms = useMemo(
+    () =>
+      activeFilter === "All"
+        ? rooms
+        : rooms.filter((r) => r.badge === activeFilter),
+    [activeFilter, rooms]
+  );
 
-  if (loading) return <div className="py-24 text-center">Loading Rooms...</div>;
+  const safeSpotlightIndex =
+    filteredRooms.length > 0 ? spotlightIndex % filteredRooms.length : 0;
+  const featuredRoom = filteredRooms[safeSpotlightIndex];
+
+  const handleFilterChange = (tab: string) => {
+    setActiveFilter(tab);
+    setSpotlightIndex(0);
+  };
+
+  const handlePrev = () => {
+    if (filteredRooms.length === 0) return;
+    setSpotlightIndex(
+      (prev) => (prev - 1 + filteredRooms.length) % filteredRooms.length
+    );
+  };
+
+  const handleNext = () => {
+    if (filteredRooms.length === 0) return;
+    setSpotlightIndex((prev) => (prev + 1) % filteredRooms.length);
+  };
+
+  if (loading) {
+    return (
+      <section className="max-w-[1400px] mx-auto py-20 px-4 text-center text-sm text-[#1C1A17]/60">
+        Loading suites &amp; villas...
+      </section>
+    );
+  }
 
   return (
-    <section className="max-w-[1400px] mx-auto py-16 md:py-24 px-4 select-none">
-      {/* Header and Filter sections remain unchanged to preserve your design */}
+    <section
+      id="suites"
+      className="max-w-[1400px] mx-auto py-16 md:py-24 px-4 select-none"
+    >
+      {/* Header Row */}
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-end mb-8 gap-4">
         <div>
-          <span className="text-[13px] font-semibold text-zinc-500 tracking-wider uppercase">Accommodation</span>
-          <h2 className="text-4xl md:text-5xl font-medium tracking-tight text-zinc-900 leading-[1.15] mb-2.5">
-            Browse Our <span className="font-serif italic font-normal text-zinc-800">Rooms</span>
+          <span className="text-[11px] font-bold text-[#B8891E] tracking-[0.22em] uppercase">
+            Select Your Sanctuary
+          </span>
+          <h2 className="font-serif text-4xl md:text-5xl font-normal tracking-tight text-[#1C1A17] leading-[1.15] mt-2">
+            The Luxury Suites &amp; <span className="italic">Villas</span>
           </h2>
+          <p className="text-sm text-[#1C1A17]/65 mt-2 max-w-xl">
+            Spacious bayfront accommodations crafted for quiet coastal mornings and private sunset views.
+          </p>
         </div>
+
+        <Link
+          href="/hotel-landing-page/rooms"
+          className="inline-flex items-center gap-2 rounded-xl px-5 py-2.5 text-xs font-semibold uppercase tracking-[0.16em] bg-[#1C1A17] text-white border border-[#D4AF37]/40 hover:bg-[#C59B27] transition-colors shrink-0"
+        >
+          See All Suites
+          <ArrowRight size={14} />
+        </Link>
       </div>
 
-      <div className="flex gap-2 mb-10 overflow-x-auto pb-2 scrollbar-none">
-        {filterTabs.map((tab) => (
-          <button key={tab} onClick={() => setActiveFilter(tab)} 
-            className={`rounded-sm px-4 py-2 text-[11px] font-bold uppercase ${activeFilter === tab ? "bg-zinc-950 text-white" : "bg-white text-zinc-500 border border-zinc-200"}`}>
-            {tab}
-          </button>
-        ))}
+      {/* Category Filter Pills */}
+      <div className="flex gap-2.5 mb-10 overflow-x-auto pb-2 scrollbar-none">
+        {filterTabs.map((tab) => {
+          const isActive = activeFilter === tab;
+          return (
+            <button
+              key={tab}
+              type="button"
+              onClick={() => handleFilterChange(tab)}
+              className={`rounded-xl px-4 py-2 text-[11px] font-bold uppercase tracking-[0.16em] cursor-pointer transition-all shrink-0 border ${
+                isActive
+                  ? "bg-[#1C1A17] text-[#E6C875] border-[#D4AF37]/50 shadow-sm"
+                  : "bg-white text-[#1C1A17]/65 border-[#D4AF37]/20 hover:border-[#C59B27]/50 hover:text-[#1C1A17]"
+              }`}
+            >
+              {tab}
+            </button>
+          );
+        })}
       </div>
 
+      {/* Featured Split-Panel Suite Spotlight */}
+      {featuredRoom && (
+        <div className="grid grid-cols-1 lg:grid-cols-12 rounded-2xl overflow-hidden bg-white border border-[#D4AF37]/25 shadow-sm mb-12">
+          {/* Media Panel */}
+          <div className="lg:col-span-7 relative min-h-[300px] sm:min-h-[380px] lg:min-h-[440px] bg-[#1C1A17]">
+            <Image
+              fill
+              unoptimized
+              src={featuredRoom.image}
+              alt={featuredRoom.name}
+              className="object-cover"
+              sizes="(max-width: 1024px) 100vw, 58vw"
+            />
+            <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/15 to-transparent" />
+
+            <div className="absolute top-4 left-4 right-4 flex items-center justify-between gap-2">
+              <span className="rounded-full bg-[#1C1A17]/80 backdrop-blur-sm text-[#E6C875] border border-[#D4AF37]/35 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.18em]">
+                {featuredRoom.badge || "Signature Suite"}
+              </span>
+              <span className="rounded-full bg-black/55 backdrop-blur-sm text-white/90 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.16em]">
+                Suite {safeSpotlightIndex + 1} of {filteredRooms.length}
+              </span>
+            </div>
+
+            <div className="absolute bottom-4 left-4 right-4 flex items-end justify-between gap-4">
+              <div className="flex flex-wrap items-center gap-3 text-xs text-white/90">
+                <span className="inline-flex items-center gap-1.5 bg-black/45 backdrop-blur-xs px-3 py-1.5 rounded-lg">
+                  <Maximize2 size={13} className="text-[#E6C875]" />
+                  {featuredRoom.sqm}
+                </span>
+                <span className="inline-flex items-center gap-1.5 bg-black/45 backdrop-blur-xs px-3 py-1.5 rounded-lg">
+                  <BedDouble size={13} className="text-[#E6C875]" />
+                  {featuredRoom.bed}
+                </span>
+                <span className="inline-flex items-center gap-1.5 bg-black/45 backdrop-blur-xs px-3 py-1.5 rounded-lg">
+                  <Users size={13} className="text-[#E6C875]" />
+                  Up to {(featuredRoom.maxAdults ?? 2) + (featuredRoom.maxChildren ?? 0)} Guests
+                </span>
+              </div>
+
+              {filteredRooms.length > 1 && (
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={handlePrev}
+                    aria-label="Previous suite"
+                    className="w-9 h-9 rounded-full bg-white/90 text-[#1C1A17] hover:bg-[#D4AF37] hover:text-white flex items-center justify-center transition-colors cursor-pointer"
+                  >
+                    <ChevronLeft size={16} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleNext}
+                    aria-label="Next suite"
+                    className="w-9 h-9 rounded-full bg-white/90 text-[#1C1A17] hover:bg-[#D4AF37] hover:text-white flex items-center justify-center transition-colors cursor-pointer"
+                  >
+                    <ChevronRight size={16} />
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Editorial Details Panel */}
+          <div className="lg:col-span-5 p-6 sm:p-8 lg:p-10 flex flex-col justify-between bg-white">
+            <div>
+              <div className="flex items-center justify-between gap-2 mb-3">
+                <span className="text-[10px] font-bold uppercase tracking-[0.22em] text-[#B8891E]">
+                  {featuredRoom.type} Collection
+                </span>
+                <span className="text-xs font-semibold text-[#1C1A17]/70">
+                  ★ {featuredRoom.rating.toFixed(1)} ({featuredRoom.reviews} stays)
+                </span>
+              </div>
+
+              <h3 className="font-serif text-2xl sm:text-3xl font-normal text-[#1C1A17] leading-snug mb-3">
+                {featuredRoom.name}
+              </h3>
+
+              <div className="flex items-baseline gap-2 mb-5 pb-5 border-b border-[#D4AF37]/20">
+                <span className="font-serif text-3xl text-[#1C1A17]">
+                  ₱{featuredRoom.price.toLocaleString()}
+                </span>
+                <span className="text-xs uppercase tracking-[0.16em] text-[#1C1A17]/55">
+                  / night
+                </span>
+              </div>
+
+              <p className="text-sm text-[#1C1A17]/70 leading-relaxed mb-6">
+                {featuredRoom.description ||
+                  "Thoughtfully appointed coastal suite featuring private lounge seating, curated linens, and serene bayfront views."}
+              </p>
+
+              <div className="mb-8">
+                <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#1C1A17]/55 mb-3">
+                  Suite Privileges
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  {featuredRoom.amenities.slice(0, 5).map((item) => (
+                    <span
+                      key={item}
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-[#FAF8F5] border border-[#D4AF37]/20 px-3 py-1.5 text-xs text-[#1C1A17]/80"
+                    >
+                      <Sparkles size={11} className="text-[#C59B27]" />
+                      {item}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-3">
+              <Link
+                href={`/hotel-landing-page/rooms/${featuredRoom.id}`}
+                className="flex-1 min-w-[180px] inline-flex items-center justify-center gap-2 rounded-xl px-5 py-3 text-xs font-bold uppercase tracking-[0.16em] bg-[#1C1A17] text-white border border-[#D4AF37]/40 hover:bg-[#C59B27] transition-colors"
+              >
+                Reserve Suite
+                <ArrowRight size={14} />
+              </Link>
+              <Link
+                href="/hotel-landing-page/availability"
+                className="inline-flex items-center justify-center rounded-xl px-4 py-3 text-xs font-semibold uppercase tracking-[0.14em] border border-[#D4AF37]/35 text-[#1C1A17] hover:bg-[#FAF8F5] transition-colors"
+              >
+                Check Dates
+              </Link>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Horizontal Suite Strip */}
       <div className="relative group/carousel">
         <div className="flex gap-6 overflow-x-auto snap-x snap-mandatory scroll-smooth scrollbar-none pb-4 w-full">
           {filteredRooms.map((room) => (
-            <div key={room.id} className="w-[290px] sm:w-[340px] md:w-[360px] shrink-0 snap-start">
+            <div
+              key={room.id}
+              className="w-[290px] sm:w-[340px] md:w-[360px] shrink-0 snap-start"
+            >
               <RoomCard room={room} />
             </div>
           ))}
@@ -52,147 +257,3 @@ export function BrowseRooms() {
     </section>
   );
 }
-// "use client";
-
-// import { useState, useRef, useEffect } from "react";
-// import { ArrowRight, ChevronLeft, ChevronRight } from "lucide-react";
-// import { rooms } from "../../data/data";
-// import { RoomCard } from "./RoomCard";
-
-// export function BrowseRooms() {
-//   const [activeFilter, setActiveFilter] = useState<string>("All");
-//   const scrollRef = useRef<HTMLDivElement>(null);
-//   const [canScrollLeft, setCanScrollLeft] = useState<boolean>(false);
-//   const [canScrollRight, setCanScrollRight] = useState<boolean>(true);
-
-//   const filterTabs = [
-//     "All",
-//     "Deluxe Room",
-//     "Suite",
-//     "Pool Villa",
-//     "Ocean View",
-//     "Overwater Bungalow",
-//   ];
-
-//   const filterMap: Record<string, string[]> = {
-//     All: [],
-//     "Deluxe Room": ["deluxe"],
-//     Suite: ["suite"],
-//     "Pool Villa": ["villa"],
-//     "Ocean View": ["deluxe", "suite"],
-//     "Overwater Bungalow": ["overwater"],
-//   };
-
-//   const filteredRooms =
-//     activeFilter === "All"
-//       ? rooms
-//       : rooms.filter((r) => filterMap[activeFilter]?.includes(r.type));
-
-//   // Check scroll position to dynamically show/hide buttons
-//   const checkScroll = () => {
-//     if (scrollRef.current) {
-//       const { scrollLeft, scrollWidth, clientWidth } = scrollRef.current;
-//       setCanScrollLeft(scrollLeft > 10);
-//       setCanScrollRight(scrollLeft < scrollWidth - clientWidth - 10);
-//     }
-//   };
-
-//   useEffect(() => {
-//     checkScroll();
-//     window.addEventListener("resize", checkScroll);
-//     return () => window.removeEventListener("resize", checkScroll);
-//   }, [filteredRooms]);
-
-//   const handleScroll = (direction: "left" | "right") => {
-//     if (scrollRef.current) {
-//       const { clientWidth } = scrollRef.current;
-//       const scrollAmount = direction === "left" ? -clientWidth * 0.75 : clientWidth * 0.75;
-//       scrollRef.current.scrollBy({ left: scrollAmount, behavior: "smooth" });
-//     }
-//   };
-
-//   return (
-//     <section className="max-w-[1400px] mx-auto py-16 md:py-24 px-4 select-none">
-//       {/* Header */}
-//       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-end mb-8 gap-4">
-//         <div>
-//           {/* Tagline Indicator */}
-//           <div className="flex items-center gap-2 mb-3">
-//             <span className="text-[13px] font-semibold text-zinc-500 tracking-wider uppercase">
-//               Accommodation
-//             </span>
-//           </div>
-//           <h2 className="text-4xl md:text-5xl font-medium tracking-tight text-zinc-900 leading-[1.15] mb-2.5">
-//             Browse Our <span className="font-serif italic font-normal text-zinc-800">Rooms</span>
-//           </h2>
-//           <p className="text-[14px] text-zinc-400 font-light max-w-xl">
-//             Choose from our curated selection of rooms and villas for your perfect stay.
-//           </p>
-//         </div>
-//         <button className="flex items-center gap-1.5 bg-zinc-950 text-white text-[13px] font-medium px-5 py-2.5 rounded-full hover:bg-black transition-all duration-200 group shrink-0 shadow-sm">
-//           See All Rooms
-//           <ArrowRight size={14} className="group-hover:translate-x-0.5 transition-transform" />
-//         </button>
-//       </div>
-
-//  {/* Filter Tabs — Clean Editorial Style */}
-//       <div className="flex gap-2 mb-10 overflow-x-auto pb-2 scrollbar-none -mx-4 px-4 md:mx-0 md:px-0">
-//         {filterTabs.map((tab) => (
-//           <button
-//             key={tab}
-//             onClick={() => setActiveFilter(tab)}
-//             className={`rounded-sm px-4 py-2 text-[11px] font-bold uppercase tracking-wider cursor-pointer transition-all shrink-0 select-none border ${
-//               activeFilter === tab
-//                 ? "bg-zinc-950 text-white border-zinc-950 shadow-xs"
-//                 : "bg-white text-zinc-500 border-zinc-200 hover:bg-zinc-50 hover:text-zinc-900"
-//             }`}
-//           >
-//             {tab}
-//           </button>
-//         ))}
-//       </div>
-
-//       {/* Room Carousel Container */}
-//       <div className="relative group/carousel">
-        
-//         {/* Left Arrow Button — Minimal Box Interface */}
-//         {canScrollLeft && (
-//           <button
-//             onClick={() => handleScroll("left")}
-//             className="hidden md:flex absolute -left-4 top-1/2 -translate-y-1/2 z-20 w-10 h-10 bg-white/90 backdrop-blur-md rounded-sm shadow-md border border-zinc-200 items-center justify-center hover:bg-white hover:border-zinc-400 active:scale-[0.98] transition-all cursor-pointer"
-//             aria-label="Scroll left"
-//           >
-//             <ChevronLeft size={16} className="text-zinc-800" strokeWidth={2.5} />
-//           </button>
-//         )}
-
-//         {/* Right Arrow Button — Minimal Box Interface */}
-//         {canScrollRight && (
-//           <button
-//             onClick={() => handleScroll("right")}
-//             className="hidden md:flex absolute -right-4 top-1/2 -translate-y-1/2 z-20 w-10 h-10 bg-white/90 backdrop-blur-md rounded-sm shadow-md border border-zinc-200 items-center justify-center hover:bg-white hover:border-zinc-400 active:scale-[0.98] transition-all cursor-pointer"
-//             aria-label="Scroll right"
-//           >
-//             <ChevronRight size={16} className="text-zinc-800" strokeWidth={2.5} />
-//           </button>
-//         )}
-
-//         {/* Scrollable Track */}
-//         <div
-//           ref={scrollRef}
-//           onScroll={checkScroll}
-//           className="flex gap-6 overflow-x-auto snap-x snap-mandatory scroll-smooth scrollbar-none pb-4 pt-1 w-full px-4 md:mx-0 md:px-0"
-//         >
-//           {filteredRooms.map((room) => (
-//             <div
-//               key={room.id}
-//               className="w-[290px] sm:w-[340px] md:w-[360px] shrink-0 snap-start"
-//             >
-//               <RoomCard room={room} />
-//             </div>
-//           ))}
-//         </div>
-//       </div>
-//     </section>
-//   );
-// }

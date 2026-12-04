@@ -38,6 +38,8 @@ const GALLERY_SLIDES = [
   },
 ];
 
+const GALLERY_INTERVAL_MS = 4500;
+
 export function HotelOverview() {
   const [activeSlide, setActiveSlide] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
@@ -45,10 +47,10 @@ export function HotelOverview() {
   useEffect(() => {
     if (isPaused) return;
     const timer = setInterval(() => {
-      setActiveSlide((prev) => (prev + 1) % GALLERY_SLIDES.length);
-    }, 4500);
+      setActiveSlide((s) => (s + 1) % GALLERY_SLIDES.length);
+    }, GALLERY_INTERVAL_MS);
     return () => clearInterval(timer);
-  }, [isPaused]);
+  }, [isPaused, activeSlide]);
   const stats = [
     { value: "48", label: "Luxury Rooms & Villas" },
     { value: "3", label: "Private Infinity Pools" },
@@ -91,6 +93,16 @@ export function HotelOverview() {
 
   return (
     <section className="w-full max-w-[1400px] mx-auto py-16 md:py-24 px-4 select-none">
+      <style jsx>{`
+        @keyframes hosGalleryProgress {
+          from {
+            transform: scaleX(0);
+          }
+          to {
+            transform: scaleX(1);
+          }
+        }
+      `}</style>
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-center">
         
         {/* Left Column — Content, Stats & Interactive Amenities Grid */}
@@ -203,13 +215,39 @@ export function HotelOverview() {
               </button>
             </div>
 
-            <div className="absolute bottom-4 left-4 right-4 text-white">
-              <p className="font-serif text-xl leading-tight">
-                {GALLERY_SLIDES[activeSlide].title}
-              </p>
-              <p className="text-xs text-white/85 mt-0.5">
-                {GALLERY_SLIDES[activeSlide].caption}
-              </p>
+            <div className="absolute bottom-4 left-4 right-4 text-white space-y-2.5">
+              <div>
+                <p className="font-serif text-xl leading-tight">
+                  {GALLERY_SLIDES[activeSlide].title}
+                </p>
+                <p className="text-xs text-white/85 mt-0.5">
+                  {GALLERY_SLIDES[activeSlide].caption}
+                </p>
+              </div>
+              <div className="flex items-center gap-1.5">
+                {GALLERY_SLIDES.map((slide, idx) => (
+                  <button
+                    key={slide.src}
+                    type="button"
+                    aria-label={`Jump to gallery slide ${idx + 1}: ${slide.title}`}
+                    onClick={() => setActiveSlide(idx)}
+                    className="flex-1 h-1 rounded-full bg-white/30 overflow-hidden cursor-pointer"
+                  >
+                    {idx < activeSlide ? (
+                      <div className="h-full w-full bg-white rounded-full" />
+                    ) : idx === activeSlide ? (
+                      <div
+                        key={`overview-bar-${activeSlide}`}
+                        className="h-full w-full bg-white rounded-full origin-left"
+                        style={{
+                          animation: `hosGalleryProgress ${GALLERY_INTERVAL_MS}ms linear forwards`,
+                          animationPlayState: isPaused ? "paused" : "running",
+                        }}
+                      />
+                    ) : null}
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
 

@@ -351,8 +351,48 @@ export async function createBookingTransaction(
 
     await directus.request(createItems("reservation_items_hos", itemsToCreate));
 
-    // 6. --- CONNECT TO THE PAYMONGO SESSION GATEWAY ---
     const roomNamesDisplay: string = roomNamesList.join(", ");
+
+    if (validatedData.requestAirportPickup) {
+      try {
+        await directus.request(
+          createItem("transport_bookings_hos", {
+            booking_code: `TRN-WEB-${reservation.id}`,
+            reservation_id: `RES-${reservation.id}`,
+            guest_name: `${validatedData.firstName} ${validatedData.lastName}`,
+            room: roomNamesDisplay || "Pending Room Assignment",
+            folio_id: null,
+            service_type: "Airport Pickup",
+            flight_no: validatedData.flightNumber?.trim() || "TBD",
+            flight_status: "On Time",
+            date: details.checkin,
+            pickup_time: validatedData.pickupTime || "14:00",
+            duration_mins: 45,
+            pax: Math.max(1, Number(details.adults ?? 2) + Number(details.children ?? 0)),
+            pickup_location: validatedData.airportTerminal || "NAIA Terminal 3",
+            dropoff_location: "Manila Bayfront Hotel, Pasay City",
+            vehicle_id: "",
+            driver_id: "",
+            rate: 2500,
+            status: "Requested",
+            billed: 0,
+            billing_ref: null,
+            audit_log: [
+              {
+                timestamp: new Date().toISOString(),
+                actor: "Guest Web Booking",
+                action: "Requested NAIA Pickup",
+                detail: `Queued from online booking #${reservation.id} (${validatedData.airportTerminal || "NAIA Terminal 3"})`,
+              },
+            ],
+          })
+        );
+      } catch (trnErr) {
+        console.warn("Non-blocking transport concierge queue error:", trnErr);
+      }
+    }
+
+    // 6. --- CONNECT TO THE PAYMONGO SESSION GATEWAY ---
 
     const paymentSession = await initiatePaymentSession({
       amount: trueNumericTotal,

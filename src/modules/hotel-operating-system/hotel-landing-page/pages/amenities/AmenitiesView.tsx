@@ -1,35 +1,73 @@
 "use client";
 
+import { useState } from "react";
 import { AmenityPostRow } from "./AmenityPostRow";
 import { amenities } from "../../data/amenitiesData";
+import type { AmenityCategory } from "../../types/types";
+
+type FilterCategory = "all" | AmenityCategory;
+
+const CATEGORY_TABS: Array<{ id: FilterCategory; label: string }> = [
+  { id: "all", label: "All Spaces" },
+  { id: "leisure", label: "Leisure & Pool" },
+  { id: "wellness", label: "Wellness & Spa" },
+  { id: "culinary", label: "Culinary & Cellar" },
+  { id: "services", label: "Concierge & Transfers" },
+];
 
 export function AmenitiesView() {
+  const [activeCategory, setActiveCategory] = useState<FilterCategory>("all");
+
+  const filteredAmenities =
+    activeCategory === "all"
+      ? amenities
+      : amenities.filter((item) => item.category === activeCategory);
+
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 text-zinc-900 pb-20">
-      
       {/* Editorial Magazine Header Section */}
-      <div className="mb-12 pb-6 border-b border-zinc-200">
+      <div className="mb-8 pb-6 border-b border-zinc-200 flex flex-col md:flex-row md:items-end justify-between gap-4">
         <div className="space-y-1.5 text-left max-w-2xl">
-          <span className="text-[9px] sm:text-[10px] font-bold uppercase tracking-[0.2em] text-zinc-400 block">
-            Resort Inclusions & Services
+          <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-zinc-600 block">
+            Manila Bayfront Inclusions &amp; Services
           </span>
           <h1 className="text-3xl sm:text-4xl md:text-5xl font-serif font-normal tracking-tight text-zinc-950">
-            Spaces designed for <span className="italic font-light text-zinc-600">absolute elevation</span>
+            Spaces designed for{" "}
+            <span className="italic font-light text-zinc-600">
+              absolute elevation
+            </span>
           </h1>
         </div>
+        <div className="text-[11px] font-bold uppercase tracking-wider text-zinc-600 bg-zinc-50 border border-zinc-200 px-3 py-1.5 w-fit">
+          {filteredAmenities.length}{" "}
+          {filteredAmenities.length === 1 ? "Space" : "Spaces"} Available
+        </div>
+      </div>
+
+      {/* Category Filter Tabs */}
+      <div className="flex flex-wrap items-center gap-2 mb-4">
+        {CATEGORY_TABS.map((tab) => (
+          <button
+            key={tab.id}
+            type="button"
+            onClick={() => setActiveCategory(tab.id)}
+            className={`px-4 py-2 rounded-sm text-[11px] font-bold uppercase tracking-wider transition-all cursor-pointer border ${
+              activeCategory === tab.id
+                ? "bg-zinc-950 text-white border-zinc-950"
+                : "bg-white hover:bg-zinc-50 text-zinc-700 border-zinc-200"
+            }`}
+          >
+            {tab.label}
+          </button>
+        ))}
       </div>
 
       {/* Sequential Long-form Editorial Feed */}
       <div className="space-y-4 divide-y divide-zinc-100 animate-fade-in">
-        {amenities.map((amenity, index) => (
-          <AmenityPostRow 
-            key={amenity.id}
-            amenity={amenity}
-            index={index}
-          />
+        {filteredAmenities.map((amenity, index) => (
+          <AmenityPostRow key={amenity.id} amenity={amenity} index={index} />
         ))}
       </div>
-
     </div>
   );
 }

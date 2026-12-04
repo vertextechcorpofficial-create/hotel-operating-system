@@ -268,9 +268,9 @@ function BookingViewInner({ rooms }: { rooms: RoomData[] }) {
       <div className="mb-12 border-b border-zinc-200 pb-8">
         <Link 
           href={`/hotel-landing-page/rooms?${searchParams.toString()}`} 
-          className="inline-flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.15em] text-zinc-400 hover:text-zinc-900 transition-colors mb-5 group"
+          className="inline-flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.15em] text-zinc-600 hover:text-zinc-950 transition-colors mb-5 group"
         >
-          <ArrowLeft size={12} className="group-hover:-translate-x-0.5 transition-transform text-zinc-400 group-hover:text-zinc-900" />
+          <ArrowLeft size={12} className="group-hover:-translate-x-0.5 transition-transform text-zinc-600 group-hover:text-zinc-950" />
           Back to Selection Catalog
         </Link>
         <h1 className="text-3xl md:text-4xl font-serif tracking-tight text-zinc-900 font-normal">
@@ -297,7 +297,11 @@ function BookingViewInner({ rooms }: { rooms: RoomData[] }) {
       )}
 
       <form onSubmit={handleSubmit(onBookingExecute)} className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-start">
-        <BookingFormFields register={register} errors={errors} />
+        <BookingFormFields
+          register={register}
+          errors={errors}
+          requestAirportPickup={Boolean(watch("requestAirportPickup"))}
+        />
 
         <BookingSummaryCard 
           matchedRooms={matchedRooms}

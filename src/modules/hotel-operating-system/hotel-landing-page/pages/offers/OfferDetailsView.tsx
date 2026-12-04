@@ -66,7 +66,7 @@ function OfferDetailsViewInner() {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 text-zinc-900 pb-10">
         <button 
           onClick={handleClearSelection}
-          className="inline-flex items-center gap-2 text-[10px] font-bold uppercase tracking-wider text-zinc-400 hover:text-zinc-900 transition-colors mb-6 sm:mb-8 group"
+          className="inline-flex items-center gap-2 text-[10px] font-bold uppercase tracking-wider text-zinc-600 hover:text-zinc-900 transition-colors mb-6 sm:mb-8 group"
         >
           <ArrowLeft size={12} strokeWidth={2.5} className="group-hover:-translate-x-0.5 transition-transform" />
           Back to All Promotional Offers
@@ -82,16 +82,16 @@ function OfferDetailsViewInner() {
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 lg:gap-12 items-start">
           <div className="lg:col-span-2 space-y-8 sm:space-y-10 order-2 lg:order-1">
             <div className="space-y-3">
-              <h3 className="text-xs font-bold uppercase tracking-[0.15em] text-zinc-400 flex items-center gap-2">
+              <h2 className="text-xs font-bold uppercase tracking-[0.15em] text-zinc-600 flex items-center gap-2">
                 <Tag size={12} /> Campaign Profile
-              </h3>
-              <p className="text-zinc-500 font-light leading-relaxed text-sm tracking-wide">
+              </h2>
+              <p className="text-zinc-600 font-light leading-relaxed text-sm tracking-wide">
                 {currentOffer.description}
               </p>
             </div>
 
             <div className="space-y-4">
-              <h3 className="text-xs font-bold uppercase tracking-[0.15em] text-zinc-900">Included Stay Privileges</h3>
+              <h2 className="text-xs font-bold uppercase tracking-[0.15em] text-zinc-900">Included Stay Privileges</h2>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 {currentOffer.inclusions.map((inclusion, idx) => (
                   <div key={idx} className="flex items-start gap-3 bg-white p-4 border border-zinc-200 rounded-none text-xs text-zinc-700">
@@ -103,12 +103,12 @@ function OfferDetailsViewInner() {
             </div>
 
             <div className="space-y-4 pt-4 border-t border-zinc-100">
-              <h3 className="text-xs font-bold uppercase tracking-[0.15em] text-zinc-900 flex items-center gap-1.5">
-                <Info size={13} className="text-zinc-400" /> Terms & Structural Regulations
-              </h3>
+              <h2 className="text-xs font-bold uppercase tracking-[0.15em] text-zinc-900 flex items-center gap-1.5">
+                <Info size={13} className="text-zinc-500" /> Terms &amp; Structural Regulations
+              </h2>
               <ul className="space-y-2.5 list-none pl-0">
                 {currentOffer.terms.map((term, idx) => (
-                  <li key={idx} className="text-zinc-400 font-light text-xs tracking-wide flex gap-2 items-baseline">
+                  <li key={idx} className="text-zinc-600 font-light text-xs tracking-wide flex gap-2 items-baseline">
                     <span className="text-zinc-900 font-bold select-none">·</span>
                     <span>{term}</span>
                   </li>
@@ -137,7 +137,7 @@ function OfferDetailsViewInner() {
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 text-zinc-900 pb-12">
       <div className="mb-8 sm:mb-10 space-y-1.5 text-left">
-        <span className="text-[9px] sm:text-[10px] font-bold uppercase tracking-[0.2em] text-zinc-400 block">
+        <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-zinc-600 block">
           Current Active Campaigns
         </span>
         <h1 className="text-2xl sm:text-3xl md:text-4xl font-serif font-normal tracking-tight text-zinc-950">

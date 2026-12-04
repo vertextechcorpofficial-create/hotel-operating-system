@@ -1,6 +1,7 @@
 "use client";
 
-import { Clock, MapPin, CheckCircle2, ShieldAlert } from "lucide-react";
+import Link from "next/link";
+import { Clock, MapPin, CheckCircle2, ShieldAlert, ArrowRight } from "lucide-react";
 import { AmenityData } from "../../types/types";
 
 interface AmenityPostRowProps {
@@ -43,12 +44,12 @@ export function AmenityPostRow({ amenity, index }: AmenityPostRowProps) {
           <h2 className="text-2xl sm:text-3xl font-serif font-normal text-zinc-950 tracking-tight leading-tight">
             {amenity.title}
           </h2>
-          <p className="text-zinc-400 font-serif italic text-xs tracking-wide">
+          <p className="text-zinc-600 font-serif italic text-xs tracking-wide">
             {amenity.subtitle}
           </p>
         </div>
 
-        <p className="text-zinc-500 font-light leading-relaxed text-sm tracking-wide">
+        <p className="text-zinc-600 font-light leading-relaxed text-sm tracking-wide">
           {amenity.description}
         </p>
 
@@ -80,10 +81,10 @@ export function AmenityPostRow({ amenity, index }: AmenityPostRowProps) {
 
         {/* Access Guidelines Accordion Footer */}
         <div className="pt-4 border-t border-zinc-100 space-y-1.5">
-          <h5 className="text-[9px] font-bold uppercase tracking-wider text-zinc-400 flex items-center gap-1.5">
-            <ShieldAlert size={12} className="text-zinc-400" /> Ground Regulations
+          <h5 className="text-[10px] font-bold uppercase tracking-wider text-zinc-600 flex items-center gap-1.5">
+            <ShieldAlert size={12} className="text-zinc-500" /> Ground Regulations
           </h5>
-          <ul className="space-y-1 list-none pl-0 text-[11px] text-zinc-400 font-light tracking-wide">
+          <ul className="space-y-1 list-none pl-0 text-[11px] text-zinc-600 font-light tracking-wide">
             {amenity.guidelines.slice(0, 2).map((policy, idx) => (
               <li key={idx} className="flex gap-1.5 items-baseline">
                 <span className="text-zinc-950 font-bold select-none">·</span>
@@ -91,6 +92,22 @@ export function AmenityPostRow({ amenity, index }: AmenityPostRowProps) {
               </li>
             ))}
           </ul>
+        </div>
+
+        <div className="pt-2 flex flex-wrap items-center gap-3">
+          <Link
+            href="/hotel-landing-page/contact"
+            className="inline-flex items-center gap-2 bg-zinc-950 hover:bg-zinc-800 text-white text-[11px] font-bold uppercase tracking-wider px-4 py-2.5 rounded-sm transition-colors"
+          >
+            Inquire / Reserve Access
+            <ArrowRight size={13} />
+          </Link>
+          <Link
+            href="/hotel-landing-page/rooms"
+            className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-zinc-700 hover:text-zinc-950 border border-zinc-200 hover:border-zinc-400 px-4 py-2.5 rounded-sm transition-colors"
+          >
+            Browse Suites
+          </Link>
         </div>
       </div>
 

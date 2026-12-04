@@ -4,13 +4,13 @@ export const offers: OfferCampaignData[] = [
   {
     id: "escape-50",
     code: "ESCAPE50",
-    title: "Get Extra Discount at Azure Oasis Hotel",
+    title: "Get Extra Discount at Manila Bayfront",
     subtitle: "Experience uncompromised luxury with a curated premium rate reduction.",
     badge: "Limited Campaign",
     discountValue: 50,
     discountType: "percentage",
     discountSubtext: "OFF SELECTIONS",
-    description: "Designed precisely for guests prioritizing absolute serenity. Secure immediate entry allocations into our premium suites, overwater spaces, and beachfront villas with full spatial privileges at half the standard seasonal commitment rate.",
+    description: "Designed precisely for guests prioritizing bayfront serenity. Secure immediate entry allocations into our premium bayfront suites and private pool villas at half the standard seasonal rate.",
     validFrom: "2026-12-01",
     validUntil: "2026-12-31",
     expirationDate: "2027-03-31",
@@ -43,7 +43,7 @@ export const offers: OfferCampaignData[] = [
     expirationDate: "2027-04-30",
     inclusions: [
       "24/7 Dedicated butler allocation link",
-      "All-inclusive private airfield transfer logistics",
+      "All-inclusive private NAIA airport transfer logistics",
       "Premium spa facility allocations unlocked fully",
       "Complementary vintage reserves menu tier access"
     ],

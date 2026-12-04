@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import {
   Instagram,
   Twitter,
@@ -12,7 +13,7 @@ import {
 import { toast } from "sonner";
 
 export function Footer() {
-  const brandText = "Your Brand Name Here";
+  const brandText = "MANILA BAYFRONT";
   const charCount = brandText.length || 5;
   const [email, setEmail] = useState("");
   const [subscribedMsg, setSubscribedMsg] = useState<string | null>(null);
@@ -43,18 +44,16 @@ export function Footer() {
           <div className="md:col-span-5 flex flex-col gap-4">
             <Link
               href="/hotel-landing-page/home"
-              className="flex items-center gap-2.5 w-fit"
+              className="inline-flex items-center gap-3 w-fit"
             >
-              <svg
-                className="w-[22px] h-[22px] text-white fill-current"
-                viewBox="0 0 24 24"
-                xmlns="http://www.w3.org/2000/svg"
-              >
-                <path d="M18 2H6c-1.1 0-2 .9-2 2v4c0 2.2 1.8 4 4 4s4-1.8 4-4V4h4v4c0 2.2 1.8 4 4 4s4-1.8 4-4V4c0-1.1-.9-2-2-2zm-6 10c-2.2 0-4 1.8-4 4v4c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2v-4c0-2.2-1.8-4-4-4h-4zm2 8h-4v-4c0-1.1.9-2 2-2s2 .9 2 2v4z" />
-              </svg>
-              <span className="text-xl font-bold tracking-tight">
-                Brand
-              </span>
+              <Image
+                src="/images/hotel/manila-bayfront-logo.jpg"
+                alt="Manila Bayfront Hotel & Resort"
+                width={200}
+                height={112}
+                unoptimized
+                className="h-24 w-auto rounded-xl border border-[#D4AF37]/25 object-cover"
+              />
             </Link>
             <p className="text-[13px] text-[#aaaaaa] leading-relaxed max-w-[300px]">
               Curated luxury rooms, wellness amenities, and seamless concierge
@@ -220,7 +219,7 @@ export function Footer() {
         {/* 2. Legal Row Area */}
         <div className="pt-6 pb-4 flex flex-col gap-4 sm:flex-row justify-between items-center text-[13px] text-zinc-400 relative z-20">
           <span className="text-center sm:text-left">
-            &copy; 2026 Brand. All rights reserved.
+            &copy; 2026 Manila Bayfront. All rights reserved.
           </span>
           <div className="flex items-center gap-6">
             <Link

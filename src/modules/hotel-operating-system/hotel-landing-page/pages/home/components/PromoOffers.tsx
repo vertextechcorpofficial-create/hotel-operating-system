@@ -32,12 +32,17 @@ export function PromoOffers() {
     <section className="w-full max-w-[1400px] mx-auto py-16 md:py-20 px-4">
       {/* Header Action Row */}
       <div className="flex justify-between items-center mb-8">
-        <h2 className="text-[24px] md:text-3xl font-normal tracking-tight">
-          Get promo for a <span className="font-serif italic font-normal">cheaper price</span>
-        </h2>
+        <div>
+          <span className="text-[11px] font-bold text-[#B8891E] tracking-[0.22em] uppercase">
+            Seasonal Privileges
+          </span>
+          <h2 className="font-serif text-3xl md:text-4xl font-normal tracking-tight text-[#1C1A17] mt-1">
+            Exclusive Bayfront <span className="italic">Offers</span>
+          </h2>
+        </div>
         <Link
           href="/hotel-landing-page/offers"
-          className="flex items-center gap-2 bg-zinc-900 text-white text-[14px] font-medium px-5 py-2.5 rounded-md hover:bg-black transition-all duration-200 group shrink-0"
+          className="flex items-center gap-2 bg-[#1C1A17] text-white border border-[#D4AF37]/40 text-xs uppercase tracking-[0.16em] font-semibold px-5 py-2.5 rounded-xl hover:bg-[#C59B27] transition-all duration-200 group shrink-0"
         >
           See All
           <ArrowRight size={13} className="group-hover:translate-x-0.5 transition-transform" />

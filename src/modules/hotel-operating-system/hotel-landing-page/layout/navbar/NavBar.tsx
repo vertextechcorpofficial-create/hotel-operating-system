@@ -3,6 +3,7 @@
 import { useState, useEffect, type FormEvent } from "react";
 import { Search, Globe, Menu, X } from "lucide-react";
 import Link from "next/link";
+import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
 
 export function NavBar() {
@@ -34,14 +35,11 @@ export function NavBar() {
 
   useEffect(() => {
     const handleScroll = () => {
-      if (window.scrollY > 50) {
-        setIsScrolled(true);
-      } else {
-        setIsScrolled(false);
-      }
+      const next = window.scrollY > 50;
+      setIsScrolled((prev) => (prev === next ? prev : next));
     };
 
-    window.addEventListener("scroll", handleScroll);
+    window.addEventListener("scroll", handleScroll, { passive: true });
     return () => window.removeEventListener("scroll", handleScroll);
   }, []);
 
@@ -67,27 +65,28 @@ export function NavBar() {
           {/* Left Side: Logo + Desktop Links */}
           <div className="flex items-center gap-7">
             {/* Logo Wrapper */}
-            <Link href="/hotel-landing-page/home" className="flex items-center gap-2 cursor-pointer select-none shrink-0">
-              <svg
-                className={`w-[22px] h-[22px] fill-current transition-colors duration-300 ${
-                  isOpen ? "text-white lg:text-[#111111]" : "text-[#111111]"
-                }`}
-                viewBox="0 0 24 24"
-                xmlns="http://www.w3.org/2000/svg"
-              >
-                <path d="M18 2H6c-1.1 0-2 .9-2 2v4c0 2.2 1.8 4 4 4s4-1.8 4-4V4h4v4c0 2.2 1.8 4 4 4s4-1.8 4-4V4c0-1.1-.9-2-2-2zm-6 10c-2.2 0-4 1.8-4 4v4c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2v-4c0-2.2-1.8-4-4-4h-4zm2 8h-4v-4c0-1.1.9-2 2-2s2 .9 2 2v4z" />
-              </svg>
+            <Link href="/hotel-landing-page/home" className="flex items-center gap-2.5 cursor-pointer select-none shrink-0">
+              <span className="relative w-9 h-9 rounded-full overflow-hidden border border-[#D4AF37]/50 bg-[#1E1C19] shrink-0">
+                <Image
+                  src="/images/hotel/manila-bayfront-emblem.png"
+                  alt="Manila Bayfront crest"
+                  width={36}
+                  height={36}
+                  unoptimized
+                  className="w-full h-full object-cover"
+                />
+              </span>
               <span 
-                className={`text-lg font-bold tracking-[-0.2px] transition-colors duration-300 ${
-                  isOpen ? "text-white lg:text-[#111111]" : "text-[#111111]"
+                className={`font-serif text-lg font-semibold tracking-tight transition-colors duration-300 ${
+                  isOpen ? "text-white lg:text-[#1C1A17]" : "text-[#1C1A17]"
                 }`}
               >
-                Brand
+                Manila Bayfront
               </span>
             </Link>
 
             {/* Desktop Nav Links */}
-            <div className="hidden lg:flex items-center gap-[22px]">
+            <div className="hidden lg:flex items-center gap-6">
               {navLinks.map((link) => {
                 // Determine if link matches the current URL path string location exactly
                 const isActive = pathname === link.path;
@@ -95,10 +94,10 @@ export function NavBar() {
                   <Link
                     key={link.path}
                     href={link.path}
-                    className={`relative text-base font-normal py-1 leading-none tracking-[0.1px] transition-colors duration-300 ${
+                    className={`relative text-[13px] uppercase tracking-[0.14em] py-1 leading-none transition-colors duration-300 ${
                       isActive
-                        ? "text-[#111111] font-medium after:absolute after:-bottom-2 after:left-0 after:right-0 after:h-[1.5px] after:bg-[#111111] after:content-['']"
-                        : "text-neutral-600 hover:text-black"
+                        ? "text-[#1C1A17] font-semibold after:absolute after:-bottom-2 after:left-0 after:right-0 after:h-[1.5px] after:bg-[#C59B27] after:content-['']"
+                        : "text-[#1C1A17]/65 font-medium hover:text-[#1C1A17]"
                     }`}
                   >
                     {link.label}
@@ -108,48 +107,38 @@ export function NavBar() {
             </div>
           </div>
 
-          {/* Right Side: Search, Language, Actions & Mobile Menu Button */}
-          <div className="flex items-center gap-[18px]">
+          {/* Right Side: Search, Actions & Mobile Menu Button */}
+          <div className="flex items-center gap-3.5">
             {/* Search Bar */}
-            <form onSubmit={handleSearch} className="hidden md:flex w-[260px] h-[44px]">
+            <form onSubmit={handleSearch} className="hidden xl:flex w-[220px] h-[38px]">
               <div className="relative w-full h-full">
                 <input
                   type="search"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Search rooms..."
+                  placeholder="Search suites..."
                   aria-label="Search rooms"
-                  className="w-full h-full rounded-full border bg-neutral-100 border-neutral-200 text-black placeholder:text-neutral-400 focus:bg-neutral-200/50 pl-12 pr-6 text-sm font-extralight outline-none transition-all duration-300"
+                  className="w-full h-full rounded-full border bg-[#FAF8F5] border-[#D4AF37]/25 text-[#1C1A17] placeholder:text-[#1C1A17]/40 focus:bg-white focus:border-[#C59B27] pl-10 pr-4 text-xs outline-none transition-all duration-300"
                 />
                 <Search
-                  size={16}
-                  className="absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none text-neutral-400"
+                  size={14}
+                  className="absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none text-[#C59B27]"
                 />
               </div>
             </form>
 
-            <div className="hidden sm:flex items-center gap-[14px]">
-              <div className="hidden xl:flex items-center gap-1.5 select-none">
-                <Globe size={16} strokeWidth={1.8} className="text-neutral-700" />
-                <span className="text-sm text-neutral-700">EN</span>
-              </div>
-              <Link
-                href="/hotel-landing-page/availability"
-                className="rounded-[8px] px-3.5 py-2 text-sm font-semibold whitespace-nowrap border border-neutral-900 text-neutral-900 hover:bg-neutral-900 hover:text-white transition-colors"
-              >
-                Book Now
-              </Link>
+            <div className="hidden sm:flex items-center gap-3">
               <Link
                 href="/hotel-landing-page/login"
-                className="text-sm font-normal text-neutral-700 hover:text-black transition-colors whitespace-nowrap"
+                className="text-xs uppercase tracking-[0.14em] font-semibold text-[#1C1A17]/75 hover:text-[#1C1A17] transition-colors whitespace-nowrap px-2"
               >
-                Log In
+                Sign In
               </Link>
               <Link
-                href="/hotel-landing-page/signup"
-                className="rounded-[8px] px-4 py-2 text-sm font-semibold whitespace-nowrap bg-[#111111] text-white hover:bg-neutral-800 transition-colors"
+                href="/hotel-landing-page/availability"
+                className="rounded-xl px-4 py-2 text-xs uppercase tracking-[0.14em] font-semibold whitespace-nowrap bg-[#1C1A17] text-white border border-[#C59B27]/40 hover:bg-[#C59B27] hover:text-white transition-colors"
               >
-                Sign Up
+                Book Now
               </Link>
             </div>
 

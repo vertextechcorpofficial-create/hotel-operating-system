@@ -36,9 +36,9 @@ export function OfferCard({ offer, onSelect, dateRangeText }: OfferCardProps) {
       {/* Card Body & Call To Action */}
       <div className="relative z-10 space-y-4">
         <div className="space-y-1 max-w-[85%]">
-          <h3 className="text-sm font-serif font-light italic tracking-wide text-zinc-100 leading-snug line-clamp-2">
+          <h2 className="text-sm font-serif font-light italic tracking-wide text-zinc-100 leading-snug line-clamp-2">
             {offer.title}
-          </h3>
+          </h2>
           <div className="flex items-baseline gap-1.5 text-white">
             <span className="text-4xl sm:text-5xl font-bold font-sans tracking-tight">
               {offer.discountType === "percentage" ? `${offer.discountValue}%` : `$${offer.discountValue}`}

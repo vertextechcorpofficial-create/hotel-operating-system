@@ -41,20 +41,12 @@ interface AllRoomsGridProps {
 }
 
 type CapacityTier = "all" | "couple" | "family" | "group";
-type FeatureFilter = "all" | "king" | "queen_twin" | "balcony_pool";
 
 const CAPACITY_TIERS: Array<{ id: CapacityTier; label: string }> = [
   { id: "all", label: "All Party Sizes" },
   { id: "couple", label: "Solo / Couple (1–2)" },
   { id: "family", label: "Family (3–4)" },
   { id: "group", label: "Suites & Groups (5+)" },
-];
-
-const FEATURE_FILTERS: Array<{ id: FeatureFilter; label: string }> = [
-  { id: "all", label: "All Beds & Perks" },
-  { id: "king", label: "King Bed" },
-  { id: "queen_twin", label: "Queen / Twin" },
-  { id: "balcony_pool", label: "Balcony / Pool" },
 ];
 
 function AllRoomsGridInner({ initialRooms }: AllRoomsGridProps) {
@@ -64,7 +56,6 @@ function AllRoomsGridInner({ initialRooms }: AllRoomsGridProps) {
   const [rooms] = useState<RoomData[]>(initialRooms);
   const [activeCategory, setActiveCategory] = useState(searchParams.get("badge") || "All");
   const [capacityTier, setCapacityTier] = useState<CapacityTier>("all");
-  const [featureFilter, setFeatureFilter] = useState<FeatureFilter>("all");
   const [quickViewRoomId, setQuickViewRoomId] = useState<number | null>(null);
 
   const existingRoomIdsRaw =
@@ -145,20 +136,7 @@ function AllRoomsGridInner({ initialRooms }: AllRoomsGridProps) {
       (capacityTier === "family" && totalRoomCap >= 3 && totalRoomCap <= 4) ||
       (capacityTier === "group" && totalRoomCap >= 5);
 
-    const bedLower = (room.bed || "").toLowerCase();
-    const amenitiesLower = (room.amenities || []).join(" ").toLowerCase();
-    const nameLower = room.name.toLowerCase();
-    const matchFeature =
-      featureFilter === "all" ||
-      (featureFilter === "king" && bedLower.includes("king")) ||
-      (featureFilter === "queen_twin" &&
-        (bedLower.includes("queen") || bedLower.includes("twin"))) ||
-      (featureFilter === "balcony_pool" &&
-        (amenitiesLower.includes("balcony") ||
-          amenitiesLower.includes("pool") ||
-          nameLower.includes("pool")));
-
-    return matchCategory && matchSearch && matchCapacity && matchTier && matchFeature;
+    return matchCategory && matchSearch && matchCapacity && matchTier;
   });
 
   const quickViewIndex =
@@ -424,24 +402,6 @@ function AllRoomsGridInner({ initialRooms }: AllRoomsGridProps) {
             </button>
           ))}
         </div>
-      </div>
-
-      {/* Bed & Perk Filter Chips */}
-      <div className="flex flex-wrap items-center gap-2 -mt-6 mb-8">
-        {FEATURE_FILTERS.map((feat) => (
-          <button
-            key={feat.id}
-            type="button"
-            onClick={() => setFeatureFilter(feat.id)}
-            className={`px-3 py-1 rounded-full text-[11px] font-medium transition-all cursor-pointer border ${
-              featureFilter === feat.id
-                ? "bg-zinc-950 text-white border-zinc-950"
-                : "bg-white hover:bg-zinc-50 text-zinc-700 border-zinc-200"
-            }`}
-          >
-            {feat.label}
-          </button>
-        ))}
       </div>
 
       {/* Architectural Card Grid */}
