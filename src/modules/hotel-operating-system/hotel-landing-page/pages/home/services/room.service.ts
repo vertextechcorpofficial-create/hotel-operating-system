@@ -105,6 +105,7 @@ const ROOM_FALLBACKS_BY_NAME: Record<string, RoomFallback> = {
 
 const DEFAULT_ROOM_FALLBACK: RoomFallback = {
   sqm: "36 sqm",
+  image: "/images/hotel/manila-noble-suite.jpg",
   description:
     "Refined Manila Bayfront accommodation featuring plush bedding, contemporary Filipino timber accents, high-speed Wi-Fi, and 24/7 concierge support.",
   amenities: [
