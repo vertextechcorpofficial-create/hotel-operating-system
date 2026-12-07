@@ -23,18 +23,46 @@ export const dynamic = "force-dynamic";
 
 const createBlockSchema = z.object({
   role: z.enum(["Manager", "Supervisor", "Accounting"]).default("Manager"),
-  name: z.string().min(2).max(160),
+  name: z
+    .string()
+    .trim()
+    .min(2, "Group name must be at least 2 characters.")
+    .max(160, "Group name cannot exceed 160 characters."),
   status: z
     .enum(["Inquiry", "Tentative Hold", "Definite / Confirmed"])
     .default("Definite / Confirmed"),
-  allottedRooms: z.coerce.number().int().min(5).max(500),
-  negotiatedRate: z.coerce.number().min(500).max(500000),
-  roomTypeMix: z.string().min(1).max(160),
-  depositPaid: z.coerce.number().min(0).max(10000000),
-  arrivalDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-  departureDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-  cutoffDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-  routingRule: z.string().min(1).max(200),
+  allottedRooms: z.coerce
+    .number()
+    .int("Allotments must be a whole number.")
+    .min(5, "Allotments must be at least 5 rooms.")
+    .max(500, "Allotments cannot exceed 500 rooms."),
+  negotiatedRate: z.coerce
+    .number()
+    .min(500, "Rate / Night must be at least ₱500.")
+    .max(500000, "Rate / Night cannot exceed ₱500,000."),
+  roomTypeMix: z
+    .string()
+    .trim()
+    .min(1, "Room type mix is required.")
+    .max(160, "Room type mix cannot exceed 160 characters."),
+  depositPaid: z.coerce
+    .number()
+    .min(0, "Deposit cannot be negative.")
+    .max(10000000, "Deposit cannot exceed ₱10,000,000."),
+  arrivalDate: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "Arrival date must be YYYY-MM-DD."),
+  departureDate: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "Departure date must be YYYY-MM-DD."),
+  cutoffDate: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "Cutoff date must be YYYY-MM-DD."),
+  routingRule: z
+    .string()
+    .trim()
+    .min(1, "Folio split routing rule is required.")
+    .max(200, "Routing rule cannot exceed 200 characters."),
 });
 
 export async function GET() {
@@ -75,8 +103,17 @@ export async function POST(request: Request) {
 
   const parsed = createBlockSchema.safeParse(body);
   if (!parsed.success) {
+    const flat = parsed.error.flatten();
+    const fieldErrors: Record<string, string> = {};
+    for (const [key, msgs] of Object.entries(flat.fieldErrors)) {
+      if (msgs && msgs.length > 0) fieldErrors[key] = msgs[0];
+    }
+    const firstMsg =
+      Object.values(fieldErrors)[0] ||
+      flat.formErrors[0] ||
+      "Validation failed.";
     return NextResponse.json(
-      { error: "Validation failed.", details: parsed.error.flatten() },
+      { error: firstMsg, fieldErrors, details: flat },
       { status: 400 }
     );
   }
@@ -94,7 +131,20 @@ export async function POST(request: Request) {
 
   if (input.arrivalDate >= input.departureDate) {
     return NextResponse.json(
-      { error: "Departure date must be after arrival date." },
+      {
+        error: "Departure date must be after arrival date.",
+        fieldErrors: { departureDate: "Departure date must be after arrival date." },
+      },
+      { status: 400 }
+    );
+  }
+
+  if (input.cutoffDate >= input.arrivalDate) {
+    return NextResponse.json(
+      {
+        error: "Cutoff date must be before arrival date.",
+        fieldErrors: { cutoffDate: "Cutoff date must be before arrival date." },
+      },
       { status: 400 }
     );
   }

@@ -194,7 +194,9 @@ export interface NewGroupBlockPayload {
 interface NewGroupBlockModalProps {
   submitting: boolean;
   onClose: () => void;
-  onSubmit: (payload: NewGroupBlockPayload) => Promise<void>;
+  onSubmit: (
+    payload: NewGroupBlockPayload
+  ) => Promise<{ ok: boolean; error?: string; fieldErrors?: Record<string, string> }>;
 }
 
 export function NewGroupBlockModal({
@@ -222,30 +224,89 @@ export function NewGroupBlockModal({
   const [routingRule, setRoutingRule] = useState(
     "Room & Tax → Master Folio | Incidentals → Individual Folio"
   );
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+
+  const clearFieldError = (field: string) => {
+    setFieldErrors((prev) => {
+      if (!prev[field]) return prev;
+      const next = { ...prev };
+      delete next[field];
+      return next;
+    });
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (arrivalDate >= departureDate) {
-      toast.error("Departure date must be after arrival date.");
+    const nextErrors: Record<string, string> = {};
+
+    const trimmedName = name.trim();
+    if (trimmedName.length < 2) {
+      nextErrors.name = "Group name must be at least 2 characters.";
+    } else if (trimmedName.length > 160) {
+      nextErrors.name = "Group name cannot exceed 160 characters.";
+    }
+
+    const roomsNum = allottedRooms === "" ? NaN : Number(allottedRooms);
+    if (!Number.isInteger(roomsNum) || roomsNum < 5 || roomsNum > 500) {
+      nextErrors.allottedRooms = "Allotments must be between 5 and 500 rooms.";
+    }
+
+    const rateNum = negotiatedRate === "" ? NaN : Number(negotiatedRate);
+    if (!Number.isFinite(rateNum) || rateNum < 500 || rateNum > 500000) {
+      nextErrors.negotiatedRate = "Rate / Night must be between ₱500 and ₱500,000.";
+    }
+
+    if (!roomTypeMix.trim()) {
+      nextErrors.roomTypeMix = "Room type mix is required.";
+    }
+
+    const depositNum = depositPaid === "" ? 0 : Number(depositPaid);
+    if (!Number.isFinite(depositNum) || depositNum < 0 || depositNum > 10000000) {
+      nextErrors.depositPaid = "Deposit must be between ₱0 and ₱10,000,000.";
+    }
+
+    if (!arrivalDate) {
+      nextErrors.arrivalDate = "Arrival date is required.";
+    }
+    if (!departureDate) {
+      nextErrors.departureDate = "Departure date is required.";
+    } else if (arrivalDate && arrivalDate >= departureDate) {
+      nextErrors.departureDate = "Departure date must be after arrival date.";
+    }
+
+    if (!cutoffDate) {
+      nextErrors.cutoffDate = "Cutoff date is required.";
+    } else if (arrivalDate && cutoffDate >= arrivalDate) {
+      nextErrors.cutoffDate = "Cutoff date must be before arrival date.";
+    }
+
+    if (Object.keys(nextErrors).length > 0) {
+      setFieldErrors(nextErrors);
+      toast.error(Object.values(nextErrors)[0]);
       return;
     }
-    await onSubmit({
-      name: name.trim(),
+
+    setFieldErrors({});
+    const res = await onSubmit({
+      name: trimmedName,
       status,
-      allottedRooms: Math.max(5, Number(allottedRooms) || 5),
-      negotiatedRate: Math.max(1500, Number(negotiatedRate) || 1500),
+      allottedRooms: roomsNum,
+      negotiatedRate: rateNum,
       roomTypeMix: roomTypeMix.trim(),
-      depositPaid: Math.max(0, Number(depositPaid) || 0),
+      depositPaid: depositNum,
       arrivalDate,
       departureDate,
       cutoffDate,
       routingRule,
     });
+    if (!res.ok && res.fieldErrors) {
+      setFieldErrors(res.fieldErrors);
+    }
   };
 
   return (
     <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4">
-      <div className="bg-card text-card-foreground rounded-2xl border border-border shadow-xl max-w-lg w-full p-6 space-y-4">
+      <div className="bg-card text-card-foreground rounded-2xl border border-border shadow-xl max-w-lg w-full p-6 space-y-4 max-h-[90vh] overflow-y-auto">
         <div className="flex items-center justify-between pb-3 border-b border-border">
           <h3 className="text-base font-bold text-foreground">
             Create New Group Block
@@ -259,7 +320,7 @@ export function NewGroupBlockModal({
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-3 text-xs">
+        <form onSubmit={handleSubmit} noValidate className="space-y-3 text-xs">
           <div>
             <label className="block font-semibold text-foreground mb-1">
               Group / Organization Name *
@@ -268,10 +329,20 @@ export function NewGroupBlockModal({
               type="text"
               required
               value={name}
-              onChange={(e) => setName(e.target.value)}
+              onChange={(e) => {
+                setName(e.target.value);
+                clearFieldError("name");
+              }}
               placeholder="e.g. Northern Luzon Medical Summit 2026"
-              className="w-full rounded-lg border border-border bg-background text-foreground px-3 py-2 focus:outline-none focus:border-[#1a68ff] dark:[&>option]:bg-card dark:[&>option]:text-foreground"
+              className={`w-full rounded-lg border bg-background text-foreground px-3 py-2 focus:outline-none focus:border-[#1a68ff] ${
+                fieldErrors.name ? "border-red-500" : "border-border"
+              }`}
             />
+            {fieldErrors.name ? (
+              <p className="mt-1 text-[11px] text-red-600 dark:text-red-400">
+                {fieldErrors.name}
+              </p>
+            ) : null}
           </div>
 
           <div className="grid grid-cols-3 gap-3">
@@ -300,19 +371,29 @@ export function NewGroupBlockModal({
             </div>
             <div>
               <label className="block font-semibold text-foreground mb-1">
-                Allotments (5–50+) *
+                Allotments (5–500) *
               </label>
               <input
                 type="number"
                 min={5}
-                max={100}
+                max={500}
                 required
                 value={allottedRooms}
-                onChange={(e) =>
-                  setAllottedRooms(e.target.value === "" ? "" : Number(e.target.value))
-                }
-                className="w-full rounded-lg border border-border bg-background text-foreground px-3 py-2 focus:outline-none focus:border-[#1a68ff] dark:[&>option]:bg-card dark:[&>option]:text-foreground"
+                onChange={(e) => {
+                  setAllottedRooms(
+                    e.target.value === "" ? "" : Number(e.target.value)
+                  );
+                  clearFieldError("allottedRooms");
+                }}
+                className={`w-full rounded-lg border bg-background text-foreground px-3 py-2 focus:outline-none focus:border-[#1a68ff] ${
+                  fieldErrors.allottedRooms ? "border-red-500" : "border-border"
+                }`}
               />
+              {fieldErrors.allottedRooms ? (
+                <p className="mt-1 text-[11px] text-red-600 dark:text-red-400">
+                  {fieldErrors.allottedRooms}
+                </p>
+              ) : null}
             </div>
             <div>
               <label className="block font-semibold text-foreground mb-1">
@@ -320,14 +401,29 @@ export function NewGroupBlockModal({
               </label>
               <input
                 type="number"
-                min={1500}
+                min={500}
+                max={500000}
                 required
                 value={negotiatedRate}
-                onChange={(e) =>
-                  setNegotiatedRate(e.target.value === "" ? "" : Number(e.target.value))
-                }
-                className="w-full rounded-lg border border-border bg-background text-foreground px-3 py-2 focus:outline-none focus:border-[#1a68ff] dark:[&>option]:bg-card dark:[&>option]:text-foreground"
+                onChange={(e) => {
+                  setNegotiatedRate(
+                    e.target.value === "" ? "" : Number(e.target.value)
+                  );
+                  clearFieldError("negotiatedRate");
+                }}
+                className={`w-full rounded-lg border bg-background text-foreground px-3 py-2 focus:outline-none focus:border-[#1a68ff] ${
+                  fieldErrors.negotiatedRate ? "border-red-500" : "border-border"
+                }`}
               />
+              {fieldErrors.negotiatedRate ? (
+                <p className="mt-1 text-[11px] text-red-600 dark:text-red-400">
+                  {fieldErrors.negotiatedRate}
+                </p>
+              ) : (
+                <p className="mt-1 text-[10px] text-muted-foreground">
+                  ₱500 – ₱500,000
+                </p>
+              )}
             </div>
           </div>
 
@@ -340,9 +436,19 @@ export function NewGroupBlockModal({
                 type="text"
                 required
                 value={roomTypeMix}
-                onChange={(e) => setRoomTypeMix(e.target.value)}
-                className="w-full rounded-lg border border-border bg-background text-foreground px-3 py-2 focus:outline-none focus:border-[#1a68ff] dark:[&>option]:bg-card dark:[&>option]:text-foreground"
+                onChange={(e) => {
+                  setRoomTypeMix(e.target.value);
+                  clearFieldError("roomTypeMix");
+                }}
+                className={`w-full rounded-lg border bg-background text-foreground px-3 py-2 focus:outline-none focus:border-[#1a68ff] ${
+                  fieldErrors.roomTypeMix ? "border-red-500" : "border-border"
+                }`}
               />
+              {fieldErrors.roomTypeMix ? (
+                <p className="mt-1 text-[11px] text-red-600 dark:text-red-400">
+                  {fieldErrors.roomTypeMix}
+                </p>
+              ) : null}
             </div>
             <div>
               <label className="block font-semibold text-foreground mb-1">
@@ -351,13 +457,28 @@ export function NewGroupBlockModal({
               <input
                 type="number"
                 min={0}
+                max={10000000}
                 required
                 value={depositPaid}
-                onChange={(e) =>
-                  setDepositPaid(e.target.value === "" ? "" : Number(e.target.value))
-                }
-                className="w-full rounded-lg border border-border bg-background text-foreground px-3 py-2 focus:outline-none focus:border-[#1a68ff] dark:[&>option]:bg-card dark:[&>option]:text-foreground"
+                onChange={(e) => {
+                  setDepositPaid(
+                    e.target.value === "" ? "" : Number(e.target.value)
+                  );
+                  clearFieldError("depositPaid");
+                }}
+                className={`w-full rounded-lg border bg-background text-foreground px-3 py-2 focus:outline-none focus:border-[#1a68ff] ${
+                  fieldErrors.depositPaid ? "border-red-500" : "border-border"
+                }`}
               />
+              {fieldErrors.depositPaid ? (
+                <p className="mt-1 text-[11px] text-red-600 dark:text-red-400">
+                  {fieldErrors.depositPaid}
+                </p>
+              ) : (
+                <p className="mt-1 text-[10px] text-muted-foreground">
+                  Max ₱10,000,000
+                </p>
+              )}
             </div>
           </div>
 
@@ -370,9 +491,21 @@ export function NewGroupBlockModal({
                 type="date"
                 required
                 value={arrivalDate}
-                onChange={(e) => setArrivalDate(e.target.value)}
-                className="w-full rounded-lg border border-border bg-background text-foreground px-2.5 py-2 focus:outline-none focus:border-[#1a68ff] dark:[&>option]:bg-card dark:[&>option]:text-foreground"
+                onChange={(e) => {
+                  setArrivalDate(e.target.value);
+                  clearFieldError("arrivalDate");
+                  clearFieldError("departureDate");
+                  clearFieldError("cutoffDate");
+                }}
+                className={`w-full rounded-lg border bg-background text-foreground px-2.5 py-2 focus:outline-none focus:border-[#1a68ff] ${
+                  fieldErrors.arrivalDate ? "border-red-500" : "border-border"
+                }`}
               />
+              {fieldErrors.arrivalDate ? (
+                <p className="mt-1 text-[11px] text-red-600 dark:text-red-400">
+                  {fieldErrors.arrivalDate}
+                </p>
+              ) : null}
             </div>
             <div>
               <label className="block font-semibold text-foreground mb-1">
@@ -382,9 +515,19 @@ export function NewGroupBlockModal({
                 type="date"
                 required
                 value={departureDate}
-                onChange={(e) => setDepartureDate(e.target.value)}
-                className="w-full rounded-lg border border-border bg-background text-foreground px-2.5 py-2 focus:outline-none focus:border-[#1a68ff] dark:[&>option]:bg-card dark:[&>option]:text-foreground"
+                onChange={(e) => {
+                  setDepartureDate(e.target.value);
+                  clearFieldError("departureDate");
+                }}
+                className={`w-full rounded-lg border bg-background text-foreground px-2.5 py-2 focus:outline-none focus:border-[#1a68ff] ${
+                  fieldErrors.departureDate ? "border-red-500" : "border-border"
+                }`}
               />
+              {fieldErrors.departureDate ? (
+                <p className="mt-1 text-[11px] text-red-600 dark:text-red-400">
+                  {fieldErrors.departureDate}
+                </p>
+              ) : null}
             </div>
             <div>
               <label className="block font-semibold text-foreground mb-1">
@@ -394,9 +537,23 @@ export function NewGroupBlockModal({
                 type="date"
                 required
                 value={cutoffDate}
-                onChange={(e) => setCutoffDate(e.target.value)}
-                className="w-full rounded-lg border border-border bg-background text-foreground px-2.5 py-2 focus:outline-none focus:border-[#1a68ff] dark:[&>option]:bg-card dark:[&>option]:text-foreground"
+                onChange={(e) => {
+                  setCutoffDate(e.target.value);
+                  clearFieldError("cutoffDate");
+                }}
+                className={`w-full rounded-lg border bg-background text-foreground px-2.5 py-2 focus:outline-none focus:border-[#1a68ff] ${
+                  fieldErrors.cutoffDate ? "border-red-500" : "border-border"
+                }`}
               />
+              {fieldErrors.cutoffDate ? (
+                <p className="mt-1 text-[11px] text-red-600 dark:text-red-400">
+                  {fieldErrors.cutoffDate}
+                </p>
+              ) : (
+                <p className="mt-1 text-[10px] text-muted-foreground">
+                  Before Arrival Date
+                </p>
+              )}
             </div>
           </div>
 
