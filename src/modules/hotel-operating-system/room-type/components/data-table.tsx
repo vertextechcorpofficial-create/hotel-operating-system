@@ -53,13 +53,18 @@ export function RoomTypeDataTable() {
         badge?: string; 
     } | null>(null);
 
+    const [fetchError, setFetchError] = useState<string | null>(null);
+
     const fetchData = async () => {
         setLoading(true);
+        setFetchError(null);
         try {
             const res = await fetch("/api/hos/room-type");
+            if (!res.ok) throw new Error("Failed to fetch room types");
             const result = await res.json();
             setData(result.data || []);
         } catch {
+            setFetchError("Unable to load room types. Please retry.");
             toast.error("Failed to fetch room types");
         } finally {
             setLoading(false);
@@ -154,6 +159,14 @@ export function RoomTypeDataTable() {
 
     return (
         <div className="space-y-4">
+            {fetchError ? (
+                <div className="rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-3 flex items-center justify-between gap-4 text-sm text-destructive">
+                    <span>{fetchError}</span>
+                    <Button variant="outline" size="sm" onClick={fetchData}>
+                        Retry
+                    </Button>
+                </div>
+            ) : null}
             <DataTable
                 columns={columns}
                 data={data}

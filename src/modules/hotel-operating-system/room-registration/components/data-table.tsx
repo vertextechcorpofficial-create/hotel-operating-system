@@ -25,6 +25,7 @@ interface RoomRecord {
 export function RoomDataTable() {
     const [data, setData] = useState<RoomRecord[]>([]);
     const [loading, setLoading] = useState(true);
+    const [fetchError, setFetchError] = useState<string | null>(null);
 
     const [isFormOpen, setIsFormOpen] = useState(false);
     const [editingRoom, setEditingRoom] = useState<RoomRecord | null>(null);
@@ -61,11 +62,14 @@ export function RoomDataTable() {
 
     const fetchData = async () => {
         setLoading(true);
+        setFetchError(null);
         try {
             const res = await fetch("/api/hos/room-registration");
+            if (!res.ok) throw new Error("Failed to fetch rooms");
             const result = await res.json();
             setData(result.data || []);
         } catch {
+            setFetchError("Unable to load registered rooms. Please retry.");
             toast.error("Failed to fetch rooms");
         } finally {
             setLoading(false);
@@ -260,6 +264,14 @@ export function RoomDataTable() {
 
     return (
         <div className="space-y-4">
+            {fetchError ? (
+                <div className="rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-3 flex items-center justify-between gap-4 text-sm text-destructive">
+                    <span>{fetchError}</span>
+                    <Button variant="outline" size="sm" onClick={fetchData}>
+                        Retry
+                    </Button>
+                </div>
+            ) : null}
             <DataTable
                 columns={columns}
                 data={filteredData}

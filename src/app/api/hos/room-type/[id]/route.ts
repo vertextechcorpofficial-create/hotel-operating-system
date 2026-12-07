@@ -13,7 +13,8 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
         const cookieStore = await cookies();
         const token = cookieStore.get(COOKIE_NAME)?.value;
         const payload = token ? decodeJwtPayload(token) : null;
-        if (!payload?.sub) {
+        const isExpired = typeof payload?.exp === 'number' && payload.exp * 1000 <= Date.now();
+        if (!payload?.sub || isExpired) {
             return NextResponse.json({ error: 'Unauthorized.' }, { status: 401 });
         }
         const userId = parseInt(payload.sub, 10);
@@ -47,7 +48,8 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ i
         const cookieStore = await cookies();
         const token = cookieStore.get(COOKIE_NAME)?.value;
         const payload = token ? decodeJwtPayload(token) : null;
-        if (!payload?.sub) {
+        const isExpired = typeof payload?.exp === 'number' && payload.exp * 1000 <= Date.now();
+        if (!payload?.sub || isExpired) {
             return NextResponse.json({ error: 'Unauthorized.' }, { status: 401 });
         }
 

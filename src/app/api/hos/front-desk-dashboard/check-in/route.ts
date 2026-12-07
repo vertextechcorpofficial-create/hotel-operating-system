@@ -116,7 +116,7 @@ export async function POST(request: Request) {
             const itemsData = await itemsRes.json();
             const items = itemsData.data || [];
             for (const item of items) {
-                await fetch(`${API_BASE_URL}/items/reservation_items_hos/${item.id}`, {
+                const itemUpdate = await fetch(`${API_BASE_URL}/items/reservation_items_hos/${item.id}`, {
                     method: 'PATCH',
                     headers,
                     body: JSON.stringify({
@@ -124,6 +124,9 @@ export async function POST(request: Request) {
                         updated_by: userId,
                     }),
                 });
+                if (!itemUpdate.ok) {
+                    return NextResponse.json({ error: 'Failed to assign room to reservation items.' }, { status: 502 });
+                }
             }
         }
 
@@ -138,7 +141,7 @@ export async function POST(request: Request) {
         });
 
         if (!roomUpdate.ok) {
-            console.error('Failed to update room status');
+            return NextResponse.json({ error: 'Failed to update room status.' }, { status: 502 });
         }
 
         return NextResponse.json({ success: true, message: 'Check-in completed successfully.' });

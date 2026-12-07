@@ -62,11 +62,14 @@ export default function ShiftLedgerModule() {
     // Dialog states
     const [openShiftDialog, setOpenShiftDialog] = useState(false);
     const [closeShiftDialog, setCloseShiftDialog] = useState(false);
+    const [fetchError, setFetchError] = useState<string | null>(null);
 
     const fetchLedger = useCallback(async () => {
         setLoading(true);
+        setFetchError(null);
         try {
             const res = await fetch("/api/hos/shift-ledger");
+            if (!res.ok) throw new Error("Failed to load shift ledger");
             const result = await res.json();
             if (result.data) {
                 setActiveShift(result.data.activeShift || null);
@@ -81,6 +84,7 @@ export default function ShiftLedgerModule() {
                 );
             }
         } catch {
+            setFetchError("Unable to load shift ledger. Please retry.");
             toast.error("Failed to load shift ledger data.");
         } finally {
             setLoading(false);
@@ -218,6 +222,15 @@ export default function ShiftLedgerModule() {
                     )}
                 </div>
             </div>
+
+            {fetchError ? (
+                <div className="rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-3 flex items-center justify-between gap-4 text-sm text-destructive">
+                    <span>{fetchError}</span>
+                    <Button variant="outline" size="sm" onClick={fetchLedger}>
+                        Retry
+                    </Button>
+                </div>
+            ) : null}
 
             {/* Active Shift Banner */}
             {activeShift ? (

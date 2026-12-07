@@ -134,7 +134,7 @@ export async function POST(request: Request) {
         });
 
         if (!roomUpdate.ok) {
-            console.error('Failed to update room status');
+            return NextResponse.json({ error: 'Failed to update room status.' }, { status: 502 });
         }
 
         // 3. Create housekeeping task
@@ -153,7 +153,7 @@ export async function POST(request: Request) {
         });
 
         if (!taskCreate.ok) {
-            console.error('Failed to create housekeeping task');
+            return NextResponse.json({ error: 'Failed to create housekeeping checkout task.' }, { status: 502 });
         }
 
         // 4. Auto-create bulk linen turnover ticket in laundry_orders_hos

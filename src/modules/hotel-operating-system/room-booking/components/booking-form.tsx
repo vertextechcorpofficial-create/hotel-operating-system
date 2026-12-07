@@ -101,7 +101,10 @@ export function BookingForm() {
     useEffect(() => {
         setLoadingTypes(true);
         fetch("/api/hos/room-type")
-            .then((res) => res.json())
+            .then((res) => {
+                if (!res.ok) throw new Error("Failed to load room types");
+                return res.json();
+            })
             .then((data) => {
                 setRoomTypes(data.data || []);
                 setLoadingTypes(false);
@@ -127,7 +130,10 @@ export function BookingForm() {
             roomsQuery.set("checkOut", checkOutDate);
         }
         fetch(`/api/hos/front-desk-dashboard/available-rooms?${roomsQuery.toString()}`)
-            .then((res) => res.json())
+            .then((res) => {
+                if (!res.ok) throw new Error("Failed to load available rooms");
+                return res.json();
+            })
             .then((data) => {
                 setAvailableRooms(data.data || []);
                 setSelectedRoomId("unassigned");

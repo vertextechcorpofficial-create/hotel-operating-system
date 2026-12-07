@@ -60,6 +60,7 @@ export default function FrontDeskDashboardModule() {
     const [arrivals, setArrivals] = useState<ArrivalItem[]>([]);
     const [departures, setDepartures] = useState<DepartureItem[]>([]);
     const [searchQuery, setSearchQuery] = useState("");
+    const [fetchError, setFetchError] = useState<string | null>(null);
 
     // Check-in dialog state
     const [checkInDialogOpen, setCheckInDialogOpen] = useState(false);
@@ -77,8 +78,10 @@ export default function FrontDeskDashboardModule() {
 
     const fetchDashboard = async () => {
         setLoading(true);
+        setFetchError(null);
         try {
             const res = await fetch("/api/hos/front-desk-dashboard");
+            if (!res.ok) throw new Error("Failed to load dashboard");
             const result = await res.json();
             if (result.data) {
                 setStats(result.data.stats || defaultStats);
@@ -86,6 +89,7 @@ export default function FrontDeskDashboardModule() {
                 setDepartures(result.data.departures || []);
             }
         } catch {
+            setFetchError("Unable to load front desk activity. Please retry.");
             toast.error("Failed to load dashboard data.");
         } finally {
             setLoading(false);
@@ -171,6 +175,15 @@ export default function FrontDeskDashboardModule() {
                     </Button>
                 </div>
             </div>
+
+            {fetchError ? (
+                <div className="rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-3 flex items-center justify-between gap-4 text-sm text-destructive">
+                    <span>{fetchError}</span>
+                    <Button variant="outline" size="sm" onClick={fetchDashboard}>
+                        Retry
+                    </Button>
+                </div>
+            ) : null}
 
             {/* Stat Cards */}
             <StatCards stats={stats} isLoading={loading} />
