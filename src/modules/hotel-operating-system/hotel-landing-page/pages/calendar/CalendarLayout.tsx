@@ -223,12 +223,15 @@ export function CalendarLayout({ rooms = [] }: { rooms?: CalendarRoom[] }) {
   return (
     <div className="max-w-[1400px] mx-auto px-4 sm:px-6 py-6 font-sans">
       <BookingStepper currentStep={2} />
-      <div className="mb-8">
-        <h1 className="text-3xl sm:text-4xl font-serif font-normal tracking-tight text-zinc-900">
-          Availability Calendar
+      <div className="mb-8 pb-6 border-b border-[#D4AF37]/25">
+        <span className="text-[11px] font-bold uppercase tracking-[0.22em] text-[#B8891E] block mb-1.5">
+          Manila Bayfront Stay Dates
+        </span>
+        <h1 className="text-3xl sm:text-4xl font-serif font-normal tracking-tight text-[#1C1A17]">
+          Availability <span className="italic text-[#1C1A17]/75">Calendar</span>
         </h1>
-        <p className="text-[13px] text-zinc-600 mt-2 max-w-lg font-light leading-relaxed tracking-wide">
-          Select check-in and check-out dates to view real-time room availability metrics across the resort.
+        <p className="text-[13px] text-[#1C1A17]/65 mt-2 max-w-lg font-light leading-relaxed tracking-wide">
+          Select check-in and check-out dates to view real-time room availability across the resort.
         </p>
       </div>
 
@@ -254,7 +257,7 @@ export function CalendarLayout({ rooms = [] }: { rooms?: CalendarRoom[] }) {
       )}
 
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
-        <div className="xl:col-span-8 bg-white border border-zinc-200 rounded-sm overflow-hidden">
+        <div className="xl:col-span-8 bg-white border border-[#D4AF37]/25 rounded-2xl overflow-hidden">
           <div className="flex items-center justify-between px-6 py-4 border-b border-zinc-100">
             <button
               type="button"
@@ -490,9 +493,9 @@ export function CalendarLayout({ rooms = [] }: { rooms?: CalendarRoom[] }) {
           <button
             disabled={!selectionComplete}
             onClick={handleSearch}
-            className={`w-full py-3.5 rounded-sm text-[11px] font-bold uppercase tracking-[0.15em] flex items-center justify-center gap-2 transition-all border ${
+            className={`w-full py-3.5 rounded-xl text-[11px] font-bold uppercase tracking-[0.16em] flex items-center justify-center gap-2 transition-all border ${
               selectionComplete
-                ? "bg-zinc-950 border-zinc-950 text-white cursor-pointer hover:bg-black"
+                ? "bg-[#1C1A17] border-[#D4AF37]/40 text-white cursor-pointer hover:bg-[#C59B27]"
                 : "bg-zinc-100 border-zinc-200 text-zinc-400 cursor-not-allowed"
             }`}
           >
