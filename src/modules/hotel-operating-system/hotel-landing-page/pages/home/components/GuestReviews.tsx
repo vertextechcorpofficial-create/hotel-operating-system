@@ -17,28 +17,28 @@ export function GuestReviews() {
         {/* Column 1 — Header & CTA */}
         <div className="lg:col-span-4 flex flex-col items-start text-left lg:pr-4 lg:sticky lg:top-32">
           <div className="flex items-center gap-2 mb-4">
-            <span className="text-[10px] font-bold text-zinc-600 tracking-[0.2em] uppercase">
-              Testimonials
+            <span className="text-[11px] font-bold text-[#B8891E] tracking-[0.22em] uppercase">
+              Guest Chronicles
             </span>
           </div>
 
-          <h2 className="text-4xl md:text-5xl font-serif tracking-tight text-zinc-900 leading-[1.15] mb-5 font-normal">
+          <h2 className="text-4xl md:text-5xl font-serif tracking-tight text-[#1C1A17] leading-[1.15] mb-5 font-normal">
             What our guests{" "}
-            <span className="italic font-light text-zinc-600 ml-1">
+            <span className="italic font-normal text-[#1C1A17]/70">
               say about us
             </span>
           </h2>
 
-          <p className="text-[13px] text-zinc-600 font-sans tracking-wide leading-relaxed max-w-[280px] mb-8">
-            Real stories from real guests who have experienced our world-class hospitality matrix.
+          <p className="text-[13px] text-[#1C1A17]/65 font-sans tracking-wide leading-relaxed max-w-[280px] mb-8">
+            Real stories from verified Manila Bayfront stays.
           </p>
 
           {/* Aggregate rating summary */}
-          <div className="flex flex-col gap-1.5 mb-8 border-l-2 border-zinc-950 pl-4 py-1">
+          <div className="flex flex-col gap-1.5 mb-8 border-l-2 border-[#C59B27] pl-4 py-1">
             <div className="flex items-center gap-1.5">
-              <span className="text-base font-bold text-zinc-950 font-sans tracking-tight">4.9 / 5.0 Rating</span>
+              <span className="text-base font-bold text-[#1C1A17] font-sans tracking-tight">4.9 / 5.0 Rating</span>
             </div>
-            <p className="text-[11px] text-zinc-600 tracking-wide font-sans">
+            <p className="text-[11px] text-[#1C1A17]/60 tracking-wide font-sans">
               Based on 640+ verified premium stays
             </p>
           </div>
@@ -47,7 +47,7 @@ export function GuestReviews() {
           <button
             type="button"
             onClick={() => setShowAll((prev) => !prev)}
-            className="flex items-center gap-4 bg-[#1c1c1e] text-white rounded-full pl-6 pr-2 py-2 hover:bg-black transition-all duration-300 hover:scale-105 active:scale-95 group"
+            className="flex items-center gap-4 bg-[#1C1A17] text-white border border-[#D4AF37]/40 rounded-xl pl-5 pr-2 py-2 hover:bg-[#C59B27] transition-all duration-300 group cursor-pointer"
           >
             <span className="font-medium text-[15px]">{showAll ? "Show Less" : "View All"}</span>
             <div className="w-9 h-9 rounded-full bg-white text-black flex items-center justify-center transition-transform group-hover:translate-x-0.5">

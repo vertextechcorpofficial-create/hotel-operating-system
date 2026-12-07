@@ -115,22 +115,22 @@ export function LocationSection() {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-start">
         <div className="lg:col-span-6 space-y-6">
           <div>
-            <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-zinc-600 block mb-2">
+            <span className="text-[11px] font-bold uppercase tracking-[0.22em] text-[#B8891E] block mb-2">
               Location &amp; Airport Access
             </span>
-            <h2 className="text-3xl md:text-4xl font-medium tracking-tight text-zinc-900 leading-[1.15]">
+            <h2 className="font-serif text-3xl md:text-4xl font-normal tracking-tight text-[#1C1A17] leading-[1.15]">
               Minutes from{" "}
-              <span className="font-serif italic font-normal ml-1">
+              <span className="italic font-normal text-[#1C1A17]/75">
                 NAIA &amp; Manila Bay
               </span>
             </h2>
-            <p className="text-sm text-zinc-600 leading-relaxed mt-3 max-w-xl">
+            <p className="text-sm text-[#1C1A17]/65 leading-relaxed mt-3 max-w-xl">
               Positioned along the Manila Bayfront corridor in Pasay City with fast Skyway access to Makati, BGC, and all four NAIA terminals. Click any destination below to pin it on the map.
             </p>
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="inline-flex rounded-sm border border-zinc-200 bg-zinc-50 p-1">
+            <div className="inline-flex rounded-xl border border-[#D4AF37]/25 bg-white p-1">
               <button
                 type="button"
                 onClick={() => setActiveTab("airports")}

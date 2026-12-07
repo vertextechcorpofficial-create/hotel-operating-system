@@ -135,13 +135,13 @@ function OfferDetailsViewInner() {
 
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 text-zinc-900 pb-12">
-      <div className="mb-8 sm:mb-10 space-y-1.5 text-left">
-        <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-zinc-600 block">
-          Current Active Campaigns
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 text-[#1C1A17] pb-12">
+      <div className="mb-8 sm:mb-10 pb-6 border-b border-[#D4AF37]/25 space-y-1.5 text-left">
+        <span className="text-[11px] font-bold uppercase tracking-[0.22em] text-[#B8891E] block">
+          Seasonal Privileges &amp; Campaigns
         </span>
-        <h1 className="text-2xl sm:text-3xl md:text-4xl font-serif font-normal tracking-tight text-zinc-950">
-          Get promo for a <span className="italic font-light text-zinc-600">cheaper price</span>
+        <h1 className="text-3xl sm:text-4xl font-serif font-normal tracking-tight text-[#1C1A17]">
+          Exclusive Bayfront <span className="italic font-normal text-[#1C1A17]/75">Offers</span>
         </h1>
       </div>
 

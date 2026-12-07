@@ -341,27 +341,27 @@ function AllRoomsGridInner({ initialRooms }: AllRoomsGridProps) {
       )}
 
     {/* Header Container */}
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-12 border-b border-zinc-200 pb-6">
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-10 border-b border-[#D4AF37]/25 pb-6">
         <div>
-          <span className="text-[10px] uppercase tracking-[0.2em] font-bold text-zinc-400 block mb-2">
+          <span className="text-[11px] uppercase tracking-[0.22em] font-bold text-[#B8891E] block mb-2">
             Available Accommodations
           </span>
-          <h1 className="text-3xl md:text-4xl font-serif tracking-tight text-zinc-900 font-normal">
-            Select Your <span className="italic font-light text-zinc-500">Spaces</span>
+          <h1 className="text-3xl md:text-4xl font-serif tracking-tight text-[#1C1A17] font-normal">
+            Select Your <span className="italic font-normal text-[#1C1A17]/75">Sanctuary</span>
           </h1>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {searchQuery ? (
             <Link
               href="/hotel-landing-page/rooms"
-              className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-zinc-900 bg-zinc-100 hover:bg-zinc-200 border border-zinc-300 px-3 py-1.5 rounded-sm transition-colors"
+              className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-[#1C1A17] bg-[#FAF8F5] hover:bg-[#F3EFE6] border border-[#D4AF37]/30 px-3 py-1.5 rounded-xl transition-colors"
             >
               <span>Search: &ldquo;{searchParams.get("search")}&rdquo;</span>
               <span aria-hidden="true">×</span>
             </Link>
           ) : null}
-          <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-wider text-zinc-500 bg-zinc-50 border border-zinc-200 px-3 py-1.5 rounded-sm w-fit">
-            <SlidersHorizontal size={12} className="text-zinc-400" />
+          <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-wider text-[#B8891E] bg-[#FAF8F5] border border-[#D4AF37]/30 px-3.5 py-2 rounded-xl w-fit">
+            <SlidersHorizontal size={12} className="text-[#C59B27]" />
             <span>{filteredRooms.length} Options Found</span>
           </div>
         </div>
@@ -375,10 +375,10 @@ function AllRoomsGridInner({ initialRooms }: AllRoomsGridProps) {
               key={category}
               type="button"
               onClick={() => setActiveCategory(category)}
-              className={`px-4 py-2 rounded-sm text-[11px] font-bold uppercase tracking-wider transition-all cursor-pointer border ${
+              className={`px-4 py-2 rounded-xl text-[11px] font-bold uppercase tracking-[0.14em] transition-all cursor-pointer border ${
                 activeCategory === category
-                  ? "bg-zinc-950 text-white border-zinc-950"
-                  : "bg-white hover:bg-zinc-50 text-zinc-700 border-zinc-200"
+                  ? "bg-[#1C1A17] text-[#E6C875] border-[#D4AF37]/50 shadow-xs"
+                  : "bg-white hover:bg-[#FAF8F5] text-[#1C1A17]/70 border-[#D4AF37]/25"
               }`}
             >
               {category}
