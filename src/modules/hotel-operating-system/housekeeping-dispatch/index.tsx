@@ -14,6 +14,7 @@ export default function HousekeepingDispatchModule() {
     const [stats, setStats] = useState({ dirtyRooms: 0, cleaningAndMaintenanceTasks: 0, inProgress: 0, cleanedToday: 0, clearedAllTime: 0 });
     const [loading, setLoading] = useState(true);
     const [modalOpen, setModalOpen] = useState(false);
+    const [fetchError, setFetchError] = useState<string | null>(null);
 
     // Filters
     const [statusFilter, setStatusFilter] = useState("All");
@@ -22,6 +23,7 @@ export default function HousekeepingDispatchModule() {
 
     const fetchDashboardData = async (silent = false) => {
         if (!silent) setLoading(true);
+        setFetchError(null);
         try {
             const res = await fetch("/api/hos/housekeeping");
             if (!res.ok) throw new Error("Failed to load data");
@@ -30,6 +32,7 @@ export default function HousekeepingDispatchModule() {
             setStats(json.data.stats);
             setTasks(json.data.tasks);
         } catch {
+            setFetchError("Unable to load housekeeping dispatch data. Please try again.");
             toast.error("Failed to load housekeeping dashboard");
         } finally {
             if (!silent) setLoading(false);
@@ -94,6 +97,15 @@ export default function HousekeepingDispatchModule() {
                     </Button>
                 </div>
             </div>
+
+            {fetchError ? (
+                <div className="rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-3 flex items-center justify-between gap-4 text-sm text-destructive">
+                    <span>{fetchError}</span>
+                    <Button variant="outline" size="sm" onClick={() => fetchDashboardData()}>
+                        Retry
+                    </Button>
+                </div>
+            ) : null}
 
             {/* Metric Cards */}
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">

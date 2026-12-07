@@ -199,7 +199,7 @@ function buildInitialStore(today: string): TransportMemoryStore {
           {
             timestamp: `${today} 09:35`,
             actor: "Billing (L. Gomez)",
-            action: "Posted to guest_charges_hos",
+            action: "Posted to Guest Folio",
             prev: "Unbilled",
             next: "FOL-9012 (₱3,200.00)",
             reason: "Verified completed transfer",
@@ -350,7 +350,7 @@ function buildInitialStore(today: string): TransportMemoryStore {
             action: "Auto-Requested Transfer",
             prev: "—",
             next: "Requested",
-            reason: "Imported from reservations_hos",
+            reason: "Imported from Reservations",
           },
         ],
       },

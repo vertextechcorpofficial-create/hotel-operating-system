@@ -53,11 +53,11 @@ export function TaskQueue({ tasks, onTaskUpdated }: TaskQueueProps) {
         switch (priority) {
             case "Urgent":
             case "High":
-                return <Badge variant="destructive" className="bg-red-100 text-red-800 hover:bg-red-100 border-red-200">{priority}</Badge>;
+                return <Badge variant="destructive" className="bg-red-100 text-red-800 hover:bg-red-100 border-red-200 dark:bg-red-950/60 dark:text-red-300 dark:border-red-800/60">{priority}</Badge>;
             case "Low":
-                return <Badge variant="secondary" className="bg-slate-100 text-slate-800 hover:bg-slate-100 border-slate-200">{priority}</Badge>;
+                return <Badge variant="secondary" className="bg-slate-100 text-slate-800 hover:bg-slate-100 border-slate-200 dark:bg-slate-800 dark:text-slate-200 dark:border-slate-700">{priority}</Badge>;
             default:
-                return <Badge variant="secondary" className="bg-blue-50 text-blue-800 hover:bg-blue-50 border-blue-200">Normal</Badge>;
+                return <Badge variant="secondary" className="bg-blue-50 text-blue-800 hover:bg-blue-50 border-blue-200 dark:bg-blue-950/60 dark:text-blue-300 dark:border-blue-800/60">Normal</Badge>;
         }
     };
 
@@ -113,7 +113,7 @@ export function TaskQueue({ tasks, onTaskUpdated }: TaskQueueProps) {
                     <div className="text-sm max-w-[200px] truncate" title={task.task_description}>
                         {task.task_description || "-"}
                         {task.blocks_availability === 1 && (
-                            <span className="ml-2 inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-red-100 text-red-800">
+                            <span className="ml-2 inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-red-100 text-red-800 dark:bg-red-950/60 dark:text-red-300">
                                 Blocks Room
                             </span>
                         )}

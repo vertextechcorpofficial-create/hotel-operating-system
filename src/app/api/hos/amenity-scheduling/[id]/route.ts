@@ -133,7 +133,7 @@ export async function PATCH(
           };
           if (created.data?.id !== undefined) {
             postingId = `CHG-${created.data.id}`;
-            settlementType = "Auto-Posted to guest_charges_hos (Live)";
+            settlementType = "Auto-Posted to Guest Folio (Live)";
           }
         }
       } catch {

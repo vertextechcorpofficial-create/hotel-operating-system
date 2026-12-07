@@ -16,9 +16,11 @@ export default function MasterGuestListModule() {
     // Modal state
     const [modalOpen, setModalOpen] = useState(false);
     const [selectedGuest, setSelectedGuest] = useState<Guest | null>(null);
+    const [fetchError, setFetchError] = useState<string | null>(null);
 
     const fetchGuests = async () => {
         setLoading(true);
+        setFetchError(null);
         try {
             const res = await fetch("/api/hos/master-guest-list");
             if (!res.ok) throw new Error("Failed to load guests");
@@ -26,6 +28,7 @@ export default function MasterGuestListModule() {
             setGuests(json.data || []);
         } catch (error) {
             console.error("Error fetching guests:", error);
+            setFetchError("Unable to load guest list. Please check your connection and retry.");
             toast.error("Failed to load guest list");
         } finally {
             setLoading(false);
@@ -86,6 +89,15 @@ export default function MasterGuestListModule() {
                     </p>
                 </div>
             </div>
+
+            {fetchError ? (
+                <div className="rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-3 flex items-center justify-between gap-4 text-sm text-destructive">
+                    <span>{fetchError}</span>
+                    <Button variant="outline" size="sm" onClick={fetchGuests}>
+                        Retry
+                    </Button>
+                </div>
+            ) : null}
 
             <Card className="shadow-sm rounded-2xl border-t-4 border-t-primary">
                 <CardContent className="p-6">

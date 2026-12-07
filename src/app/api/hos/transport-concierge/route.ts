@@ -213,7 +213,7 @@ export async function GET() {
         liveTransportCharges.push({
           postingId: `CHG-${String(ch.id)}`,
           bookingId: resId ? `RES-${resId}` : "DIRECTUS",
-          targetAccount: resId ? `FOL-${resId} (guest_charges_hos)` : "guest_charges_hos",
+          targetAccount: resId ? `FOL-${resId} (Guest Folio)` : "Guest Folio",
           description: String(ch.description || "Transport Transfer"),
           postedBy: "Directus Ledger",
           timestamp: String(ch.charge_date || ch.created_at || today).slice(0, 16).replace("T", " "),

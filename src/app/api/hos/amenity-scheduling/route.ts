@@ -164,10 +164,10 @@ export async function GET() {
         liveAmenityCharges.push({
           folioId: `CHG-${String(ch.id)}`,
           sourceBookingId: resId ? `RES-${resId}` : "DIRECTUS",
-          targetAccount: resId ? `FOL-${resId} (guest_charges_hos)` : "guest_charges_hos",
+          targetAccount: resId ? `FOL-${resId} (Guest Folio)` : "Guest Folio",
           description: String(ch.description || "Amenity Session"),
           amount: Number(ch.amount || 0),
-          settlementType: "Auto-Posted to guest_charges_hos",
+          settlementType: "Auto-Posted to Guest Folio",
           timestamp: String(ch.charge_date || ch.created_at || today)
             .slice(0, 16)
             .replace("T", " "),

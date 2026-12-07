@@ -63,6 +63,12 @@ export function NewTaskModal({ open, onOpenChange, onSuccess }: NewTaskModalProp
             return;
         }
 
+        const parsedDuration = parseInt(duration, 10);
+        if (!Number.isFinite(parsedDuration) || parsedDuration < 5) {
+            toast.error("Estimated duration must be at least 5 minutes.");
+            return;
+        }
+
         setSubmitting(true);
         try {
             const getManilaISOString = (d: Date = new Date()) => {
@@ -105,7 +111,7 @@ export function NewTaskModal({ open, onOpenChange, onSuccess }: NewTaskModalProp
                     task_type: finalTaskType,
                     task_description: description,
                     priority,
-                    estimated_duration_minutes: parseInt(duration, 10),
+                    estimated_duration_minutes: parsedDuration,
                     target_completion_time: finalTargetTime,
                     blocks_availability: blocksAvailability
                 })
