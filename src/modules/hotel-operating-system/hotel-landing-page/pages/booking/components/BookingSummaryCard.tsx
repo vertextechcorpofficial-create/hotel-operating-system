@@ -59,7 +59,8 @@ export function BookingSummaryCard({
                 <button
                   type="button"
                   onClick={() => handleRemoveRoom(room.id)}
-                  className="p-1 text-zinc-300 hover:text-red-600 hover:bg-zinc-50 rounded-sm transition-colors cursor-pointer"
+                  aria-label={`Remove ${room.name} from booking`}
+                  className="p-1 text-zinc-500 hover:text-red-600 hover:bg-zinc-50 rounded-sm transition-colors cursor-pointer"
                   title="Remove from booking"
                 >
                   <X size={13} />
@@ -100,9 +101,9 @@ export function BookingSummaryCard({
 
           <Link 
             href={`/hotel-landing-page/availability?${searchParamsStr}`}
-            className="absolute inset-0 flex items-center justify-center bg-zinc-950/0 group-hover/date:bg-zinc-950/60 transition-all duration-300 backdrop-blur-[0px] group-hover/date:backdrop-blur-[2px] opacity-0 group-hover/date:opacity-100 cursor-pointer text-center"
+            className="sm:opacity-0 sm:group-hover/date:opacity-100 sm:absolute sm:inset-0 flex items-center justify-center sm:bg-zinc-950/0 sm:group-hover/date:bg-zinc-950/60 transition-all duration-300 sm:backdrop-blur-[0px] sm:group-hover/date:backdrop-blur-[2px] cursor-pointer text-center shrink-0"
           >
-            <span className="bg-white text-zinc-900 text-[10px] font-bold uppercase tracking-[0.15em] px-4 py-2 rounded-sm shadow-xl transform translate-y-2 group-hover/date:translate-y-0 transition-all duration-300">
+            <span className="bg-white border border-zinc-200 sm:border-0 text-zinc-900 text-[10px] font-bold uppercase tracking-[0.15em] px-3 py-1.5 sm:px-4 sm:py-2 rounded-sm shadow-xs sm:shadow-xl">
               Modify Dates
             </span>
           </Link>

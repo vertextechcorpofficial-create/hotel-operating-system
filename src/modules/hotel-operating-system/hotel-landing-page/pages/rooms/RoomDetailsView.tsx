@@ -165,27 +165,27 @@ function RoomDetailsViewInner({ room, otherRooms = [] }: RoomDetailsViewProps) {
           </div>
 
           {/* Stats Bar */}
-          <div className="grid grid-cols-3 gap-4 bg-[#FAF8F5] p-5 border border-[#D4AF37]/25 rounded-2xl">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 bg-[#FAF8F5] p-5 border border-[#D4AF37]/25 rounded-2xl">
             <div className="flex flex-col gap-1">
-              <span className="text-[9px] uppercase tracking-widest font-bold text-zinc-400">
+              <span className="text-[9px] uppercase tracking-widest font-bold text-zinc-600">
                 Configuration
               </span>
               <div className="flex items-center gap-1.5 text-xs font-bold text-zinc-800 uppercase tracking-wide">
-                <BedDouble size={14} className="text-zinc-400" />
+                <BedDouble size={14} className="text-zinc-500" />
                 <span>{room.bed}</span>
               </div>
             </div>
             <div className="flex flex-col gap-1">
-              <span className="text-[9px] uppercase tracking-widest font-bold text-zinc-400">
+              <span className="text-[9px] uppercase tracking-widest font-bold text-zinc-600">
                 Max Capacity
               </span>
               <div className="flex items-center gap-1.5 text-xs font-bold text-zinc-800 uppercase tracking-wide">
-                <Users size={14} className="text-zinc-400" />
+                <Users size={14} className="text-zinc-500" />
                 <span>{room.maxAdults} Adults, {room.maxChildren} Children</span>
               </div>
             </div>
             <div className="flex flex-col gap-1">
-              <span className="text-[9px] uppercase tracking-widest font-bold text-zinc-400">
+              <span className="text-[9px] uppercase tracking-widest font-bold text-zinc-600">
                 Rating Index
               </span>
               <div className="flex items-center gap-1.5 text-xs font-bold text-zinc-800 uppercase tracking-wide">
@@ -199,9 +199,9 @@ function RoomDetailsViewInner({ room, otherRooms = [] }: RoomDetailsViewProps) {
 
           {/* Text Summary Block */}
           <div className="space-y-3">
-            <h3 className="text-xs font-bold uppercase tracking-[0.15em] text-zinc-900">
+            <h2 className="text-xs font-bold uppercase tracking-[0.15em] text-zinc-900">
               About the Stay
-            </h3>
+            </h2>
             <p className="text-zinc-600 font-light leading-relaxed text-[13px] tracking-wide">
               {room.description}
             </p>
@@ -209,9 +209,9 @@ function RoomDetailsViewInner({ room, otherRooms = [] }: RoomDetailsViewProps) {
 
           {/* Amenities Grid */}
           <div className="space-y-4">
-            <h3 className="text-xs font-bold uppercase tracking-[0.15em] text-zinc-900">
+            <h2 className="text-xs font-bold uppercase tracking-[0.15em] text-zinc-900">
               Included Premium Amenities
-            </h3>
+            </h2>
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
               {room.amenities.map((item) => (
                 <div

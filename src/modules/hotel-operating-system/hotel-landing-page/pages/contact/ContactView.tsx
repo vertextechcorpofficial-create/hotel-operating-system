@@ -113,6 +113,7 @@ export function ContactView() {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <input
               type="text"
+              aria-label="Full Name"
               placeholder="Full Name"
               value={name}
               onChange={(e) => { setName(e.target.value); setSubmitted(false); }}
@@ -120,6 +121,7 @@ export function ContactView() {
             />
             <input
               type="email"
+              aria-label="Email Address"
               placeholder="Electronic Mail"
               value={email}
               onChange={(e) => { setEmail(e.target.value); setSubmitted(false); }}
@@ -127,6 +129,7 @@ export function ContactView() {
             />
           </div>
           <textarea
+            aria-label="Your Request or Inquiry"
             placeholder="Your Request / Inbound Details"
             rows={5}
             value={message}
