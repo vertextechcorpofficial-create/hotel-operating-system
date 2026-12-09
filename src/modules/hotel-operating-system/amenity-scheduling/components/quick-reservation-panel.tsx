@@ -17,6 +17,8 @@ import type {
 interface QuickReservationPanelProps {
   guestInputRef: RefObject<HTMLInputElement | null>;
   dateFilter: string;
+  categoryFilter: string;
+  isResourceLocked: boolean;
   resources: AmenityResource[];
   bookings: AmenityBooking[];
   reservations: AmenityReservationOption[];
@@ -35,6 +37,7 @@ interface QuickReservationPanelProps {
   onGuestTextChange: (val: string) => void;
   onPackageChange: (pkgId: string) => void;
   onResourceChange: (resId: string) => void;
+  onUnlockResource: () => void;
   onStartHourChange: (hour: number) => void;
   onTherapist1Change: (id: string) => void;
   onTherapist2Change: (id: string) => void;
@@ -45,6 +48,8 @@ interface QuickReservationPanelProps {
 export function QuickReservationPanel({
   guestInputRef,
   dateFilter,
+  categoryFilter,
+  isResourceLocked,
   resources,
   bookings,
   reservations,
@@ -63,6 +68,7 @@ export function QuickReservationPanel({
   onGuestTextChange,
   onPackageChange,
   onResourceChange,
+  onUnlockResource,
   onStartHourChange,
   onTherapist1Change,
   onTherapist2Change,
@@ -72,7 +78,12 @@ export function QuickReservationPanel({
   const pkg =
     AMENITY_PACKAGES.find((p) => p.id === packageId) || AMENITY_PACKAGES[0];
   const physicalRooms = resources.filter(
-    (r) => r.category !== "Therapist" && r.active
+    (r) =>
+      r.category !== "Therapist" &&
+      r.active &&
+      (categoryFilter === "ALL" ||
+        categoryFilter === "Therapist" ||
+        r.category === categoryFilter)
   );
   const therapists = resources.filter(
     (r) => r.category === "Therapist" && r.active
@@ -85,6 +96,19 @@ export function QuickReservationPanel({
   if (pkg.requiredTherapists === 2 && therapist2Id) {
     selectedTherapists.push(therapist2Id);
   }
+
+  const validHours = AMENITY_HOURS.filter(
+    (h) =>
+      validateSlotReservation({
+        date: dateFilter,
+        startHour: h,
+        packageId: pkg.id,
+        resourceId,
+        therapistIds: selectedTherapists,
+        resources,
+        bookings,
+      }).valid
+  );
 
   const validation = validateSlotReservation({
     date: dateFilter,
@@ -196,22 +220,45 @@ export function QuickReservationPanel({
           </select>
         </div>
 
-        <div className="grid grid-cols-2 gap-3">
+        <div className="space-y-3.5">
           <div>
-            <label className="block text-xs font-semibold text-foreground mb-1">
-              Physical Resource <span className="text-red-500">*</span>
-            </label>
-            <select
-              value={resourceId}
-              onChange={(e) => onResourceChange(e.target.value)}
-              className="w-full rounded-lg border border-border bg-background px-2.5 py-2 text-xs font-medium text-foreground focus:outline-none focus:border-[#1a68ff] dark:[&>option]:bg-card dark:[&>option]:text-foreground"
-            >
-              {physicalRooms.map((r) => (
-                <option key={r.id} value={r.id}>
-                  {r.name}
-                </option>
-              ))}
-            </select>
+            <div className="flex items-center justify-between mb-1">
+              <label className="block text-xs font-semibold text-foreground">
+                Physical Resource <span className="text-red-500">*</span>
+              </label>
+              {isResourceLocked ? (
+                <button
+                  type="button"
+                  onClick={onUnlockResource}
+                  className="text-[11px] font-medium text-[#1a68ff] dark:text-blue-400 hover:underline cursor-pointer"
+                >
+                  Change
+                </button>
+              ) : null}
+            </div>
+            {isResourceLocked ? (
+              <div
+                aria-readonly="true"
+                className="w-full rounded-lg border border-border bg-muted/60 px-3 py-2 text-xs font-semibold text-foreground flex items-center justify-between gap-2"
+              >
+                <span>{resObj?.name || resourceId}</span>
+                <span className="text-[10px] font-medium text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 px-1.5 py-0.5 rounded shrink-0">
+                  Matrix Locked
+                </span>
+              </div>
+            ) : (
+              <select
+                value={resourceId}
+                onChange={(e) => onResourceChange(e.target.value)}
+                className="w-full rounded-lg border border-border bg-background px-3 py-2 text-xs font-medium text-foreground focus:outline-none focus:border-[#1a68ff] dark:[&>option]:bg-card dark:[&>option]:text-foreground"
+              >
+                {physicalRooms.map((r) => (
+                  <option key={r.id} value={r.id}>
+                    {r.name}
+                  </option>
+                ))}
+              </select>
+            )}
           </div>
           <div>
             <label className="block text-xs font-semibold text-foreground mb-1">
@@ -220,21 +267,24 @@ export function QuickReservationPanel({
             <select
               value={startHour}
               onChange={(e) => onStartHourChange(Number(e.target.value))}
-              className="w-full rounded-lg border border-border bg-background px-2.5 py-2 text-xs font-medium text-foreground focus:outline-none focus:border-[#1a68ff] dark:[&>option]:bg-card dark:[&>option]:text-foreground"
+              className="w-full rounded-lg border border-border bg-background px-3 py-2 text-xs font-medium text-foreground focus:outline-none focus:border-[#1a68ff] dark:[&>option]:bg-card dark:[&>option]:text-foreground"
             >
-              {AMENITY_HOURS.map((h) => {
-                const label =
-                  h < 12
-                    ? `${String(h).padStart(2, "0")}:00 AM`
-                    : h === 12
-                    ? "12:00 PM"
-                    : `${String(h - 12).padStart(2, "0")}:00 PM`;
-                return (
+              {!validHours.some((h) => h === startHour) ? (
+                <option value={startHour} disabled>
+                  {String(startHour).padStart(2, "0")}:00 (Unavailable)
+                </option>
+              ) : null}
+              {validHours.length === 0 ? (
+                <option value="" disabled>
+                  No open hours available
+                </option>
+              ) : (
+                validHours.map((h) => (
                   <option key={h} value={h}>
-                    {label}
+                    {String(h).padStart(2, "0")}:00
                   </option>
-                );
-              })}
+                ))
+              )}
             </select>
           </div>
         </div>
