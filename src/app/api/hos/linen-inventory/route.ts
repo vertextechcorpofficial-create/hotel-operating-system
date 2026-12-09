@@ -43,8 +43,8 @@ const postActionSchema = z.discriminatedUnion("action", [
       .min(3, "Item description must be at least 3 characters.")
       .max(120, "Item description cannot exceed 120 characters.")
       .refine(
-        (v) => /[A-Za-z]{2,}/.test(v),
-        "Item description must contain meaningful words (not only numbers or symbols)."
+        (v) => /[A-Za-z]{2,}/.test(v) && !/(.)\1{5,}/.test(v),
+        "Item description must contain meaningful words without repeated spam characters."
       ),
     foundDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
     locationType: z.enum(["Room", "Public Area"]),
@@ -54,18 +54,24 @@ const postActionSchema = z.discriminatedUnion("action", [
       .min(2, "Location must be at least 2 characters.")
       .max(80, "Location cannot exceed 80 characters.")
       .refine(
-        (v) => /[A-Za-z]{2,}/.test(v),
+        (v) => /[A-Za-z]{2,}/.test(v) && !/(.)\1{5,}/.test(v),
         "Location must contain meaningful text (e.g. Room 304 or Main Lobby)."
       ),
-    finderId: z.string().trim().min(1).max(40),
+    finderId: z
+      .string()
+      .trim()
+      .regex(
+        /^[A-Za-z]{2,6}-\d{2,6}$/,
+        "Finder Staff ID must follow format like HK-108."
+      ),
     storageBin: z
       .string()
       .trim()
       .min(3, "Storage Bin / Vault must be at least 3 characters.")
-      .max(50, "Storage Bin / Vault cannot exceed 50 characters.")
+      .max(35, "Storage Bin / Vault cannot exceed 35 characters.")
       .refine(
-        (v) => /[A-Za-z]{2,}/.test(v),
-        "Storage Bin / Vault must contain meaningful text."
+        (v) => /[A-Za-z]{2,}/.test(v) && !/(.)\1{5,}/.test(v),
+        "Storage Bin / Vault must contain meaningful text without repeated spam characters."
       ),
     highValue: z.boolean(),
     guestId: z.string().nullable().optional(),

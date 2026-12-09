@@ -95,23 +95,46 @@ export function LogFoundItemModal({
     e.preventDefault();
     setFormErr(null);
     const trimmedDesc = description.trim();
+    const trimmedFinder = (finderId.trim() || "HK-108").toUpperCase();
     const trimmedStorage = storageBin.trim();
     const loc = locType === "Room" ? room : publicArea.trim();
+    const hasSpamRepeat = (val: string) => /(.)\1{5,}/.test(val);
 
     if (!foundDate || foundDate < "2020-01-01" || foundDate > systemDate) {
       setFormErr(`Found date must be between 2020-01-01 and ${systemDate}.`);
       return;
     }
-    if (!loc || (locType === "Public Area" && !/[A-Za-z]{2,}/.test(loc))) {
+    if (
+      !loc ||
+      (locType === "Public Area" &&
+        (!/[A-Za-z]{2,}/.test(loc) || hasSpamRepeat(loc)))
+    ) {
       setFormErr("Please enter a valid room or public area location (e.g. Main Lobby).");
       return;
     }
-    if (trimmedDesc.length < 3 || !/[A-Za-z]{2,}/.test(trimmedDesc)) {
-      setFormErr("Item description must be at least 3 characters and include meaningful words.");
+    if (
+      trimmedDesc.length < 3 ||
+      !/[A-Za-z]{2,}/.test(trimmedDesc) ||
+      hasSpamRepeat(trimmedDesc)
+    ) {
+      setFormErr(
+        "Item description must be 3–120 characters with meaningful words (no repeated spam characters)."
+      );
       return;
     }
-    if (trimmedStorage.length < 3 || trimmedStorage.length > 50 || !/[A-Za-z]{2,}/.test(trimmedStorage)) {
-      setFormErr("Storage Bin / Vault must be 3–50 characters with meaningful text.");
+    if (!/^[A-Za-z]{2,6}-\d{2,6}$/.test(trimmedFinder)) {
+      setFormErr("Finder Staff ID must follow a valid format (e.g. HK-108).");
+      return;
+    }
+    if (
+      trimmedStorage.length < 3 ||
+      trimmedStorage.length > 35 ||
+      !/[A-Za-z]{2,}/.test(trimmedStorage) ||
+      hasSpamRepeat(trimmedStorage)
+    ) {
+      setFormErr(
+        "Storage Bin / Vault must be 3–35 characters without repeated spam characters."
+      );
       return;
     }
     if (highValue && !trimmedStorage.toLowerCase().includes("vault")) {
@@ -123,7 +146,7 @@ export function LogFoundItemModal({
       foundDate,
       locationType: locType,
       location: loc,
-      finderId: finderId.trim() || "HK-108",
+      finderId: trimmedFinder,
       storageBin: trimmedStorage,
       highValue,
       guestId: matchedGuest?.id ?? null,
@@ -288,8 +311,10 @@ export function LogFoundItemModal({
               <input
                 type="text"
                 required
+                maxLength={14}
                 value={finderId}
                 onChange={(e) => setFinderId(e.target.value)}
+                placeholder="e.g. HK-108"
                 className="w-full rounded-lg border border-border bg-background text-foreground px-3 py-2 text-xs font-mono focus:outline-none focus:border-[#1a68ff]"
               />
             </div>
@@ -321,7 +346,7 @@ export function LogFoundItemModal({
                 type="text"
                 required
                 minLength={3}
-                maxLength={50}
+                maxLength={35}
                 value={storageBin}
                 onChange={(e) => setStorageBin(e.target.value)}
                 className="w-full rounded-lg border border-border bg-background text-foreground px-3 py-2 text-xs focus:outline-none focus:border-[#1a68ff]"
