@@ -151,10 +151,36 @@ export function BookingModal({
     }
   };
 
+  const maxAllowedDate = `${Number(defaultDate.slice(0, 4)) + 2}${defaultDate.slice(4)}`;
+  const hasSpamRepeat = (val: string) => /(.)\1{5,}/.test(val);
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setValidationError(null);
     setDateError(null);
+
+    const trimmedGuest = guestName.trim();
+    if (
+      trimmedGuest.length < 2 ||
+      !/[A-Za-z]{2,}/.test(trimmedGuest) ||
+      /\d/.test(trimmedGuest) ||
+      hasSpamRepeat(trimmedGuest)
+    ) {
+      setValidationError(
+        "Guest Full Name must be 2–80 letters without digits or repeated spam characters."
+      );
+      return;
+    }
+
+    const trimmedFlight = flightNo.trim();
+    if (
+      trimmedFlight &&
+      trimmedFlight.toUpperCase() !== "N/A" &&
+      !/^[A-Za-z0-9]{2,3}\s?-?\d{1,4}$/.test(trimmedFlight)
+    ) {
+      setValidationError("Flight Number must match airline format (e.g. PR 103).");
+      return;
+    }
 
     if (!date) {
       setDateError("Pickup date is required.");
@@ -166,13 +192,34 @@ export function BookingModal({
       setValidationError("Pickup date cannot be in the past.");
       return;
     }
-
-    if (pickupLocation.trim().length === 0 || pickupLocation.trim().length > 200) {
-      setValidationError("Pickup location must be between 1 and 200 characters.");
+    if (date > maxAllowedDate) {
+      setDateError(`Pickup date cannot be later than ${maxAllowedDate}.`);
+      setValidationError(`Pickup date cannot be later than ${maxAllowedDate}.`);
       return;
     }
-    if (dropoffLocation.trim().length === 0 || dropoffLocation.trim().length > 200) {
-      setValidationError("Drop-off location must be between 1 and 200 characters.");
+
+    const trimmedPickup = pickupLocation.trim();
+    const trimmedDropoff = dropoffLocation.trim();
+    if (
+      trimmedPickup.length < 3 ||
+      trimmedPickup.length > 200 ||
+      !/[A-Za-z]{2,}/.test(trimmedPickup) ||
+      hasSpamRepeat(trimmedPickup)
+    ) {
+      setValidationError(
+        "Pickup location must be 3–200 characters with meaningful text."
+      );
+      return;
+    }
+    if (
+      trimmedDropoff.length < 3 ||
+      trimmedDropoff.length > 200 ||
+      !/[A-Za-z]{2,}/.test(trimmedDropoff) ||
+      hasSpamRepeat(trimmedDropoff)
+    ) {
+      setValidationError(
+        "Drop-off location must be 3–200 characters with meaningful text."
+      );
       return;
     }
 
@@ -301,6 +348,8 @@ export function BookingModal({
               <input
                 type="text"
                 required
+                minLength={2}
+                maxLength={80}
                 value={guestName}
                 onChange={(e) => setGuestName(e.target.value)}
                 placeholder="Enter guest name"
@@ -371,7 +420,7 @@ export function BookingModal({
               </label>
               <input
                 type="text"
-                maxLength={40}
+                maxLength={12}
                 value={flightNo}
                 onChange={(e) => setFlightNo(e.target.value)}
                 placeholder="e.g. PR 103"
@@ -407,12 +456,15 @@ export function BookingModal({
                 type="date"
                 required
                 min={editingBooking ? undefined : defaultDate}
+                max={maxAllowedDate}
                 value={date}
                 onChange={(e) => {
                   const val = e.target.value;
                   setDate(val);
                   if (!editingBooking && val && val < defaultDate) {
                     setDateError("Pickup date cannot be in the past.");
+                  } else if (val && val > maxAllowedDate) {
+                    setDateError(`Pickup date cannot be later than ${maxAllowedDate}.`);
                   } else {
                     setDateError(null);
                   }
@@ -450,9 +502,10 @@ export function BookingModal({
                 max={720}
                 step={15}
                 value={durationMins}
-                onChange={(e) =>
-                  setDurationMins(e.target.value === "" ? "" : Number(e.target.value))
-                }
+                onChange={(e) => {
+                  const raw = e.target.value.replace(/\D/g, "").slice(0, 3);
+                  setDurationMins(raw === "" ? "" : Number(raw));
+                }}
                 className="w-full rounded-lg border border-border bg-background text-foreground px-3 py-2 text-xs focus:outline-none focus:border-[#1a73e8] dark:[&>option]:bg-card dark:[&>option]:text-foreground"
               />
             </div>
@@ -466,9 +519,10 @@ export function BookingModal({
                 min={1}
                 max={15}
                 value={pax}
-                onChange={(e) =>
-                  setPax(e.target.value === "" ? "" : Number(e.target.value))
-                }
+                onChange={(e) => {
+                  const raw = e.target.value.replace(/\D/g, "").slice(0, 2);
+                  setPax(raw === "" ? "" : Number(raw));
+                }}
                 className="w-full rounded-lg border border-border bg-background text-foreground px-3 py-2 text-xs focus:outline-none focus:border-[#1a73e8] dark:[&>option]:bg-card dark:[&>option]:text-foreground"
               />
             </div>
