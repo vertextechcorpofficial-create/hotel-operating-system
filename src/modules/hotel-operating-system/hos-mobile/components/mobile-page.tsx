@@ -1,15 +1,14 @@
 import type { ReactNode } from "react";
-import Link from "next/link";
-import { Monitor } from "lucide-react";
 import { NavUser } from "@/components/shared/app-sidebar/nav-user";
 import { getMobileHeaderUser } from "../server/header-user";
-import { MobileBottomNav } from "./bottom-nav";
+import { MobileMainMenu } from "./main-menu";
 import { HowToPopup } from "./how-to-popup";
-import { MOBILE_NAV_ITEMS, desktopHref, type MobileModuleSlug } from "../nav-items";
+import { MOBILE_NAV_ITEMS, type MobileModuleSlug } from "../nav-items";
 
 /**
  * Server frame for every /hos/<module>/mobile page:
- * compact top bar, scrollable content, bottom navigation.
+ * compact top bar (Menu button, title, help, user) and a scrollable content area.
+ * There is no bottom bar: the Menu button opens the main menu with search.
  * No SidebarTrigger on purpose: the sidebar links go to the desktop pages.
  * Lives inside the existing (hotel-operating-system) layout, so the sidebar,
  * lock overlay and middleware checks all still apply.
@@ -22,13 +21,7 @@ export async function MobilePage({ current, children }: { current: MobileModuleS
         <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-muted/30">
             <header className="relative z-10 flex h-14 shrink-0 items-center justify-between gap-2 border-b bg-background px-3">
                 <div className="flex min-w-0 items-center gap-2">
-                    <Link
-                        href={desktopHref(current)}
-                        aria-label="Open desktop version"
-                        className="-ml-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
-                    >
-                        <Monitor className="h-4 w-4" aria-hidden />
-                    </Link>
+                    <MobileMainMenu current={current} />
                     <h1 className="truncate text-base font-semibold">{title}</h1>
                 </div>
                 <div className="flex shrink-0 items-center gap-1">
@@ -39,11 +32,9 @@ export async function MobilePage({ current, children }: { current: MobileModuleS
                 </div>
             </header>
 
-            <main className="min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden">
+            <main className="min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden pb-[env(safe-area-inset-bottom)]">
                 <div className="mx-auto w-full max-w-xl p-4">{children}</div>
             </main>
-
-            <MobileBottomNav current={current} />
         </div>
     );
 }

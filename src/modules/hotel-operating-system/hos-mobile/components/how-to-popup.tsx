@@ -17,8 +17,8 @@ import { MOBILE_NAV_ITEMS, type MobileModuleSlug } from "../nav-items";
  */
 
 const COMMON_TIPS = [
-    "Use the bottom bar to switch screens. Tap More for the rest.",
-    "The monitor icon in the top bar opens the desktop version of this screen.",
+    "Tap Menu in the top bar to switch screens, or search for one.",
+    "Menu also has Open desktop version for the full desktop page.",
 ];
 
 const SCREEN_TIPS: Record<MobileModuleSlug, string[]> = {
