@@ -4,6 +4,7 @@ import {
   AMENITY_PACKAGES,
   validateSlotReservation,
 } from "@/modules/hotel-operating-system/amenity-scheduling/lib/slot-engine";
+import { getDeptScheduleAvailability } from "@/modules/hotel-operating-system/staff-roster/lib/roster-store";
 import {
   API_BASE_URL,
   FALLBACK_AMENITY_RESERVATIONS,
@@ -187,10 +188,34 @@ export async function GET() {
       ? abResult.data.map((row, idx) => mapDirectusAmenityRow(row, today, idx))
       : store.bookings;
 
+  const rosterAvailability = await getDeptScheduleAvailability(
+    "Spa & Concierge",
+    today
+  ).catch(() => []);
+
+  const syncedResources = store.resources.map((res) => {
+    if (res.category !== "Therapist") return res;
+    const cleanName = res.name.replace(/^Therapist:\s*/i, "").trim().toLowerCase();
+    const rosterMatch = rosterAvailability.find(
+      (r) => r.name.trim().toLowerCase() === cleanName
+    );
+    if (!rosterMatch) return res;
+    if (!rosterMatch.shift) {
+      return { ...res, active: false };
+    }
+    const shiftBounds =
+      rosterMatch.shift === "Morning"
+        ? { shiftStart: 9, shiftEnd: 14 }
+        : rosterMatch.shift === "Swing"
+        ? { shiftStart: 14, shiftEnd: 18 }
+        : { shiftStart: 9, shiftEnd: 18 };
+    return { ...res, active: true, ...shiftBounds };
+  });
+
   return NextResponse.json({
     success: true,
     data: {
-      resources: store.resources,
+      resources: syncedResources,
       bookings: activeBookings,
       folioPostings: combinedPostings,
       reservations,
@@ -198,6 +223,7 @@ export async function GET() {
         businessDate: today,
         directusAmenityMode: abResult.ok ? "live" : "fallback",
         reservationsSource,
+        rosterAvailability,
       },
     },
   });

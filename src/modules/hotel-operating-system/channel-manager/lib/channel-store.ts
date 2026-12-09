@@ -1,5 +1,6 @@
 import { cookies } from "next/headers";
 import { COOKIE_NAME, decodeJwtPayload } from "@/lib/auth-utils";
+import { getDynamicRateForRoomName } from "@/modules/hotel-operating-system/rate-management/lib/rate-store";
 import type {
   ChannelSyncLog,
   IngestedOtaReservation,
@@ -633,11 +634,16 @@ export async function fetchDirectusLiveInventory(
         };
       }
 
+      const dynamicQuote = await getDynamicRateForRoomName(
+        typeName,
+        dates[0] || getManilaBusinessDate()
+      ).catch(() => null);
+
       rows.push({
         roomType: typeName,
         physicalRooms,
         outOfOrder,
-        parityRate: Number(rt.price) || 4500,
+        parityRate: dynamicQuote?.finalRate || Number(rt.price) || 4500,
         dates: dateCells,
       });
     }

@@ -4,6 +4,7 @@ import {
   canActorManageBookings,
   checkResourceConflicts,
 } from "@/modules/hotel-operating-system/transport-concierge/lib/dispatch-engine";
+import { getDeptScheduleAvailability } from "@/modules/hotel-operating-system/staff-roster/lib/roster-store";
 import {
   API_BASE_URL,
   FALLBACK_RESERVATIONS,
@@ -230,19 +231,42 @@ export async function GET() {
     ...liveTransportCharges.filter((p) => !seenPostingIds.has(p.postingId)),
   ];
 
+  const rosterAvailability = await getDeptScheduleAvailability(
+    "Spa & Concierge",
+    today
+  ).catch(() => []);
+
+  const syncedDrivers = store.drivers.map((drv) => {
+    const rosterMatch = rosterAvailability.find(
+      (r) => r.name.trim().toLowerCase() === drv.name.trim().toLowerCase()
+    );
+    if (!rosterMatch) return drv;
+    if (!rosterMatch.shift) {
+      return { ...drv, onDuty: false };
+    }
+    const shiftWindow =
+      rosterMatch.shift === "Morning"
+        ? { shiftStart: "06:00", shiftEnd: "14:00" }
+        : rosterMatch.shift === "Swing"
+        ? { shiftStart: "14:00", shiftEnd: "22:00" }
+        : { shiftStart: "22:00", shiftEnd: "06:00" };
+    return { ...drv, onDuty: true, ...shiftWindow };
+  });
+
   return NextResponse.json({
     success: true,
     data: {
       bookings,
       reservations,
       vehicles: store.vehicles,
-      drivers: store.drivers,
+      drivers: syncedDrivers,
       folioPostings: combinedPostings,
       meta: {
         businessDate: today,
         directusBookingsMode,
         reservationsSource,
         turnaroundBufferMins: 30,
+        rosterAvailability,
       },
     },
   });

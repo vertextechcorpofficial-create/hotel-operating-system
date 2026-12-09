@@ -4,6 +4,16 @@ import { directus } from "../lib/directus";
 import { createItem, createItems, readItems, updateItem, updateItems } from "@directus/sdk";
 import { initiatePaymentSession } from "./payment/paymongo.service";
 import { bookingSchema, BookingFormValues } from "../schema/booking.schema";
+import {
+  addDaysISO,
+  computeNightlyRate,
+  validatePromo,
+} from "@/modules/hotel-operating-system/rate-management/lib/rate-engine";
+import {
+  appendRateAudit,
+  getRateWorkspace,
+  syncPromoCodeToDirectus,
+} from "@/modules/hotel-operating-system/rate-management/lib/rate-store";
 
 // --- STRICT INTERFACES FOR DOMAIN TYPE SAFETY ---
 
@@ -17,6 +27,7 @@ interface BookingTransactionPayload {
   total: number;
   adults: number;
   children: number;
+  promoCode?: string;
 }
 
 interface DirectusRoom {
@@ -309,16 +320,64 @@ export async function createBookingTransaction(
 
     let trueNumericTotal = 0;
     const roomNamesList: string[] = [];
+    const rateWs = await getRateWorkspace().catch(() => null);
+    const matchedRateCodes: string[] = [];
+
     for (const [roomTypeIdStr, countRequested] of Object.entries(typeAllocations)) {
       const rt = priceByType.get(Number(roomTypeIdStr));
       if (!rt || rt.price <= 0) {
         throw new Error("Invalid room type selected.");
       }
-      trueNumericTotal += rt.price * countRequested * dates.length;
+
+      const normalized = rt.name.trim().toLowerCase();
+      const matchedRateType = rateWs?.roomTypes.find(
+        (r) =>
+          r.name.toLowerCase() === normalized ||
+          normalized.includes(r.name.toLowerCase()) ||
+          r.name.toLowerCase().includes(normalized)
+      );
+
+      if (matchedRateType && rateWs) {
+        matchedRateCodes.push(matchedRateType.code);
+        let cur = details.checkin;
+        for (let i = 0; i < dates.length; i++) {
+          const calc = computeNightlyRate(
+            matchedRateType.code,
+            cur,
+            rateWs.roomTypes,
+            rateWs.rateRules
+          );
+          trueNumericTotal += calc.finalRate * countRequested;
+          cur = addDaysISO(cur, 1);
+        }
+      } else {
+        trueNumericTotal += rt.price * countRequested * dates.length;
+      }
+
       roomNamesList.push(countRequested > 1 ? `${rt.name} x${countRequested}` : rt.name);
     }
+
+    let validatedPromo: NonNullable<ReturnType<typeof validatePromo>["promo"]> | null = null;
+    const cleanedPromo = (details.promoCode || "").trim().toUpperCase();
+    if (cleanedPromo && rateWs) {
+      const primaryCode = matchedRateCodes[0] || rateWs.roomTypes[0]?.code || "DLX-K";
+      const pr = validatePromo(
+        cleanedPromo,
+        primaryCode,
+        dates.length,
+        trueNumericTotal,
+        details.checkin,
+        rateWs.promoCodes
+      );
+      if (!pr.valid || !pr.promo) {
+        throw new Error(pr.msg || `Promo code "${cleanedPromo}" is invalid.`);
+      }
+      validatedPromo = pr.promo;
+      trueNumericTotal = Math.max(0, trueNumericTotal - pr.discount);
+    }
+
     trueNumericTotal = Math.round(trueNumericTotal * 100) / 100;
-    if (isNaN(trueNumericTotal) || trueNumericTotal <= 0) {
+    if (isNaN(trueNumericTotal) || trueNumericTotal < 0) {
       throw new Error("Unable to compute valid reservation total.");
     }
 
@@ -405,6 +464,22 @@ export async function createBookingTransaction(
 
     if (!paymentSession.success || !paymentSession.checkoutUrl) {
       throw new Error(paymentSession.error || "The processing financial gateway rejected token authorization initialization.");
+    }
+
+    if (validatedPromo) {
+      try {
+        validatedPromo.usedCount += 1;
+        await syncPromoCodeToDirectus(validatedPromo, false);
+        await appendRateAudit(
+          "Guest Web Checkout",
+          "Public Guest",
+          `promo_codes_hos (${validatedPromo.code})`,
+          `Redeemed on RES-${reservation.id} (${validatedPromo.usedCount}/${validatedPromo.totalCap})`,
+          "Guest checkout promo redemption"
+        );
+      } catch (promoErr) {
+        console.warn("Non-blocking promo usage increment warning:", promoErr);
+      }
     }
 
     return { 
