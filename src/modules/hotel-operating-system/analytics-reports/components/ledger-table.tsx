@@ -142,19 +142,20 @@ export function LedgerTable({ rows, loading }: LedgerTableProps) {
                 <th className="py-3.5 px-4">Charge Category</th>
                 <th className="py-3.5 px-4">Payment Method</th>
                 <th className="py-3.5 px-4">Audit Status</th>
+                <th className="py-3.5 px-4 text-right">Billed Amount</th>
                 <th className="py-3.5 px-4 text-right">Settled Amount</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border text-xs">
               {loading ? (
                 <tr>
-                  <td colSpan={6} className="py-10 text-center text-muted-foreground">
+                  <td colSpan={7} className="py-10 text-center text-muted-foreground">
                     Loading folio reconciliation records...
                   </td>
                 </tr>
               ) : pagedRows.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="py-10 text-center text-muted-foreground">
+                  <td colSpan={7} className="py-10 text-center text-muted-foreground">
                     No folio transactions match your active filter criteria.
                   </td>
                 </tr>
@@ -210,8 +211,11 @@ export function LedgerTable({ rows, loading }: LedgerTableProps) {
                         {row.auditStatus}
                       </span>
                     </td>
-                    <td className="py-3.5 px-4 text-right font-bold text-foreground whitespace-nowrap tabular-nums">
+                    <td className="py-3.5 px-4 text-right font-semibold text-muted-foreground whitespace-nowrap tabular-nums">
                       {formatCurrency(row.amount)}
+                    </td>
+                    <td className="py-3.5 px-4 text-right font-bold text-foreground whitespace-nowrap tabular-nums">
+                      {formatCurrency(row.settledAmount)}
                     </td>
                   </tr>
                 ))

@@ -46,6 +46,7 @@ export interface ReconciliationLedgerRow {
   paymentMethod: "PayMongo" | "Card" | "Cash";
   auditStatus: "Settled" | "Pending" | "Voided";
   amount: number;
+  settledAmount: number;
 }
 
 export interface AnalyticsReportData {

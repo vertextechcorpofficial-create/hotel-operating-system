@@ -154,7 +154,7 @@ export default function AnalyticsReportsModule() {
   };
 
   const handleConfirmSignOff = async () => {
-    if (!data) return;
+    if (!data || isPeriodClosed) return;
     setSigningOff(true);
     try {
       await recordAuditAction("night_audit_signoff");
@@ -179,6 +179,7 @@ export default function AnalyticsReportsModule() {
   const effectiveStatusLabel = signedOffLocally
     ? "Closed (Audited & Locked)"
     : data?.auditStatusLabel || "Open (Current Business Day)";
+  const isPeriodClosed = effectiveStatusLabel.startsWith("Closed");
 
   return (
     <div className="p-2 sm:p-4 space-y-5 max-w-[1600px] w-full mx-auto text-foreground">
@@ -218,11 +219,20 @@ export default function AnalyticsReportsModule() {
           <button
             type="button"
             onClick={() => setSignOffOpen(true)}
-            disabled={loading || !data}
-            className="px-3.5 py-2 rounded-lg text-xs font-semibold bg-card border border-border text-foreground hover:bg-muted shadow-sm flex items-center gap-2 transition-all disabled:opacity-60"
+            disabled={loading || !data || isPeriodClosed}
+            title={
+              isPeriodClosed
+                ? "This period is already closed and locked"
+                : "Sign off Night Audit for this period"
+            }
+            className="px-3.5 py-2 rounded-lg text-xs font-semibold bg-card border border-border text-foreground hover:bg-muted shadow-sm flex items-center gap-2 transition-all disabled:opacity-60 disabled:cursor-not-allowed"
           >
-            <Clock className="w-3.5 h-3.5 text-amber-500" />
-            Night Audit Sign-Off
+            {isPeriodClosed ? (
+              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
+            ) : (
+              <Clock className="w-3.5 h-3.5 text-amber-500" />
+            )}
+            {isPeriodClosed ? "Signed Off" : "Night Audit Sign-Off"}
           </button>
 
           <button
