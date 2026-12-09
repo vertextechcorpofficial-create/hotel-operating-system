@@ -35,7 +35,7 @@ export default function AmenitySchedulingModule() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const [activeRole, setActiveRole] = useState<AmenityRole>("Receptionist");
+  const [activeRole, setActiveRole] = useState<AmenityRole>("Manager");
   const [subView, setSubView] = useState<SubView>("grid");
 
   const [dateFilter, setDateFilter] = useState("");

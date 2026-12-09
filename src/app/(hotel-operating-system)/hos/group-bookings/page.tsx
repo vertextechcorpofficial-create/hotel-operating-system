@@ -12,7 +12,6 @@ import { NavUser } from "@/components/shared/app-sidebar/nav-user";
 import { cookies } from "next/headers";
 
 import GroupBookingsModule from "@/modules/hotel-operating-system/group-bookings";
-import { HeaderRoleSwitcher } from "@/modules/hotel-operating-system/group-bookings/components/header-role-switcher";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -113,7 +112,6 @@ export default async function GroupBookingsPage() {
         </div>
 
         <div className="flex h-full items-center gap-3 px-2 sm:px-4 shrink-0 max-w-[60vw] sm:max-w-none overflow-hidden">
-          <HeaderRoleSwitcher />
           <NavUser user={headerUser} />
         </div>
       </header>
