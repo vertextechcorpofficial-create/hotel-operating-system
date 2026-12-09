@@ -131,8 +131,8 @@ export default function FrontDeskDashboardMobile() {
 
     const departureTone = (): { badge: string | null; className: string } => {
         if (!now) return { badge: null, className: "" };
-        if (now >= atHour(now, 12)) return { badge: "Late checkout", className: "border-l-4 border-l-rose-500" };
-        if (now >= atHour(now, 11)) return { badge: "Under 1 hr", className: "border-l-4 border-l-amber-500" };
+        if (now >= atHour(now, 12)) return { badge: "Late checkout", className: "border-l-4 border-l-foreground" };
+        if (now >= atHour(now, 11)) return { badge: "Under 1 hr", className: "border-l-4 border-l-foreground/40" };
         return { badge: null, className: "" };
     };
 
@@ -154,9 +154,9 @@ export default function FrontDeskDashboardMobile() {
             {error ? <MobileError message={error} onRetry={load} /> : null}
 
             <div className="grid grid-cols-3 gap-2">
-                <MobileStat label="Available" tone="blue" value={loading ? "–" : stats.availableRooms} hint={`of ${stats.totalRooms} rooms`} />
-                <MobileStat label="Arrivals" tone="green" value={loading ? "–" : stats.pendingArrivals} hint={`of ${stats.totalArrivals} today`} />
-                <MobileStat label="Departures" tone="amber" value={loading ? "–" : stats.pendingDepartures} hint={`${stats.completedCheckouts} out`} />
+                <MobileStat label="Available" value={loading ? "–" : stats.availableRooms} hint={`of ${stats.totalRooms} rooms`} />
+                <MobileStat label="Arrivals" value={loading ? "–" : stats.pendingArrivals} hint={`of ${stats.totalArrivals} today`} />
+                <MobileStat label="Departures" value={loading ? "–" : stats.pendingDepartures} hint={`${stats.completedCheckouts} out`} />
             </div>
 
             <MobileSearch value={query} onChange={setQuery} placeholder="Search guest or room" />
@@ -193,12 +193,12 @@ export default function FrontDeskDashboardMobile() {
                                                 </p>
                                             </div>
                                             {checkedIn ? (
-                                                <Badge className="shrink-0 gap-1 border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-400">
+                                                <Badge className="shrink-0 gap-1 border-foreground bg-foreground text-background">
                                                     <CheckCircle2 className="h-3 w-3" />
                                                     In
                                                 </Badge>
                                             ) : (
-                                                <Badge variant="outline" className={ready ? "shrink-0 border-sky-500 text-sky-600 dark:text-sky-400" : "shrink-0 text-muted-foreground"}>
+                                                <Badge variant="outline" className={ready ? "shrink-0 border-foreground text-foreground" : "shrink-0 text-muted-foreground"}>
                                                     {ready ? "Ready" : "From 2 PM"}
                                                 </Badge>
                                             )}

@@ -21,10 +21,10 @@ const PAGE = 30;
 
 function statusClass(status: string) {
     const s = status.toLowerCase();
-    if (s === "completed") return "border-emerald-500/20 bg-emerald-500/15 text-emerald-700 dark:text-emerald-400";
-    if (s === "pending") return "border-amber-500/20 bg-amber-500/15 text-amber-700 dark:text-amber-400";
+    if (s === "completed") return "border-border text-muted-foreground";
+    if (s === "pending") return "border-foreground/40 text-foreground";
     if (s === "cancelled") return "border-destructive/20 bg-destructive/15 text-destructive";
-    if (s === "in-house" || s === "checked in" || s === "checked-in") return "border-blue-500/20 bg-blue-500/15 text-blue-700 dark:text-blue-400";
+    if (s === "in-house" || s === "checked in" || s === "checked-in") return "border-foreground bg-foreground text-background";
     return "";
 }
 

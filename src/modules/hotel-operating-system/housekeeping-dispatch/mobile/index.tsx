@@ -49,19 +49,19 @@ const NEXT_STEP: Record<string, { to: string; label: string } | undefined> = {
 const manilaIso = () => new Date(Date.now() + 8 * 60 * 60 * 1000).toISOString().replace("Z", "");
 
 function priorityClass(p?: string) {
-    if (p === "Urgent" || p === "High") return "border-red-200 bg-red-100 text-red-800 dark:border-red-800/60 dark:bg-red-950/60 dark:text-red-300";
-    if (p === "Low") return "border-slate-200 bg-slate-100 text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200";
-    return "border-blue-200 bg-blue-50 text-blue-800 dark:border-blue-800/60 dark:bg-blue-950/60 dark:text-blue-300";
+    if (p === "Urgent" || p === "High") return "border-foreground bg-foreground text-background";
+    if (p === "Low") return "border-border text-muted-foreground";
+    return "border-foreground/40 text-foreground";
 }
 
 function StatusLabel({ status }: { status: string }) {
     switch (status) {
         case "In Progress":
-            return <span className="flex items-center gap-1 text-xs font-semibold text-amber-600 dark:text-amber-400"><Loader2 className="h-3.5 w-3.5 animate-spin" />In progress</span>;
+            return <span className="flex items-center gap-1 text-xs font-semibold text-foreground"><Loader2 className="h-3.5 w-3.5 animate-spin" />In progress</span>;
         case "Inspecting":
-            return <span className="flex items-center gap-1 text-xs font-semibold text-purple-600 dark:text-purple-400"><ShieldAlert className="h-3.5 w-3.5" />Inspecting</span>;
+            return <span className="flex items-center gap-1 text-xs font-semibold text-foreground"><ShieldAlert className="h-3.5 w-3.5" />Inspecting</span>;
         case "Completed":
-            return <span className="flex items-center gap-1 text-xs font-semibold text-emerald-600 dark:text-emerald-400"><CheckCircle2 className="h-3.5 w-3.5" />Completed</span>;
+            return <span className="flex items-center gap-1 text-xs font-semibold text-muted-foreground"><CheckCircle2 className="h-3.5 w-3.5" />Completed</span>;
         default:
             return <span className="flex items-center gap-1 text-xs font-medium text-muted-foreground"><Clock className="h-3.5 w-3.5" />{status}</span>;
     }
@@ -149,9 +149,9 @@ export default function HousekeepingDispatchMobile() {
             {error ? <MobileError message={error} onRetry={() => load()} /> : null}
 
             <div className="grid grid-cols-3 gap-2">
-                <MobileStat label="To do" tone="red" value={loading || !stats ? "–" : stats.cleaningAndMaintenanceTasks} />
-                <MobileStat label="In progress" tone="amber" value={loading || !stats ? "–" : stats.inProgress} />
-                <MobileStat label="Done today" tone="green" value={loading || !stats ? "–" : stats.cleanedToday} />
+                <MobileStat label="To do" value={loading || !stats ? "–" : stats.cleaningAndMaintenanceTasks} />
+                <MobileStat label="In progress" value={loading || !stats ? "–" : stats.inProgress} />
+                <MobileStat label="Done today" value={loading || !stats ? "–" : stats.cleanedToday} />
             </div>
 
             <MobileChips<StatusFilter>
@@ -205,7 +205,7 @@ export default function HousekeepingDispatchMobile() {
                                     {t.task_description ? <p className="mt-2 line-clamp-3 text-sm text-muted-foreground">{t.task_description}</p> : null}
                                     <div className="mt-2 flex flex-wrap gap-x-3 text-xs text-muted-foreground">
                                         {t.estimated_duration_minutes ? <span>~{t.estimated_duration_minutes} min</span> : null}
-                                        {t.blocks_availability ? <span className="text-red-600 dark:text-red-400">Blocks room availability</span> : null}
+                                        {t.blocks_availability ? <span className="font-medium text-foreground">Blocks room availability</span> : null}
                                     </div>
                                     {step ? (
                                         <Button className="mt-3 h-11 w-full rounded-xl" disabled={busy} onClick={() => advance(t)}>

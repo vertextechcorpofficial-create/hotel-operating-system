@@ -22,11 +22,11 @@ import { daySummary, guestName, roomStateOn, unassignedOn, type RoomDayState } f
 const DAYS = 7;
 
 const STATE_STYLE: Record<string, string> = {
-    free: "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-400",
-    Pending: "border-amber-300 bg-amber-100 text-amber-800 dark:border-amber-700 dark:bg-amber-900/40 dark:text-amber-300",
-    "Checked-In": "border-blue-300 bg-blue-100 text-blue-800 dark:border-blue-700 dark:bg-blue-900/40 dark:text-blue-300",
-    "Checked-Out": "border-slate-300 bg-slate-100 text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400",
-    blocked: "border-red-300 bg-red-100 text-red-800 dark:border-red-700 dark:bg-red-900/40 dark:text-red-300",
+    free: "border-border text-muted-foreground",
+    Pending: "border-foreground/40 text-foreground",
+    "Checked-In": "border-foreground bg-foreground text-background",
+    "Checked-Out": "border-border bg-muted text-foreground text-muted-foreground",
+    blocked: "border-foreground bg-muted text-foreground line-through",
 };
 
 function stateLabel(s: RoomDayState) {
@@ -153,9 +153,9 @@ export default function AvailabilityCalendarMobile() {
 
             {summary ? (
                 <div className="grid grid-cols-3 gap-2">
-                    <MobileStat label="Free" tone="green" value={summary.free} />
-                    <MobileStat label="Reserved" tone="blue" value={summary.reserved} />
-                    <MobileStat label="Blocked" tone="red" value={summary.blocked} />
+                    <MobileStat label="Free" value={summary.free} />
+                    <MobileStat label="Reserved" value={summary.reserved} />
+                    <MobileStat label="Blocked" value={summary.blocked} />
                 </div>
             ) : null}
 

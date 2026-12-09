@@ -4,6 +4,7 @@ import { Monitor } from "lucide-react";
 import { NavUser } from "@/components/shared/app-sidebar/nav-user";
 import { getMobileHeaderUser } from "../server/header-user";
 import { MobileBottomNav } from "./bottom-nav";
+import { HowToPopup } from "./how-to-popup";
 import { MOBILE_NAV_ITEMS, desktopHref, type MobileModuleSlug } from "../nav-items";
 
 /**
@@ -30,8 +31,11 @@ export async function MobilePage({ current, children }: { current: MobileModuleS
                     </Link>
                     <h1 className="truncate text-base font-semibold">{title}</h1>
                 </div>
-                <div className="max-w-[45vw] shrink-0 overflow-hidden">
-                    <NavUser user={user} />
+                <div className="flex shrink-0 items-center gap-1">
+                    <HowToPopup current={current} />
+                    <div className="max-w-[40vw] overflow-hidden">
+                        <NavUser user={user} />
+                    </div>
                 </div>
             </header>
 

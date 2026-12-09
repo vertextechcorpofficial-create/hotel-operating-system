@@ -76,8 +76,8 @@ function fmtTime(iso: string) {
 
 function statusClass(status: string) {
     const s = status.toLowerCase();
-    if (s === "settled" || s === "completed") return "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400";
-    if (s === "liability held") return "border-blue-500/30 bg-blue-500/10 text-blue-700 dark:text-blue-400";
+    if (s === "settled" || s === "completed") return "border-border text-muted-foreground";
+    if (s === "liability held") return "border-foreground/40 text-foreground";
     if (s === "refunded" || s === "voided") return "border-destructive/30 bg-destructive/10 text-destructive";
     return "";
 }
@@ -161,8 +161,8 @@ export default function ShiftLedgerMobile() {
             <MobileCard
                 className={
                     shift
-                        ? "border-emerald-200 bg-emerald-50/60 dark:border-emerald-800 dark:bg-emerald-950/20"
-                        : "border-amber-200 bg-amber-50/60 dark:border-amber-800 dark:bg-amber-950/20"
+                        ? "border-foreground"
+                        : "border-dashed"
                 }
             >
                 <div className="flex items-center justify-between gap-3">
@@ -195,9 +195,9 @@ export default function ShiftLedgerMobile() {
 
             <div className="grid grid-cols-2 gap-2">
                 <MobileStat label="Starting cash" value={loading ? "–" : php(shift ? num(shift.starting_cash) : 0)} />
-                <MobileStat label="Expected drawer" tone="green" value={loading ? "–" : php(agg.expectedCash)} />
-                <MobileStat label="Revenue" tone="blue" value={loading ? "–" : php(agg.recognizedRevenue)} />
-                <MobileStat label="Liabilities held" tone="amber" value={loading ? "–" : php(agg.liabilities)} />
+                <MobileStat label="Expected drawer"  value={loading ? "–" : php(agg.expectedCash)} />
+                <MobileStat label="Revenue"  value={loading ? "–" : php(agg.recognizedRevenue)} />
+                <MobileStat label="Liabilities held"  value={loading ? "–" : php(agg.liabilities)} />
             </div>
 
             <MobileSection title="Transactions">
@@ -229,7 +229,7 @@ export default function ShiftLedgerMobile() {
                                             <p className="text-xs text-muted-foreground">{fmtTime(e.date)}</p>
                                         </div>
                                         <div className="flex shrink-0 flex-col items-end gap-1">
-                                            <span className={cn("text-sm font-bold tabular-nums", e.kind === "Payment" ? "text-emerald-600 dark:text-emerald-400" : "")}>
+                                            <span className={cn("text-sm font-bold tabular-nums", "")}>
                                                 {e.kind === "Payment" ? "+" : ""}
                                                 {php(e.amount)}
                                             </span>

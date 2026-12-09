@@ -34,18 +34,10 @@ export function MobileCard({ children, className, onClick }: { children: ReactNo
     return <div className={cn(base, className)}>{children}</div>;
 }
 
-export function MobileStat({ label, value, hint, tone = "default" }: { label: string; value: ReactNode; hint?: string; tone?: "default" | "blue" | "green" | "amber" | "red" | "purple" }) {
-    const tones: Record<string, string> = {
-        default: "text-foreground",
-        blue: "text-blue-600 dark:text-blue-400",
-        green: "text-emerald-600 dark:text-emerald-400",
-        amber: "text-amber-600 dark:text-amber-400",
-        red: "text-red-600 dark:text-red-400",
-        purple: "text-purple-600 dark:text-purple-400",
-    };
+export function MobileStat({ label, value, hint }: { label: string; value: ReactNode; hint?: string }) {
     return (
         <div className="min-w-0 rounded-2xl border bg-card p-3 shadow-sm">
-            <p className={cn("truncate text-xs font-medium", tones[tone])}>{label}</p>
+            <p className="truncate text-xs font-medium text-muted-foreground">{label}</p>
             <p className="mt-1 text-2xl font-bold tabular-nums">{value}</p>
             {hint ? <p className="truncate text-[11px] text-muted-foreground">{hint}</p> : null}
         </div>
