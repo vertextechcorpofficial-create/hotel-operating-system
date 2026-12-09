@@ -20,6 +20,10 @@
 export interface ReviewData {
   id: number
   name: string
+  location: string
+  stayType: string
+  verified: boolean
+  avatarTone: string
   rating: number
   gradient: string
   initials: string

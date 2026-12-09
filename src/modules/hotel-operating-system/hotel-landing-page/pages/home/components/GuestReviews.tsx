@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Quote, ArrowRight } from "lucide-react";
+import { Quote, ArrowRight, BadgeCheck, MapPin } from "lucide-react";
 import { reviews } from "../../../data/data";
 
 export function GuestReviews() {
@@ -47,11 +47,18 @@ export function GuestReviews() {
           <button
             type="button"
             onClick={() => setShowAll((prev) => !prev)}
+            aria-expanded={showAll}
             className="flex items-center gap-4 bg-[#1C1A17] text-white border border-[#D4AF37]/40 rounded-xl pl-5 pr-2 py-2 hover:bg-[#C59B27] transition-all duration-300 group cursor-pointer"
           >
-            <span className="font-medium text-[15px]">{showAll ? "Show Less" : "View All"}</span>
+            <span className="font-medium text-[15px]">
+              {showAll ? "Show Less" : `View All (${reviews.length})`}
+            </span>
             <div className="w-9 h-9 rounded-full bg-white text-black flex items-center justify-center transition-transform group-hover:translate-x-0.5">
-              <ArrowRight size={18} strokeWidth={2.5} />
+              <ArrowRight
+                size={18}
+                strokeWidth={2.5}
+                className={`transition-transform duration-300 ${showAll ? "-rotate-90" : ""}`}
+              />
             </div>
           </button>
         </div>
@@ -68,28 +75,54 @@ export function GuestReviews() {
                 className="absolute -top-2 right-4 text-white/[0.03] fill-white/[0.03] group-hover:text-white/[0.05] transition-colors duration-500 pointer-events-none"
               />
 
-              {/* Minimal Text Metric Label instead of loose icon rows */}
-              <div className="text-[10px] font-bold tracking-[0.15em] text-amber-400 uppercase font-sans mb-6 bg-white/5 border border-white/10 px-2 py-0.5 w-fit rounded-sm">
-                ★ {featuredReview.rating.toFixed(1)} Score
+              {/* Score + Verified Guest header */}
+              <div className="flex flex-wrap items-center justify-between gap-3 mb-6 relative z-10">
+                <div className="text-[10px] font-bold tracking-[0.15em] text-amber-400 uppercase font-sans bg-white/5 border border-white/10 px-2.5 py-1 rounded-sm">
+                  ★ {featuredReview.rating.toFixed(1)} Score
+                </div>
+                {featuredReview.verified && (
+                  <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-emerald-300 font-sans">
+                    <BadgeCheck size={14} className="text-emerald-400 shrink-0" />
+                    Verified Manila Bayfront Guest
+                  </span>
+                )}
               </div>
 
               {/* Review text — large serif style layout */}
               <p className="text-white text-lg md:text-xl font-light leading-relaxed mb-8 max-w-2xl relative z-10 font-sans">
                 &ldquo;{featuredReview.review.split(". ")[0]}.{" "}
-                <span className="font-serif italic text-zinc-400">
+                <span className="font-serif italic text-zinc-300">
                   {featuredReview.review.split(". ").slice(1).join(". ")}
                 </span>&rdquo;
               </p>
 
               {/* Profile row */}
-              <div className="flex items-center gap-4 border-t border-white/10 pt-6 relative z-10">
-                <div className="w-9 h-9 rounded-sm bg-white/10 border border-white/10 text-white flex items-center justify-center shrink-0">
-                  <span className="text-white text-xs font-bold tracking-wider font-sans">{featuredReview.initials}</span>
+              <div className="flex flex-wrap items-center justify-between gap-4 border-t border-white/10 pt-6 relative z-10">
+                <div className="flex items-center gap-3.5">
+                  <div className="relative shrink-0">
+                    <div className={`w-10 h-10 rounded-full border flex items-center justify-center ${featuredReview.avatarTone}`}>
+                      <span className="text-xs font-bold tracking-wider font-sans">{featuredReview.initials}</span>
+                    </div>
+                    {featuredReview.verified && (
+                      <span
+                        title="Verified Guest"
+                        className="absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full bg-emerald-400 border-2 border-zinc-950"
+                      />
+                    )}
+                  </div>
+                  <div>
+                    <p className="text-white text-sm font-serif font-medium">{featuredReview.name}</p>
+                    <p className="text-zinc-400 text-[11px] font-sans tracking-wide mt-0.5 flex items-center gap-1.5">
+                      <MapPin size={11} className="text-[#C59B27] shrink-0" />
+                      <span>{featuredReview.location}</span>
+                      <span className="text-zinc-600">•</span>
+                      <span>{featuredReview.stayType}</span>
+                    </p>
+                  </div>
                 </div>
-                <div>
-                  <p className="text-white text-sm font-serif font-medium">{featuredReview.name}</p>
-                  <p className="text-zinc-500 text-[11px] font-sans tracking-wide mt-0.5">{featuredReview.room} <span className="text-zinc-700 px-1">|</span> {featuredReview.date}</p>
-                </div>
+                <p className="text-zinc-400 text-[11px] font-sans tracking-wide">
+                  {featuredReview.room} <span className="text-zinc-600 px-1">|</span> {featuredReview.date}
+                </p>
               </div>
             </div>
           )}
@@ -101,9 +134,17 @@ export function GuestReviews() {
               className="relative bg-white rounded-2xl border border-zinc-200 p-6 md:p-8 hover:border-zinc-400 transition-colors duration-200 group overflow-hidden flex flex-col justify-between"
             >
               <div className="relative z-10">
-                {/* Micro-score bar */}
-                <div className="text-[10px] font-bold tracking-[0.15em] text-zinc-800 uppercase font-sans mb-4 bg-zinc-50 border border-zinc-200/60 px-2 py-0.5 w-fit rounded-sm">
-                  ★ {review.rating.toFixed(1)} Score
+                {/* Micro-score + verified stay row */}
+                <div className="flex items-center justify-between gap-2 mb-4">
+                  <div className="text-[10px] font-bold tracking-[0.15em] text-zinc-800 uppercase font-sans bg-zinc-50 border border-zinc-200/60 px-2 py-0.5 w-fit rounded-sm">
+                    ★ {review.rating.toFixed(1)} Score
+                  </div>
+                  {review.verified && (
+                    <span className="inline-flex items-center gap-1 text-[10px] font-medium text-emerald-700 bg-emerald-50 border border-emerald-200/70 px-2 py-0.5 rounded-full font-sans">
+                      <BadgeCheck size={12} className="text-emerald-600 shrink-0" />
+                      Verified Stay
+                    </span>
+                  )}
                 </div>
 
                 {/* Review text */}
@@ -114,12 +155,25 @@ export function GuestReviews() {
 
               {/* Profile row adjusted structurally at the bottom border row */}
               <div className="flex items-center gap-3 border-t border-zinc-100 pt-5 relative z-10">
-                <div className="w-8 h-8 rounded-sm bg-zinc-100 border border-zinc-200 text-zinc-800 flex items-center justify-center shrink-0">
-                  <span className="text-zinc-800 text-[10px] font-bold font-sans">{review.initials}</span>
+                <div className="relative shrink-0">
+                  <div className={`w-9 h-9 rounded-full border flex items-center justify-center ${review.avatarTone}`}>
+                    <span className="text-[11px] font-bold font-sans">{review.initials}</span>
+                  </div>
+                  {review.verified && (
+                    <span
+                      title="Verified Guest"
+                      className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-500 border-2 border-white"
+                    />
+                  )}
                 </div>
-                <div>
-                  <p className="text-zinc-900 text-[13px] font-serif font-medium">{review.name}</p>
-                  <p className="text-zinc-400 text-[11px] font-sans tracking-wide mt-0.5">{review.room} <span className="text-zinc-200 px-0.5">|</span> {review.date}</p>
+                <div className="min-w-0">
+                  <p className="text-zinc-900 text-[13px] font-serif font-medium truncate">{review.name}</p>
+                  <p className="text-zinc-500 text-[11px] font-sans tracking-wide mt-0.5 truncate">
+                    {review.location} <span className="text-zinc-300 px-0.5">•</span> {review.stayType}
+                  </p>
+                  <p className="text-zinc-500 text-[11px] font-sans tracking-wide mt-0.5 truncate">
+                    {review.room} <span className="text-zinc-300 px-0.5">|</span> {review.date}
+                  </p>
                 </div>
               </div>
             </div>
