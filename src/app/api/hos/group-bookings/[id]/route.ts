@@ -339,7 +339,7 @@ export async function PATCH(
       targetAccount: `${group.name} (Master Folio)`,
       description: `Group Block Settlement (${group.roomingList.length} rooms • ${group.routingRule})`,
       amount,
-      settlementType: "Master Folio Split Routed (folios_hos)",
+      settlementType: "Master Folio Split Routed",
       timestamp: nowTs,
     };
     store.folioPostings.unshift(posting);

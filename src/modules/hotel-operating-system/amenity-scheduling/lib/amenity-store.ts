@@ -227,7 +227,7 @@ function buildInitialStore(today: string): AmenityMemoryStore {
         targetAccount: "Room 512 — Clara Lindqvist (Guest Folio)",
         description: "Amenity Charge: Floodlit Tennis Court Rental",
         amount: 1200,
-        settlementType: "Auto-Posted to guest_charges_hos",
+        settlementType: "Auto-Posted to Guest Folio",
         timestamp: `${today} 10:05`,
       },
     ],

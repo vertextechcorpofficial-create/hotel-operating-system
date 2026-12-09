@@ -232,12 +232,14 @@ export default function GroupBookingsModule() {
     }
   };
 
-  const handleCreateNewBlock = async (payload: NewGroupBlockPayload) => {
+  const handleCreateNewBlock = async (
+    payload: NewGroupBlockPayload
+  ): Promise<{ ok: boolean; error?: string; fieldErrors?: Record<string, string> }> => {
     if (!canRoleTransitionPreArrival(activeRole)) {
-      toast.error(
-        "Permission Denied: Only Sales / Reservations Managers can create new group blocks."
-      );
-      return;
+      const msg =
+        "Permission Denied: Only Sales / Reservations Managers can create new group blocks.";
+      toast.error(msg);
+      return { ok: false, error: msg };
     }
     setMutating(true);
     try {
@@ -250,10 +252,12 @@ export default function GroupBookingsModule() {
         success?: boolean;
         data?: GroupBlock;
         error?: string;
+        fieldErrors?: Record<string, string>;
       };
       if (!res.ok || !json.success || !json.data) {
-        toast.error(json.error || "Failed to create group block.");
-        return;
+        const msg = json.error || "Failed to create group block.";
+        toast.error(msg);
+        return { ok: false, error: msg, fieldErrors: json.fieldErrors };
       }
       setSelectedGroupId(json.data.id);
       setNewBlockOpen(false);
@@ -261,8 +265,11 @@ export default function GroupBookingsModule() {
         `Created ${json.data.id} (${json.data.status}) and deducted ${json.data.allottedRooms} rooms from sellable & OTA inventory.`
       );
       await fetchGroupData();
+      return { ok: true };
     } catch {
-      toast.error("Network error creating group block.");
+      const msg = "Network error creating group block.";
+      toast.error(msg);
+      return { ok: false, error: msg };
     } finally {
       setMutating(false);
     }

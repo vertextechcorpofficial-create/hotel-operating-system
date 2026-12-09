@@ -27,12 +27,14 @@ export const CalendarCell = ({
 }: Props) => (
   <div className={`relative bg-white ${inRange && !isEndpoint ? "bg-zinc-50" : ""}`}>
     <button
+      type="button"
       disabled={isFullySoldOut || isPast}
+      aria-label={`${dateStr}${isPast ? ", past date" : isFullySoldOut ? ", sold out" : `, ${availableRoomsCount} rooms available`}`}
       onClick={() => onClick(dateStr, isFullySoldOut || isPast)}
       onMouseEnter={() => onHover(dateStr)}
       onMouseLeave={() => onHover(null)}
-      className={`relative w-full min-h-[56px] rounded-none flex flex-col items-start justify-between p-2 text-[11px] font-bold transition-all border border-transparent ${
-        isPast || isFullySoldOut ? "text-zinc-300 cursor-not-allowed bg-zinc-50/40" : "text-zinc-800"
+      className={`relative w-full min-h-[56px] rounded-none flex flex-col items-start justify-between p-1.5 sm:p-2 text-[11px] font-bold transition-all border border-transparent ${
+        isPast || isFullySoldOut ? "text-zinc-400 cursor-not-allowed bg-zinc-50/40" : "text-zinc-800"
       } ${
         isEndpoint
           ? "bg-zinc-950 text-white! border-zinc-950 z-10 shadow-xs"
@@ -44,7 +46,7 @@ export const CalendarCell = ({
       <span className="leading-none tracking-wide">{dayNumber}</span>
       
       {!isFullySoldOut && !isPast && !isEndpoint && (
-        <span className={`text-[9px] font-medium tracking-tight mt-auto ${lowInventoryAlert ? "text-amber-600" : "text-zinc-400"}`}>
+        <span className={`text-[9px] font-medium tracking-tight mt-auto ${lowInventoryAlert ? "text-amber-700" : "text-zinc-500"}`}>
           {lowInventoryAlert ? "Low" : `${availableRoomsCount} Left`}
         </span>
       )}

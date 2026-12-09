@@ -42,8 +42,11 @@ export default function AvailabilityCalendarModule() {
         };
     }, [data, selectedFloor]);
 
+    const [fetchError, setFetchError] = useState<string | null>(null);
+
     const fetchCalendarData = async (start: Date, end: Date) => {
         setLoading(true);
+        setFetchError(null);
         try {
             const startStr = format(start, "yyyy-MM-dd");
             const endStr = format(end, "yyyy-MM-dd");
@@ -54,6 +57,7 @@ export default function AvailabilityCalendarModule() {
             const json = await res.json();
             setData(json.data);
         } catch {
+            setFetchError("Unable to load room availability timeline.");
             toast.error("Error loading availability calendar.");
         } finally {
             setLoading(false);
@@ -148,6 +152,15 @@ export default function AvailabilityCalendarModule() {
                     </div>
                 )}
                 
+                {fetchError && !loading ? (
+                    <div className="p-8 text-center space-y-3">
+                        <p className="text-sm text-destructive font-medium">{fetchError}</p>
+                        <Button variant="outline" size="sm" onClick={() => fetchCalendarData(startDate, endDate)}>
+                            Retry
+                        </Button>
+                    </div>
+                ) : null}
+
                 {filteredData && (
                     <TimelineGrid 
                         data={filteredData} 

@@ -107,7 +107,7 @@ function RoomDetailsViewInner({ room, otherRooms = [] }: RoomDetailsViewProps) {
       </Link>
 
       {/* Multi-Photo Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-12 rounded-sm overflow-hidden">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-12 rounded-2xl overflow-hidden border border-[#D4AF37]/20">
         <div className="md:col-span-2 aspect-[16/10] bg-zinc-100">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
@@ -165,27 +165,27 @@ function RoomDetailsViewInner({ room, otherRooms = [] }: RoomDetailsViewProps) {
           </div>
 
           {/* Stats Bar */}
-          <div className="grid grid-cols-3 gap-4 bg-white p-5 border border-zinc-200 rounded-none">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 bg-[#FAF8F5] p-5 border border-[#D4AF37]/25 rounded-2xl">
             <div className="flex flex-col gap-1">
-              <span className="text-[9px] uppercase tracking-widest font-bold text-zinc-400">
+              <span className="text-[9px] uppercase tracking-widest font-bold text-zinc-600">
                 Configuration
               </span>
               <div className="flex items-center gap-1.5 text-xs font-bold text-zinc-800 uppercase tracking-wide">
-                <BedDouble size={14} className="text-zinc-400" />
+                <BedDouble size={14} className="text-zinc-500" />
                 <span>{room.bed}</span>
               </div>
             </div>
             <div className="flex flex-col gap-1">
-              <span className="text-[9px] uppercase tracking-widest font-bold text-zinc-400">
+              <span className="text-[9px] uppercase tracking-widest font-bold text-zinc-600">
                 Max Capacity
               </span>
               <div className="flex items-center gap-1.5 text-xs font-bold text-zinc-800 uppercase tracking-wide">
-                <Users size={14} className="text-zinc-400" />
+                <Users size={14} className="text-zinc-500" />
                 <span>{room.maxAdults} Adults, {room.maxChildren} Children</span>
               </div>
             </div>
             <div className="flex flex-col gap-1">
-              <span className="text-[9px] uppercase tracking-widest font-bold text-zinc-400">
+              <span className="text-[9px] uppercase tracking-widest font-bold text-zinc-600">
                 Rating Index
               </span>
               <div className="flex items-center gap-1.5 text-xs font-bold text-zinc-800 uppercase tracking-wide">
@@ -199,9 +199,9 @@ function RoomDetailsViewInner({ room, otherRooms = [] }: RoomDetailsViewProps) {
 
           {/* Text Summary Block */}
           <div className="space-y-3">
-            <h3 className="text-xs font-bold uppercase tracking-[0.15em] text-zinc-900">
+            <h2 className="text-xs font-bold uppercase tracking-[0.15em] text-zinc-900">
               About the Stay
-            </h3>
+            </h2>
             <p className="text-zinc-600 font-light leading-relaxed text-[13px] tracking-wide">
               {room.description}
             </p>
@@ -209,19 +209,19 @@ function RoomDetailsViewInner({ room, otherRooms = [] }: RoomDetailsViewProps) {
 
           {/* Amenities Grid */}
           <div className="space-y-4">
-            <h3 className="text-xs font-bold uppercase tracking-[0.15em] text-zinc-900">
+            <h2 className="text-xs font-bold uppercase tracking-[0.15em] text-zinc-900">
               Included Premium Amenities
-            </h3>
+            </h2>
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
               {room.amenities.map((item) => (
                 <div
                   key={item}
-                  className="flex items-center gap-2.5 bg-white p-3 border border-zinc-200 rounded-none text-xs text-zinc-700"
+                  className="flex items-center gap-2.5 bg-[#FAF8F5] p-3 border border-[#D4AF37]/20 rounded-xl text-xs text-[#1C1A17]"
                 >
                   <CheckCircle2
                     size={13}
                     strokeWidth={2.5}
-                    className="text-zinc-900 shrink-0"
+                    className="text-[#C59B27] shrink-0"
                   />
                   <span className="font-medium tracking-wide">{item}</span>
                 </div>
@@ -231,13 +231,13 @@ function RoomDetailsViewInner({ room, otherRooms = [] }: RoomDetailsViewProps) {
         </div>
 
         {/* Right Sticky Reservation Column */}
-        <div className="lg:sticky lg:top-28 bg-white border border-zinc-200 rounded-none p-6 space-y-6">
+        <div className="lg:sticky lg:top-28 bg-white border border-[#D4AF37]/25 rounded-2xl p-6 space-y-6 shadow-xs">
           <div className="flex justify-between items-baseline">
-            <span className="text-[10px] font-bold text-zinc-600 uppercase tracking-widest">
+            <span className="text-[10px] font-bold text-[#B8891E] uppercase tracking-[0.2em]">
               Rate per Night
             </span>
             <div className="flex items-baseline gap-1">
-              <span className="text-3xl font-normal text-zinc-950">
+              <span className="font-serif text-3xl font-normal text-[#1C1A17]">
                 ₱{room.price.toLocaleString()}
               </span>
               <span className="text-[10px] text-zinc-600 uppercase tracking-wider font-bold">
@@ -316,7 +316,7 @@ function RoomDetailsViewInner({ room, otherRooms = [] }: RoomDetailsViewProps) {
                 </div>
                 <Link
                   href={`/hotel-landing-page/booking?roomIds=${existingRoomIdsRaw}&checkin=${checkinStr}&checkout=${checkoutStr}&adults=${adultsCount}&children=${childrenCount}`}
-                  className="w-full py-3.5 bg-zinc-950 hover:bg-black text-white rounded-none text-[10px] font-bold text-center block uppercase tracking-[0.15em] border border-zinc-950 transition-colors"
+                  className="w-full py-3.5 bg-[#1C1A17] hover:bg-[#C59B27] text-white rounded-xl text-[11px] font-bold text-center block uppercase tracking-[0.16em] border border-[#D4AF37]/40 transition-colors"
                 >
                   Return to Booking Form
                 </Link>
@@ -325,10 +325,10 @@ function RoomDetailsViewInner({ room, otherRooms = [] }: RoomDetailsViewProps) {
               <button
                 onClick={handleSelectionAction}
                 disabled={!isAvailable}
-                className={`w-full py-3.5 rounded-none text-[10px] font-bold uppercase tracking-[0.15em] border transition-colors text-center flex items-center justify-center gap-2
+                className={`w-full py-3.5 rounded-xl text-[11px] font-bold uppercase tracking-[0.16em] border transition-colors text-center flex items-center justify-center gap-2
                   ${!isAvailable
                     ? "bg-zinc-200 text-zinc-400 border-zinc-200 cursor-not-allowed"
-                    : "bg-zinc-950 hover:bg-black text-white border-zinc-950 cursor-pointer"
+                    : "bg-[#1C1A17] hover:bg-[#C59B27] text-white border-[#D4AF37]/40 cursor-pointer"
                   }`}
               >
                 {!isAvailable ? (

@@ -254,7 +254,7 @@ export async function POST(request: Request) {
         });
 
         if (!itemsCreate.ok) {
-            console.error('Failed to create reservation items');
+            return NextResponse.json({ error: 'Failed to create reservation night items.' }, { status: 502 });
         }
 
         // ──────────────────────────────────────────────
@@ -279,6 +279,7 @@ export async function POST(request: Request) {
         if (!chargeCreate.ok) {
             const chargeErr = await chargeCreate.json().catch(() => ({}));
             console.error('Failed to create base room charge in guest_charges_hos:', chargeErr);
+            return NextResponse.json({ error: 'Failed to post room charge to guest folio.' }, { status: 502 });
         }
 
         // ──────────────────────────────────────────────
@@ -309,6 +310,7 @@ export async function POST(request: Request) {
                 if (!paymentCreate.ok) {
                     const payErr = await paymentCreate.json().catch(() => ({}));
                     console.error('Failed to record payment in payments_hos:', payErr);
+                    return NextResponse.json({ error: 'Failed to record booking payment.' }, { status: 502 });
                 }
             }
         }
@@ -327,7 +329,7 @@ export async function POST(request: Request) {
             });
 
             if (!roomUpdate.ok) {
-                console.error('Failed to update room status to Occupied');
+                return NextResponse.json({ error: 'Failed to update walk-in room status to Occupied.' }, { status: 502 });
             }
         }
 

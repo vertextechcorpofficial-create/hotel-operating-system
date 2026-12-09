@@ -192,7 +192,7 @@ function buildInitialStore(today: string): GroupMemoryStore {
         description:
           "Contracted Deposit & Initial Room Hold (10 rooms • 3 nights)",
         amount: 25000,
-        settlementType: "Master Folio Split Routed (folios_hos)",
+        settlementType: "Master Folio Split Routed",
         timestamp: `${today} 09:15`,
       },
     ],

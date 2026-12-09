@@ -68,7 +68,7 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
             const now = getManilaISOString();
             
             if (status === 'Completed') {
-                await fetch(`${API_BASE_URL}/items/rooms_hos/${virtualRoomId}`, {
+                const roomRes = await fetch(`${API_BASE_URL}/items/rooms_hos/${virtualRoomId}`, {
                     method: 'PATCH',
                     headers,
                     body: JSON.stringify({
@@ -76,10 +76,13 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
                         updated_by: userId
                     })
                 });
+                if (!roomRes.ok) {
+                    return NextResponse.json({ error: 'Failed to update room housekeeping status' }, { status: 502 });
+                }
             } else if (status === 'In Progress') {
                 const startTime = bodyStartTime || now;
                 // Create a real task so it can be tracked as In Progress
-                await fetch(`${API_BASE_URL}/items/housekeeping_tasks`, {
+                const createRes = await fetch(`${API_BASE_URL}/items/housekeeping_tasks`, {
                     method: 'POST',
                     headers,
                     body: JSON.stringify({
@@ -96,6 +99,9 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
                         updated_by: userId
                     })
                 });
+                if (!createRes.ok) {
+                    return NextResponse.json({ error: 'Failed to create housekeeping task' }, { status: 502 });
+                }
             }
             return NextResponse.json({ success: true, message: 'Virtual task handled' });
         }

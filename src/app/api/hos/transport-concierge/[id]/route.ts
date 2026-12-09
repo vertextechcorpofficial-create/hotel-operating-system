@@ -29,14 +29,15 @@ import type {
 async function syncDirectusBooking(
   rowId: number | string | null,
   booking: TransportBooking
-): Promise<void> {
-  if (!rowId || !API_BASE_URL) return;
-  await fetch(`${API_BASE_URL}/items/transport_bookings_hos/${rowId}`, {
+): Promise<boolean> {
+  if (!rowId || !API_BASE_URL) return true;
+  const res = await fetch(`${API_BASE_URL}/items/transport_bookings_hos/${rowId}`, {
     method: "PATCH",
     headers: getDirectusHeaders(),
     body: JSON.stringify(toDirectusBookingPayload(booking)),
     signal: AbortSignal.timeout(5000),
   });
+  return res.ok;
 }
 
 export const runtime = "nodejs";
@@ -355,13 +356,19 @@ export async function PATCH(
   existing.auditLog.push({
     timestamp: nowTs,
     actor: `${role} (${auth.actorName})`,
-    action: isWalkIn ? "Settled Immediate Receipt" : "Posted to guest_charges_hos",
+    action: isWalkIn ? "Settled Immediate Receipt" : "Posted to Guest Folio",
     prev: "Unbilled",
     next: `${existing.billingRef} • ₱${existing.rate.toLocaleString()}`,
     reason: "Completed trip charge verified",
   });
 
-  await syncDirectusBooking(directusRowId, existing);
+  const synced = await syncDirectusBooking(directusRowId, existing);
+  if (!synced) {
+    return NextResponse.json(
+      { error: "Failed to sync booking update to Directus." },
+      { status: 502 }
+    );
+  }
   return NextResponse.json({ success: true, data: { booking: existing, posting } });
 }
 
@@ -407,11 +414,17 @@ export async function DELETE(
   }
 
   if (liveFound && API_BASE_URL) {
-    await fetch(`${API_BASE_URL}/items/transport_bookings_hos/${liveFound.rowId}`, {
+    const deleteRes = await fetch(`${API_BASE_URL}/items/transport_bookings_hos/${liveFound.rowId}`, {
       method: "DELETE",
       headers: getDirectusHeaders(),
       signal: AbortSignal.timeout(5000),
     });
+    if (!deleteRes.ok) {
+      return NextResponse.json(
+        { error: "Failed to delete transport booking from Directus." },
+        { status: 502 }
+      );
+    }
   }
 
   store.bookings = store.bookings.filter((b) => b.id !== id);

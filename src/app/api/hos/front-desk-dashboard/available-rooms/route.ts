@@ -21,7 +21,8 @@ export async function GET(request: Request) {
         const cookieStore = await cookies();
         const token = cookieStore.get(COOKIE_NAME)?.value;
         const payload = token ? decodeJwtPayload(token) : null;
-        if (!payload?.sub) {
+        const isExpired = typeof payload?.exp === 'number' && payload.exp * 1000 <= Date.now();
+        if (!payload?.sub || isExpired) {
             return NextResponse.json({ error: 'Unauthorized.' }, { status: 401 });
         }
 

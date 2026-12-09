@@ -46,12 +46,12 @@ export function GuestAuthShell({
       <div className="absolute inset-0 bg-gradient-to-br from-zinc-950/75 via-zinc-950/55 to-zinc-950/80 backdrop-blur-[3px] z-10" />
 
       {/* Frosted Split-Screen Card */}
-      <div className="relative z-20 w-full max-w-[1140px] rounded-2xl overflow-hidden border border-white/20 bg-white/95 backdrop-blur-2xl shadow-[0_24px_80px_rgba(0,0,0,0.35)] grid grid-cols-1 lg:grid-cols-12">
+      <div className="relative z-20 w-full max-w-[1140px] rounded-2xl overflow-hidden border border-[#D4AF37]/25 bg-white/95 backdrop-blur-2xl shadow-[0_24px_80px_rgba(0,0,0,0.35)] grid grid-cols-1 lg:grid-cols-12">
         {/* Left Editorial Hospitality Panel */}
-        <div className="lg:col-span-5 relative bg-[#09090B] text-white p-8 sm:p-10 flex flex-col justify-between gap-8 overflow-hidden">
+        <div className="lg:col-span-5 relative bg-[#1C1A17] text-white p-8 sm:p-10 flex flex-col justify-between gap-8 overflow-hidden">
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute -top-24 -left-24 w-72 h-72 rounded-full bg-[#F5A623]/12 blur-3xl"
+            className="pointer-events-none absolute -top-24 -left-24 w-72 h-72 rounded-full bg-[#D4AF37]/15 blur-3xl"
           />
 
           <div className="relative z-10 space-y-5">
@@ -64,7 +64,7 @@ export function GuestAuthShell({
             </Link>
 
             <div className="space-y-3">
-              <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[#F5A623]">
+              <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-[#D4AF37]">
                 {eyebrow}
               </p>
               <h1 className="text-3xl sm:text-[34px] font-serif font-normal leading-[1.16] tracking-tight text-white">

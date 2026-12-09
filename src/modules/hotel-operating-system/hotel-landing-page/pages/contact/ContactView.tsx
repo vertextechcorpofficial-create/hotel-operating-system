@@ -84,14 +84,19 @@ export function ContactView() {
   };
 
   return (
-    <div className="max-w-3xl mx-auto px-4 sm:px-6 pb-20">
+    <div className="max-w-3xl mx-auto px-4 sm:px-6 pb-20 text-[#1C1A17]">
       {/* Header aligned to LocationView style */}
-      <div className="mb-12 pb-6 border-b border-zinc-200">
-        <h1 className="text-3xl font-serif text-zinc-950">Inquiries & Connectivity</h1>
+      <div className="mb-12 pb-6 border-b border-[#D4AF37]/25">
+        <span className="text-[11px] font-bold uppercase tracking-[0.22em] text-[#B8891E] block mb-1.5">
+          Manila Bayfront Concierge
+        </span>
+        <h1 className="text-3xl sm:text-4xl font-serif text-[#1C1A17]">
+          Inquiries &amp; <span className="italic font-normal text-[#1C1A17]/75">Connectivity</span>
+        </h1>
       </div>
 
       {/* Manila Bayfront Map Embed */}
-      <div className="w-full aspect-[4/3] bg-zinc-100 rounded-xl overflow-hidden mb-12 border border-zinc-200 shadow-sm">
+      <div className="w-full aspect-[4/3] bg-[#FAF8F5] rounded-2xl overflow-hidden mb-12 border border-[#D4AF37]/25 shadow-sm">
         <iframe
           title="Manila Bayfront Hotel Map"
           src="https://www.openstreetmap.org/export/embed.html?bbox=120.970%2C14.525%2C120.995%2C14.545&layer=mapnik&marker=14.5350,120.9802"
@@ -103,30 +108,33 @@ export function ContactView() {
       </div>
 
       {/* Contact Form Section */}
-      <div className="bg-zinc-50 p-8 rounded-xl border border-zinc-200 mb-12">
+      <div className="bg-[#FAF8F5] p-8 rounded-2xl border border-[#D4AF37]/25 mb-12">
         <form onSubmit={handleSubmit} className="space-y-6">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <input
               type="text"
+              aria-label="Full Name"
               placeholder="Full Name"
               value={name}
               onChange={(e) => { setName(e.target.value); setSubmitted(false); }}
-              className="w-full border border-zinc-200 p-3 text-sm focus:outline-zinc-950 bg-white"
+              className="w-full rounded-xl border border-[#D4AF37]/25 p-3 text-sm focus:outline-[#C59B27] bg-white"
             />
             <input
               type="email"
+              aria-label="Email Address"
               placeholder="Electronic Mail"
               value={email}
               onChange={(e) => { setEmail(e.target.value); setSubmitted(false); }}
-              className="w-full border border-zinc-200 p-3 text-sm focus:outline-zinc-950 bg-white"
+              className="w-full rounded-xl border border-[#D4AF37]/25 p-3 text-sm focus:outline-[#C59B27] bg-white"
             />
           </div>
           <textarea
+            aria-label="Your Request or Inquiry"
             placeholder="Your Request / Inbound Details"
             rows={5}
             value={message}
             onChange={(e) => { setMessage(e.target.value); setSubmitted(false); }}
-            className="w-full border border-zinc-200 p-3 text-sm focus:outline-zinc-950 bg-white"
+            className="w-full rounded-xl border border-[#D4AF37]/25 p-3 text-sm focus:outline-[#C59B27] bg-white"
           />
           {error && <p className="text-xs text-rose-600 font-medium">{error}</p>}
           {submitted && (
@@ -136,7 +144,7 @@ export function ContactView() {
           )}
           <button
             type="submit"
-            className="flex items-center gap-2 bg-zinc-950 text-white px-8 py-3 text-[10px] uppercase tracking-widest font-bold hover:bg-zinc-800 transition-colors cursor-pointer"
+            className="flex items-center gap-2 rounded-xl bg-[#1C1A17] text-white border border-[#D4AF37]/40 px-8 py-3 text-[11px] uppercase tracking-[0.16em] font-bold hover:bg-[#C59B27] transition-colors cursor-pointer"
           >
             Submit
           </button>

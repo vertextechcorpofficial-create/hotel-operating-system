@@ -108,7 +108,7 @@ export default function BookingSuccessPage({ searchParams }: SuccessPageProps) {
         {state.status === "loading" && (
           <div className="flex flex-col items-center py-8">
             <Loader2 className="w-10 h-10 animate-spin text-zinc-400 stroke-[1.5]" />
-            <h2 className="text-xl font-serif text-zinc-900 mt-6 tracking-tight">Verifying Your Transaction</h2>
+            <h1 className="text-xl font-serif text-zinc-900 mt-6 tracking-tight">Verifying Your Transaction</h1>
             <p className="text-sm text-zinc-500 mt-2 max-w-[340px]">
               Securing room inventory logs and matching your checkout sequence tokens. Please do not close this view.
             </p>
@@ -122,25 +122,25 @@ export default function BookingSuccessPage({ searchParams }: SuccessPageProps) {
               <CheckCircle2 className="w-6 h-6 stroke-[1.75]" />
             </div>
             
-            <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-zinc-400 mb-2">
+            <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-zinc-600 mb-2">
               Reservation Confirmed
             </span>
-            <h2 className="text-3xl font-serif text-zinc-900 font-normal tracking-tight">
-              Your Stay is <span className="italic font-light text-zinc-500">Secured</span>
-            </h2>
+            <h1 className="text-3xl font-serif text-zinc-900 font-normal tracking-tight">
+              Your Stay is <span className="italic font-light text-zinc-600">Secured</span>
+            </h1>
             
             <div className="w-full border-t border-b border-zinc-100 my-8 py-5 text-left space-y-3.5">
-              <div className="flex justify-between text-xs">
-                <span className="text-zinc-400 font-medium uppercase tracking-wider">Reference Code</span>
-                <span className="font-mono font-bold text-zinc-900">#{reservationId}</span>
+              <div className="flex justify-between gap-2 text-xs">
+                <span className="text-zinc-600 font-medium uppercase tracking-wider shrink-0">Reference Code</span>
+                <span className="font-mono font-bold text-zinc-900 min-w-0 break-all text-right">#{reservationId}</span>
               </div>
-              <div className="flex justify-between text-xs">
-                <span className="text-zinc-400 font-medium uppercase tracking-wider">Primary Guest</span>
-                <span className="font-medium text-zinc-900">{state.guestName}</span>
+              <div className="flex justify-between gap-2 text-xs">
+                <span className="text-zinc-600 font-medium uppercase tracking-wider shrink-0">Primary Guest</span>
+                <span className="font-medium text-zinc-900 min-w-0 break-words text-right">{state.guestName}</span>
               </div>
-              <div className="flex justify-between text-xs">
-                <span className="text-zinc-400 font-medium uppercase tracking-wider">Total Amount Paid</span>
-                <span className="font-bold text-zinc-900">PHP {state.totalAmount.toLocaleString()}</span>
+              <div className="flex justify-between gap-2 text-xs">
+                <span className="text-zinc-600 font-medium uppercase tracking-wider shrink-0">Total Amount Paid</span>
+                <span className="font-bold text-zinc-900 shrink-0">PHP {state.totalAmount.toLocaleString()}</span>
               </div>
             </div>
 
@@ -182,19 +182,19 @@ export default function BookingSuccessPage({ searchParams }: SuccessPageProps) {
             <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-rose-500 mb-2">
               Verification Failure
             </span>
-            <h2 className="text-2xl font-serif text-zinc-900 font-normal tracking-tight">
+            <h1 className="text-2xl font-serif text-zinc-900 font-normal tracking-tight">
               Unable to Validate Status
-            </h2>
+            </h1>
             
-            <p className="text-xs text-zinc-500 leading-relaxed mt-4 bg-rose-50/50 border border-rose-100/60 p-4 w-full text-center rounded-none font-medium">
+            <p className="text-xs text-zinc-600 leading-relaxed mt-4 bg-rose-50/50 border border-rose-100/60 p-4 w-full text-center rounded-none font-medium">
               {state.errorMessage}
             </p>
 
-            <p className="text-xs text-zinc-400 leading-relaxed mt-4 mb-8 text-center">
+            <p className="text-xs text-zinc-600 leading-relaxed mt-4 mb-8 text-center">
               If your financial statement reflects deductions from PayMongo transaction engines, please do not re-book. Reach out directly to our guest desk alongside reference allocation string: <span className="font-mono font-bold text-zinc-700">#{reservationId || "NONE"}</span>.
             </p>
 
-            <div className="grid grid-cols-2 gap-4 w-full">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 w-full">
               <button 
                 onClick={() => window.location.reload()} 
                 className="inline-flex items-center justify-center text-xs font-bold uppercase tracking-[0.15em] py-4 px-4 border border-zinc-200 hover:border-zinc-900 text-zinc-800 transition-colors"
