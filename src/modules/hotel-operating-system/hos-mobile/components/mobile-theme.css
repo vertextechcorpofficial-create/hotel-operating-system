@@ -1,0 +1,148 @@
+/*
+ * Manila Bayfront theme for the HOS mobile views.
+ *
+ * Scoped to `body.hos-mobile`, a class that <MobileTheme /> adds only while a
+ * /hos/<module>/mobile page is on screen. Dialogs and sheets render in portals
+ * under <body>, so they inherit these tokens too. Nothing here touches
+ * globals.css, and the desktop HOS never gets this class.
+ *
+ * Values are HSL triplets, same format as the global tokens, so every shadcn
+ * component (and the reused desktop dialogs) restyles without code changes.
+ */
+
+body.hos-mobile {
+    /* Surfaces: warm sand canvas, warm-white cards */
+    --background: 38 32% 95%;
+    --foreground: 200 38% 12%;
+    --card: 40 45% 99%;
+    --card-foreground: 200 38% 12%;
+    --popover: 40 45% 99%;
+    --popover-foreground: 200 38% 12%;
+
+    /* Deep ink-teal brand colour (beats the amber/blue accent set on <html>) */
+    --primary: 190 62% 21%;
+    --primary-foreground: 40 45% 98%;
+    --ring: 190 55% 32%;
+
+    --secondary: 36 28% 90%;
+    --secondary-foreground: 200 38% 14%;
+    --muted: 36 26% 91%;
+    --muted-foreground: 200 14% 36%;
+    --accent: 186 32% 90%;
+    --accent-foreground: 190 62% 18%;
+
+    --destructive: 6 68% 46%;
+    --destructive-foreground: 0 0% 100%;
+
+    --border: 36 22% 83%;
+    --input: 36 22% 80%;
+
+    --success: 164 62% 30%;
+    --success-bg: 164 38% 92%;
+    --warning: 34 86% 44%;
+    --warning-bg: 38 85% 91%;
+    --info: 196 70% 36%;
+    --info-bg: 196 50% 92%;
+
+    --sidebar: 38 28% 93%;
+    --sidebar-primary: 190 62% 21%;
+    --sidebar-ring: 190 55% 32%;
+
+    /* Softer, rounder shapes everywhere */
+    --radius: 1rem;
+
+    /* Brand extras used by ui.tsx */
+    --hos-brass: 36 72% 50%;
+    --hos-bay: 190 62% 21%;
+    --hos-display: Georgia, "Iowan Old Style", "Palatino Linotype", Palatino, "Times New Roman", serif;
+}
+
+.dark body.hos-mobile {
+    --background: 200 32% 7%;
+    --foreground: 38 30% 93%;
+    --card: 200 26% 10.5%;
+    --card-foreground: 38 30% 93%;
+    --popover: 200 26% 10.5%;
+    --popover-foreground: 38 30% 93%;
+
+    --primary: 176 48% 54%;
+    --primary-foreground: 200 40% 8%;
+    --ring: 176 48% 54%;
+
+    --secondary: 200 20% 15%;
+    --secondary-foreground: 38 30% 93%;
+    --muted: 200 20% 13%;
+    --muted-foreground: 200 12% 68%;
+    --accent: 190 30% 17%;
+    --accent-foreground: 176 50% 78%;
+
+    --destructive: 6 62% 52%;
+    --destructive-foreground: 0 0% 100%;
+
+    --border: 200 18% 19%;
+    --input: 200 18% 21%;
+
+    --success: 160 55% 48%;
+    --success-bg: 160 30% 13%;
+    --warning: 38 88% 56%;
+    --warning-bg: 38 35% 14%;
+    --info: 196 70% 56%;
+    --info-bg: 196 35% 14%;
+
+    --sidebar: 200 28% 9%;
+    --sidebar-primary: 176 48% 54%;
+    --sidebar-ring: 176 48% 54%;
+
+    --hos-brass: 38 78% 60%;
+    --hos-bay: 176 48% 54%;
+}
+
+/* Serif display face for headings and big numbers */
+body.hos-mobile .hos-display {
+    font-family: var(--hos-display);
+    letter-spacing: -0.01em;
+}
+
+/* Soft sand-to-teal wash behind the page, like the guest site hero */
+body.hos-mobile .hos-canvas {
+    background-image:
+        radial-gradient(120% 60% at 100% 0%, hsl(var(--hos-bay) / 0.07), transparent 60%),
+        radial-gradient(90% 50% at 0% 100%, hsl(var(--hos-brass) / 0.08), transparent 60%);
+    background-color: hsl(var(--background));
+}
+
+/* Gentle press feedback on anything tappable inside cards */
+body.hos-mobile button:active:not(:disabled),
+body.hos-mobile a:active {
+    transition-duration: 60ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    body.hos-mobile * {
+        scroll-behavior: auto !important;
+    }
+}
+
+/*
+ * Compact user control for the slim top bar.
+ * <NavUser /> is shared app code, so it is not edited: here it is only shown
+ * as the avatar. The same dropdown (theme toggle, profile, log out) opens from it.
+ */
+body.hos-mobile .hos-user-compact {
+    width: 2.5rem;
+    flex-shrink: 0;
+}
+body.hos-mobile .hos-user-compact [data-sidebar="menu-button"] {
+    width: 2.5rem;
+    height: 2.5rem;
+    padding: 0;
+    justify-content: center;
+    border-radius: 9999px;
+}
+body.hos-mobile .hos-user-compact [data-sidebar="menu-button"] > :not([data-slot="avatar"]) {
+    display: none;
+}
+body.hos-mobile .hos-user-compact [data-slot="avatar"] {
+    border-radius: 9999px;
+    box-shadow: 0 0 0 2px hsl(var(--hos-brass) / 0.55);
+}
