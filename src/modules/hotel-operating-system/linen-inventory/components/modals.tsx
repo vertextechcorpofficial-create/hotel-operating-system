@@ -94,22 +94,37 @@ export function LogFoundItemModal({
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
     setFormErr(null);
-    if (highValue && !storageBin.toLowerCase().includes("vault")) {
+    const trimmedDesc = description.trim();
+    const trimmedStorage = storageBin.trim();
+    const loc = locType === "Room" ? room : publicArea.trim();
+
+    if (!foundDate || foundDate < "2020-01-01" || foundDate > systemDate) {
+      setFormErr(`Found date must be between 2020-01-01 and ${systemDate}.`);
+      return;
+    }
+    if (!loc || (locType === "Public Area" && !/[A-Za-z]{2,}/.test(loc))) {
+      setFormErr("Please enter a valid room or public area location (e.g. Main Lobby).");
+      return;
+    }
+    if (trimmedDesc.length < 3 || !/[A-Za-z]{2,}/.test(trimmedDesc)) {
+      setFormErr("Item description must be at least 3 characters and include meaningful words.");
+      return;
+    }
+    if (trimmedStorage.length < 3 || trimmedStorage.length > 50 || !/[A-Za-z]{2,}/.test(trimmedStorage)) {
+      setFormErr("Storage Bin / Vault must be 3–50 characters with meaningful text.");
+      return;
+    }
+    if (highValue && !trimmedStorage.toLowerCase().includes("vault")) {
       setFormErr("High-value items must be assigned to a Secure Vault location.");
       return;
     }
-    const loc = locType === "Room" ? room : publicArea.trim();
-    if (!loc || !description.trim()) {
-      setFormErr("Please complete all required location and item fields.");
-      return;
-    }
     onSubmit({
-      description: description.trim(),
+      description: trimmedDesc,
       foundDate,
       locationType: locType,
       location: loc,
       finderId: finderId.trim() || "HK-108",
-      storageBin: storageBin.trim(),
+      storageBin: trimmedStorage,
       highValue,
       guestId: matchedGuest?.id ?? null,
       guestName: matchedGuest?.name ?? null,
@@ -211,6 +226,7 @@ export function LogFoundItemModal({
                 <input
                   type="text"
                   required
+                  maxLength={80}
                   value={publicArea}
                   onChange={(e) => setPublicArea(e.target.value)}
                   placeholder="e.g. Main Lobby, Pool Deck, Gym"
@@ -226,6 +242,8 @@ export function LogFoundItemModal({
               <input
                 type="date"
                 required
+                min="2020-01-01"
+                max={systemDate}
                 value={foundDate}
                 onChange={(e) => setFoundDate(e.target.value)}
                 className="w-full rounded-lg border border-border bg-background text-foreground px-3 py-2 text-xs focus:outline-none focus:border-[#1a68ff]"
@@ -255,6 +273,8 @@ export function LogFoundItemModal({
               <input
                 type="text"
                 required
+                minLength={3}
+                maxLength={120}
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 placeholder="e.g. iPhone 15 Pro Titanium in clear case"
@@ -300,6 +320,8 @@ export function LogFoundItemModal({
               <input
                 type="text"
                 required
+                minLength={3}
+                maxLength={50}
                 value={storageBin}
                 onChange={(e) => setStorageBin(e.target.value)}
                 className="w-full rounded-lg border border-border bg-background text-foreground px-3 py-2 text-xs focus:outline-none focus:border-[#1a68ff]"
