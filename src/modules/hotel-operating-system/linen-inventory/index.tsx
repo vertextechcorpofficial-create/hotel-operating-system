@@ -40,9 +40,7 @@ export default function LinenInventoryModule() {
   const [error, setError] = useState<string | null>(null);
   const [mutating, setMutating] = useState(false);
 
-  const [activeRole, setActiveRole] = useState<LinenRole>(
-    "Housekeeping Supervisor"
-  );
+  const [activeRole, setActiveRole] = useState<LinenRole>("Manager / QA");
   const [activeTab, setActiveTab] = useState<"lostfound" | "inventory">(
     "lostfound"
   );

@@ -67,7 +67,7 @@ export default function PosServicesModule() {
   const [error, setError] = useState<string | null>(null);
   const [mutating, setMutating] = useState(false);
 
-  const [activeRole, setActiveRole] = useState<PosRole>("Front Desk / F&B");
+  const [activeRole, setActiveRole] = useState<PosRole>("Manager / Supervisor");
   const [activeTab, setActiveTab] = useState<"pos" | "queue" | "catalog">(
     "pos"
   );
