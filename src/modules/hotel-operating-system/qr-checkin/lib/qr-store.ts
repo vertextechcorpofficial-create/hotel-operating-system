@@ -384,6 +384,9 @@ export function getQrFallbackStore(): QrFallbackStore {
   if (!globalThis.__hosQrCheckinStore) {
     globalThis.__hosQrCheckinStore = buildSeedStore();
   }
+  if (!globalThis.__hosQrCheckinStore.localOverrides) {
+    globalThis.__hosQrCheckinStore.localOverrides = {};
+  }
   return globalThis.__hosQrCheckinStore;
 }
 
@@ -740,7 +743,7 @@ export async function getQrWorkspace(
         },
       ];
 
-      const override = store.localOverrides[resCode] || {};
+      const override = store.localOverrides?.[resCode] || {};
 
       liveReservations.push({
         id: resCode,
