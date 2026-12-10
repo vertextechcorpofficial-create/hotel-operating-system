@@ -10,6 +10,10 @@ import {
   syncDirectusReservationAndRoom,
   syncDirectusTokenRecord,
 } from "@/modules/hotel-operating-system/qr-checkin/lib/qr-store";
+import {
+  getRoomOpsStore,
+  pushRoomOpsAudit,
+} from "@/modules/hotel-operating-system/room-management/lib/room-ops-store";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -182,6 +186,23 @@ export async function PATCH(
       );
     }
 
+    const opsStore = getRoomOpsStore();
+    const opsRoom = opsStore.rooms.find(
+      (r) => r.roomNumber === input.roomNumber
+    );
+    const opsOverride = opsRoom ? opsStore.roomOverrides[opsRoom.id] : undefined;
+    if (
+      opsOverride?.isOoo === true ||
+      (opsOverride?.isOoo === undefined && opsRoom?.isOoo === true)
+    ) {
+      return NextResponse.json(
+        {
+          error: `Room ${input.roomNumber} is marked Out of Order (OOO) and cannot be checked in.`,
+        },
+        { status: 409 }
+      );
+    }
+
     res.status = "Checked In";
     res.expressStep = "Checked In";
     res.assignedRoom = room.number;
@@ -194,6 +215,23 @@ export async function PATCH(
       assignedRoom: room.number,
       earlyQueued: false,
     };
+
+    if (opsRoom) {
+      opsStore.roomOverrides[opsRoom.id] = {
+        ...opsStore.roomOverrides[opsRoom.id],
+        operationalStatusId: 2,
+        housekeepingStatusId: 1,
+      };
+      opsRoom.operationalStatusId = 2;
+      opsRoom.housekeepingStatusId = 1;
+      opsRoom.cleanStatus = "Clean";
+      pushRoomOpsAudit(
+        { id: opsRoom.id, roomNumber: opsRoom.roomNumber },
+        "check_in",
+        `${res.guestName} (${res.id}) checked in via QR Express Check-In.`,
+        auth.actorName
+      );
+    }
 
     await Promise.all([
       syncDirectusTokenRecord(res, auth.actorName, auth.token),
@@ -229,6 +267,56 @@ export async function PATCH(
       status: "Checked Out",
       expressStep: "Expired",
     };
+
+    if (prevRoom) {
+      const opsStore = getRoomOpsStore();
+      const opsRoom = opsStore.rooms.find((r) => r.roomNumber === prevRoom);
+      if (opsRoom) {
+        const now = Date.now();
+        let revokedCount = 0;
+        for (const card of opsStore.cards) {
+          if (
+            card.roomId === opsRoom.id &&
+            card.cardType === "Guest" &&
+            card.status === "active"
+          ) {
+            card.status = "revoked";
+            revokedCount += 1;
+          }
+        }
+        opsStore.roomOverrides[opsRoom.id] = {
+          ...opsStore.roomOverrides[opsRoom.id],
+          operationalStatusId: 1,
+          housekeepingStatusId: 2,
+          powerStatus: "GRACE_DELAY",
+          cutoffAt: now + 300_000,
+          insertedCardId: null,
+          lastPowerEventAt: now,
+        };
+        opsRoom.operationalStatusId = 1;
+        opsRoom.housekeepingStatusId = 2;
+        opsRoom.cleanStatus = "Dirty";
+        opsRoom.powerStatus = "GRACE_DELAY";
+        opsRoom.cutoffAt = now + 300_000;
+        opsRoom.insertedCardId = null;
+        opsRoom.lastPowerEventAt = now;
+        opsRoom.stay = null;
+        if (revokedCount > 0) {
+          pushRoomOpsAudit(
+            { id: opsRoom.id, roomNumber: opsRoom.roomNumber },
+            "guest_cards_revoked",
+            `Revoked ${revokedCount} active guest RFID card(s) on QR checkout.`,
+            auth.actorName
+          );
+        }
+        pushRoomOpsAudit(
+          { id: opsRoom.id, roomNumber: opsRoom.roomNumber },
+          "checkout",
+          `Checked out ${res.id} via QR Express; room Vacant/Dirty and 5m power grace delay started.`,
+          auth.actorName
+        );
+      }
+    }
     await Promise.all([
       syncDirectusTokenRecord(res, auth.actorName, auth.token),
       syncDirectusReservationAndRoom(res, prevRoomObj, "checkout", auth.token),

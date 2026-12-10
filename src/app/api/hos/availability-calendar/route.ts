@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import { decodeJwtPayload, COOKIE_NAME } from '@/lib/auth-utils';
+import { getRoomOpsStore } from '@/modules/hotel-operating-system/room-management/lib/room-ops-store';
 
 interface CalendarReservationItem {
     id: string | number;
@@ -179,6 +180,34 @@ export async function GET(request: Request) {
             };
         });
 
+        const rawStatuses: { id: number; status_name?: string; ui_color_code?: string }[] = Array.isArray(statusesData.data)
+            ? statusesData.data
+            : [];
+        const syncedStatuses = rawStatuses.some((s) => Number(s.id) === 5)
+            ? rawStatuses
+            : [...rawStatuses, { id: 5, status_name: 'Out of Order', ui_color_code: '#e11d48' }];
+        const statusById = new Map(syncedStatuses.map((s) => [Number(s.id), s]));
+
+        const opsStore = getRoomOpsStore();
+        const syncedRooms = (roomsData.data || []).map((room: {
+            id: number | string;
+            operational_status_id?: { id?: number | string; status_name?: string; ui_color_code?: string } | number | null;
+        }) => {
+            const numId = Number(room.id);
+            const override = opsStore.roomOverrides[numId];
+            const baseStatusId = typeof room.operational_status_id === 'object' && room.operational_status_id !== null
+                ? Number(room.operational_status_id.id)
+                : Number(room.operational_status_id);
+            const isOoo = baseStatusId === 5 || override?.isOoo === true;
+            const resolvedStatusId = isOoo ? 5 : (override?.operationalStatusId ?? baseStatusId);
+            const resolvedStatusObj = statusById.get(resolvedStatusId);
+            return {
+                ...room,
+                operational_status_id: resolvedStatusObj ?? room.operational_status_id,
+                is_ooo: isOoo,
+            };
+        });
+
         // Filter blocking tasks locally to avoid Directus schema sync issues with newly added MySQL fields
         // Fallback: If blocks_availability is entirely missing from payload, assume Maintenance tasks block availability.
         const blockingTasks = (rawTasksData.data || []).filter((t: { status?: string; blocks_availability?: number | boolean | string; task_type?: string; }) => {
@@ -192,11 +221,29 @@ export async function GET(request: Request) {
             return t.task_type && t.task_type.includes('Maintenance');
         });
 
+        for (const room of syncedRooms) {
+            if (room.is_ooo) {
+                const numId = Number(room.id);
+                const alreadyBlocked = blockingTasks.some((t: { room_id?: number | string }) => Number(t.room_id) === numId);
+                if (!alreadyBlocked) {
+                    const override = opsStore.roomOverrides[numId];
+                    blockingTasks.push({
+                        id: `ooo-${numId}`,
+                        room_id: numId,
+                        task_type: 'Out of Order (Room Ops)',
+                        task_description: override?.oooReason || 'Room marked Out of Order',
+                        status: 'Pending',
+                        blocks_availability: 1,
+                    });
+                }
+            }
+        }
+
         return NextResponse.json({
             data: {
                 types: typesData.data || [],
-                rooms: roomsData.data || [],
-                statuses: statusesData.data || [],
+                rooms: syncedRooms,
+                statuses: syncedStatuses,
                 reservations: uniqueReservations,
                 blockingTasks: blockingTasks,
             }

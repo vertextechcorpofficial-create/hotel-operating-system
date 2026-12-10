@@ -2,6 +2,10 @@ import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import { z } from 'zod';
 import { decodeJwtPayload, COOKIE_NAME } from '@/lib/auth-utils';
+import {
+    getRoomOpsStore,
+    pushRoomOpsAudit,
+} from '@/modules/hotel-operating-system/room-management/lib/room-ops-store';
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL || process.env.API_BASE_URL;
 
@@ -366,6 +370,39 @@ export async function POST(request: Request) {
             });
             if (!chargeCreate.ok) {
                 throw new Error('Failed to post stay extension charge to guest folio.');
+            }
+        }
+
+        // 7. Sync extended checkout date to active RFID guest cards in Room Ops store
+        const opsStore = getRoomOpsStore();
+        const newCheckoutMs = new Date(`${newCheckOutDate}T12:00:00+08:00`).getTime();
+        const targetNumericRoomId = targetRoomId ? Number(targetRoomId) : null;
+        const resCode = `RES-${reservationId}`;
+        let updatedCards = 0;
+
+        if (!Number.isNaN(newCheckoutMs)) {
+            for (const card of opsStore.cards) {
+                const matchesRes = card.reservationId === resCode;
+                const matchesRoom = targetNumericRoomId !== null && card.roomId === targetNumericRoomId;
+                if (card.cardType === 'Guest' && card.status === 'active' && (matchesRes || matchesRoom)) {
+                    card.validUntil = newCheckoutMs;
+                    updatedCards += 1;
+                }
+            }
+            if (targetNumericRoomId !== null) {
+                const storedRoom = opsStore.rooms.find((r) => r.id === targetNumericRoomId);
+                if (storedRoom?.stay) {
+                    storedRoom.stay.checkOutAt = newCheckoutMs;
+                }
+                pushRoomOpsAudit(
+                    {
+                        id: targetNumericRoomId,
+                        roomNumber: storedRoom?.roomNumber || String(targetNumericRoomId),
+                    },
+                    'stay_extended',
+                    `Stay extended to ${newCheckOutDate}; synced ${updatedCards} active guest RFID card(s).`,
+                    `Staff #${userId}`
+                );
             }
         }
 

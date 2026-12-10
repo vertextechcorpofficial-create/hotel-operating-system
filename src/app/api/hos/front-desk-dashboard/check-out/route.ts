@@ -2,6 +2,10 @@ import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import { z } from 'zod';
 import { decodeJwtPayload, COOKIE_NAME } from '@/lib/auth-utils';
+import {
+    getRoomOpsStore,
+    pushRoomOpsAudit,
+} from '@/modules/hotel-operating-system/room-management/lib/room-ops-store';
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL || process.env.API_BASE_URL;
 
@@ -205,6 +209,52 @@ export async function POST(request: Request) {
         } catch (laundryErr) {
             console.warn('Non-blocking checkout laundry dispatch error:', laundryErr);
         }
+
+        // 5. Revoke active guest RFID cards & initiate checkout power grace delay in Room Ops store
+        const opsStore = getRoomOpsStore();
+        const now = Date.now();
+        let revokedCount = 0;
+        for (const card of opsStore.cards) {
+            if (card.roomId === roomId && card.cardType === 'Guest' && card.status === 'active') {
+                card.status = 'revoked';
+                revokedCount += 1;
+            }
+        }
+        const storedRoom = opsStore.rooms.find((r) => r.id === roomId);
+        const roomNumberLabel = storedRoom?.roomNumber || String(roomId);
+        opsStore.roomOverrides[roomId] = {
+            ...opsStore.roomOverrides[roomId],
+            operationalStatusId: 1,
+            housekeepingStatusId: 2,
+            powerStatus: 'GRACE_DELAY',
+            cutoffAt: now + 300_000,
+            insertedCardId: null,
+            lastPowerEventAt: now,
+        };
+        if (storedRoom) {
+            storedRoom.operationalStatusId = 1;
+            storedRoom.housekeepingStatusId = 2;
+            storedRoom.cleanStatus = 'Dirty';
+            storedRoom.powerStatus = 'GRACE_DELAY';
+            storedRoom.cutoffAt = now + 300_000;
+            storedRoom.insertedCardId = null;
+            storedRoom.lastPowerEventAt = now;
+            storedRoom.stay = null;
+        }
+        if (revokedCount > 0) {
+            pushRoomOpsAudit(
+                { id: roomId, roomNumber: roomNumberLabel },
+                'guest_cards_revoked',
+                `Revoked ${revokedCount} active guest RFID card(s) on checkout.`,
+                `Staff #${userId}`
+            );
+        }
+        pushRoomOpsAudit(
+            { id: roomId, roomNumber: roomNumberLabel },
+            'checkout',
+            `Checked out RES-${reservationId}; room set Vacant/Dirty and 5m power grace delay started.`,
+            `Staff #${userId}`
+        );
 
         return NextResponse.json({ success: true, message: 'Check-out completed successfully.' });
     } catch (error) {

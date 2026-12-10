@@ -2,6 +2,10 @@ import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import { z } from 'zod';
 import { decodeJwtPayload, COOKIE_NAME } from '@/lib/auth-utils';
+import {
+    getRoomOpsStore,
+    pushRoomOpsAudit,
+} from '@/modules/hotel-operating-system/room-management/lib/room-ops-store';
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL || process.env.API_BASE_URL;
 
@@ -78,6 +82,25 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
                 });
                 if (!roomRes.ok) {
                     return NextResponse.json({ error: 'Failed to update room housekeeping status' }, { status: 502 });
+                }
+                const numericRoomId = Number(virtualRoomId);
+                if (Number.isFinite(numericRoomId) && numericRoomId > 0) {
+                    const opsStore = getRoomOpsStore();
+                    const opsRoom = opsStore.rooms.find((r) => r.id === numericRoomId);
+                    opsStore.roomOverrides[numericRoomId] = {
+                        ...opsStore.roomOverrides[numericRoomId],
+                        housekeepingStatusId: 1,
+                    };
+                    if (opsRoom) {
+                        opsRoom.housekeepingStatusId = 1;
+                        opsRoom.cleanStatus = 'Clean';
+                    }
+                    pushRoomOpsAudit(
+                        { id: numericRoomId, roomNumber: opsRoom?.roomNumber || String(numericRoomId) },
+                        'housekeeping_cleared',
+                        'Housekeeping task completed via Housekeeping Dispatch.',
+                        `Staff #${userId}`
+                    );
                 }
             } else if (status === 'In Progress') {
                 const startTime = bodyStartTime || now;
@@ -162,6 +185,26 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
                     updated_by: userId
                 })
             }).catch(e => console.error("Failed to update room status:", e));
+
+            const numericRoomId = Number(task.room_id);
+            if (Number.isFinite(numericRoomId) && numericRoomId > 0) {
+                const opsStore = getRoomOpsStore();
+                const opsRoom = opsStore.rooms.find((r) => r.id === numericRoomId);
+                opsStore.roomOverrides[numericRoomId] = {
+                    ...opsStore.roomOverrides[numericRoomId],
+                    housekeepingStatusId: targetStatus,
+                };
+                if (opsRoom) {
+                    opsRoom.housekeepingStatusId = targetStatus;
+                    opsRoom.cleanStatus = targetStatus === 1 ? 'Clean' : 'Dirty';
+                }
+                pushRoomOpsAudit(
+                    { id: numericRoomId, roomNumber: opsRoom?.roomNumber || String(numericRoomId) },
+                    targetStatus === 1 ? 'housekeeping_cleared' : 'housekeeping_dirty',
+                    `Housekeeping task #${taskId} completed via Housekeeping Dispatch.`,
+                    `Staff #${userId}`
+                );
+            }
         }
 
         return NextResponse.json({ success: true });

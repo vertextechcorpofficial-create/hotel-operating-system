@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import { decodeJwtPayload, COOKIE_NAME } from '@/lib/auth-utils';
+import { getRoomOpsStore } from '@/modules/hotel-operating-system/room-management/lib/room-ops-store';
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL || process.env.API_BASE_URL;
 
@@ -80,7 +81,14 @@ export async function GET(request: Request) {
         }
 
         const data = await response.json();
-        const rooms: { id: number; room_number: string; floor_number: number | null }[] = data.data || [];
+        const rawRooms: { id: number; room_number: string; floor_number: number | null }[] = data.data || [];
+        const opsStore = getRoomOpsStore();
+        const rooms = rawRooms.filter((r) => {
+            const override = opsStore.roomOverrides[r.id];
+            const stored = opsStore.rooms.find((sr) => sr.id === r.id);
+            const isOoo = override?.isOoo === true || (override?.isOoo === undefined && stored?.isOoo === true);
+            return !isOoo;
+        });
 
         // Exclude rooms that already have an active reservation on any requested night
         if (nightDates.length > 0 && rooms.length > 0) {
