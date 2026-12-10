@@ -110,7 +110,7 @@ export default function MasterGuestListMobile() {
                                         <p className="truncate text-sm text-muted-foreground">{g.email || g.contact_number || "No contact info"}</p>
                                     </div>
                                     <div className="flex shrink-0 items-center gap-1 text-xs text-muted-foreground">
-                                        {g.reservations?.length ?? 0} stays
+                                        {g.reservations?.length ?? 0} {(g.reservations?.length ?? 0) === 1 ? "stay" : "stays"}
                                         <ChevronRight className="h-4 w-4" />
                                     </div>
                                 </MobileCard>

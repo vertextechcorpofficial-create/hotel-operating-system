@@ -45,6 +45,7 @@ export default function RoomRegistrationMobile() {
     const [rooms, setRooms] = useState<RoomRecord[]>([]);
     const [types, setTypes] = useState<{ id: number; name: string }[]>([]);
     const [opStatuses, setOpStatuses] = useState<StatusRow[]>([]);
+    const [hkStatuses, setHkStatuses] = useState<StatusRow[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const [query, setQuery] = useState("");
@@ -70,10 +71,11 @@ export default function RoomRegistrationMobile() {
 
     useEffect(() => {
         load();
-        Promise.all([fetch("/api/hos/room-type"), fetch("/api/hos/operational-status")])
-            .then(async ([t, o]) => {
+        Promise.all([fetch("/api/hos/room-type"), fetch("/api/hos/operational-status"), fetch("/api/hos/housekeeping-status")])
+            .then(async ([t, o, h]) => {
                 setTypes(t.ok ? ((await t.json()).data ?? []) : []);
                 setOpStatuses(o.ok ? ((await o.json()).data ?? []) : []);
+                setHkStatuses(h.ok ? ((await h.json()).data ?? []) : []);
             })
             .catch(() => undefined);
     }, []);
@@ -89,6 +91,10 @@ export default function RoomRegistrationMobile() {
             toast.error("Failed to delete room");
         }
     };
+
+    // The API sends the status as an id; the name comes from the status list (same as the desktop table).
+    const statusName = (v: RoomRecord["operational_status_id"], list: StatusRow[]) =>
+        relName(v as { id: number; status_name: string } | number | undefined, "status_name") || list.find((s) => s.id === relId(v))?.status_name || "N/A";
 
     const opColor = (room: RoomRecord) => opStatuses.find((s) => s.id === relId(room.operational_status_id))?.ui_color_code;
 
@@ -162,10 +168,10 @@ export default function RoomRegistrationMobile() {
                                         <p className="truncate text-sm text-muted-foreground">{relName(room.type_id, "name") || "No type"}</p>
                                         <div className="mt-1 flex flex-wrap gap-1">
                                             <Badge variant="outline" className="text-[11px]" style={color ? { borderColor: color, color } : undefined}>
-                                                {relName(room.operational_status_id, "status_name") || "N/A"}
+                                                {statusName(room.operational_status_id, opStatuses)}
                                             </Badge>
                                             <Badge variant="secondary" className="text-[11px]">
-                                                {relName(room.housekeeping_status_id, "status_name") || "N/A"}
+                                                {statusName(room.housekeeping_status_id, hkStatuses)}
                                             </Badge>
                                         </div>
                                     </div>

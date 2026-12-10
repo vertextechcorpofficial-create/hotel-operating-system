@@ -76,11 +76,12 @@ body.hos-mobile {
     --accent: 190 30% 17%;
     --accent-foreground: 176 50% 78%;
 
-    --destructive: 6 62% 52%;
+    --destructive: 6 70% 60%;
     --destructive-foreground: 0 0% 100%;
 
-    --border: 200 18% 19%;
-    --input: 200 18% 21%;
+    /* Lifted so card edges and field outlines stay visible on the dark canvas */
+    --border: 200 16% 30%;
+    --input: 200 14% 42%;
 
     --success: 160 55% 48%;
     --success-bg: 160 30% 13%;
@@ -109,6 +110,13 @@ body.hos-mobile .hos-canvas {
         radial-gradient(120% 60% at 100% 0%, hsl(var(--hos-bay) / 0.07), transparent 60%),
         radial-gradient(90% 50% at 0% 100%, hsl(var(--hos-brass) / 0.08), transparent 60%);
     background-color: hsl(var(--background));
+}
+
+/* Dark mode: a calmer glow so the bottom-left corner does not turn olive */
+.dark body.hos-mobile .hos-canvas {
+    background-image:
+        radial-gradient(120% 60% at 100% 0%, hsl(var(--hos-bay) / 0.05), transparent 60%),
+        radial-gradient(90% 50% at 0% 100%, hsl(var(--hos-brass) / 0.035), transparent 60%);
 }
 
 /* Gentle press feedback on anything tappable inside cards */

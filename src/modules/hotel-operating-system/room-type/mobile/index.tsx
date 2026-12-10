@@ -151,7 +151,7 @@ export default function RoomTypeMobile() {
                                         {row.sqm ? (
                                             <span className="flex items-center gap-1">
                                                 <Ruler className="h-4 w-4" />
-                                                {row.sqm} sqm
+                                                {row.sqm}
                                             </span>
                                         ) : null}
                                     </div>

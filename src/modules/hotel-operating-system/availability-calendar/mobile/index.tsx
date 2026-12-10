@@ -190,7 +190,7 @@ export default function AvailabilityCalendarMobile() {
                                             <div className="min-w-0">
                                                 <p className="text-sm font-semibold">
                                                     Room {room.room_number}
-                                                    {room.floor_number !== undefined && room.floor_number !== "" ? (
+                                                    {room.floor_number !== undefined && room.floor_number !== null && room.floor_number !== "" ? (
                                                         <span className="ml-1 font-normal text-muted-foreground">· Floor {room.floor_number}</span>
                                                     ) : null}
                                                 </p>
