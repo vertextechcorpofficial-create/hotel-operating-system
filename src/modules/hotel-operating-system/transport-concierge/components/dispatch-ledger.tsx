@@ -93,6 +93,8 @@ export function DispatchLedger({
           </label>
           <input
             type="date"
+            min="2025-01-01"
+            max="2028-12-31"
             value={filterDate}
             onChange={(e) => onFilterDateChange(e.target.value)}
             className="w-full rounded-lg border border-border bg-background px-3 py-2 text-xs text-foreground focus:outline-none focus:border-[#1a73e8] dark:[color-scheme:dark] dark:[&>option]:bg-card dark:[&>option]:text-foreground"

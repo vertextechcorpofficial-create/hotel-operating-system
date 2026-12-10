@@ -204,6 +204,8 @@ export function QuoteSimulatorTab({
               <input
                 id="sim-checkin"
                 type="date"
+                min="2025-01-01"
+                max="2028-12-31"
                 value={checkIn}
                 onChange={(e) => setCheckIn(e.target.value)}
                 className="w-full rounded-lg border border-border bg-background px-2.5 py-2 font-mono text-foreground"
@@ -219,6 +221,8 @@ export function QuoteSimulatorTab({
               <input
                 id="sim-checkout"
                 type="date"
+                min="2025-01-01"
+                max="2028-12-31"
                 value={checkOut}
                 onChange={(e) => setCheckOut(e.target.value)}
                 className="w-full rounded-lg border border-border bg-background px-2.5 py-2 font-mono text-foreground"

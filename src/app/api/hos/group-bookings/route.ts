@@ -129,6 +129,23 @@ export async function POST(request: Request) {
     );
   }
 
+  if (
+    input.arrivalDate < "2025-01-01" ||
+    input.arrivalDate > "2028-12-31" ||
+    input.departureDate < "2025-01-01" ||
+    input.departureDate > "2028-12-31" ||
+    input.cutoffDate < "2025-01-01" ||
+    input.cutoffDate > "2028-12-31"
+  ) {
+    return NextResponse.json(
+      {
+        error: "Dates must be between 2025-01-01 and 2028-12-31.",
+        fieldErrors: { arrivalDate: "Dates must be between 2025 and 2028." },
+      },
+      { status: 400 }
+    );
+  }
+
   if (input.arrivalDate >= input.departureDate) {
     return NextResponse.json(
       {

@@ -229,6 +229,8 @@ export function RateRuleModal({
               <input
                 id="rm-start"
                 type="date"
+                min="2025-01-01"
+                max="2028-12-31"
                 value={startDate}
                 onChange={(e) => setStartDate(e.target.value)}
                 className="w-full rounded-lg border border-border bg-background px-3 py-2 font-mono text-foreground"
@@ -241,6 +243,8 @@ export function RateRuleModal({
               <input
                 id="rm-end"
                 type="date"
+                min="2025-01-01"
+                max="2028-12-31"
                 value={endDate}
                 onChange={(e) => setEndDate(e.target.value)}
                 className="w-full rounded-lg border border-border bg-background px-3 py-2 font-mono text-foreground"
@@ -543,6 +547,8 @@ export function PromoCodeModal({
               <input
                 id="pm-from"
                 type="date"
+                min="2025-01-01"
+                max="2028-12-31"
                 value={validFrom}
                 onChange={(e) => setValidFrom(e.target.value)}
                 className="w-full rounded-lg border border-border bg-background px-3 py-2 font-mono text-foreground"
@@ -555,6 +561,8 @@ export function PromoCodeModal({
               <input
                 id="pm-until"
                 type="date"
+                min="2025-01-01"
+                max="2028-12-31"
                 value={validUntil}
                 onChange={(e) => setValidUntil(e.target.value)}
                 className="w-full rounded-lg border border-border bg-background px-3 py-2 font-mono text-foreground"

@@ -267,15 +267,21 @@ export function NewGroupBlockModal({
 
     if (!arrivalDate) {
       nextErrors.arrivalDate = "Arrival date is required.";
+    } else if (arrivalDate < "2025-01-01" || arrivalDate > "2028-12-31") {
+      nextErrors.arrivalDate = "Arrival date must be between 2025-01-01 and 2028-12-31.";
     }
     if (!departureDate) {
       nextErrors.departureDate = "Departure date is required.";
+    } else if (departureDate < "2025-01-01" || departureDate > "2028-12-31") {
+      nextErrors.departureDate = "Departure date must be between 2025-01-01 and 2028-12-31.";
     } else if (arrivalDate && arrivalDate >= departureDate) {
       nextErrors.departureDate = "Departure date must be after arrival date.";
     }
 
     if (!cutoffDate) {
       nextErrors.cutoffDate = "Cutoff date is required.";
+    } else if (cutoffDate < "2025-01-01" || cutoffDate > "2028-12-31") {
+      nextErrors.cutoffDate = "Cutoff date must be between 2025-01-01 and 2028-12-31.";
     } else if (arrivalDate && cutoffDate >= arrivalDate) {
       nextErrors.cutoffDate = "Cutoff date must be before arrival date.";
     }
@@ -490,6 +496,8 @@ export function NewGroupBlockModal({
               <input
                 type="date"
                 required
+                min="2025-01-01"
+                max="2028-12-31"
                 value={arrivalDate}
                 onChange={(e) => {
                   setArrivalDate(e.target.value);
@@ -514,6 +522,8 @@ export function NewGroupBlockModal({
               <input
                 type="date"
                 required
+                min="2025-01-01"
+                max="2028-12-31"
                 value={departureDate}
                 onChange={(e) => {
                   setDepartureDate(e.target.value);
@@ -536,6 +546,8 @@ export function NewGroupBlockModal({
               <input
                 type="date"
                 required
+                min="2025-01-01"
+                max="2028-12-31"
                 value={cutoffDate}
                 onChange={(e) => {
                   setCutoffDate(e.target.value);

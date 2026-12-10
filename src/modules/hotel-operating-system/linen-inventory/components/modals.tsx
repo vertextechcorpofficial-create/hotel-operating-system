@@ -100,8 +100,8 @@ export function LogFoundItemModal({
     const loc = locType === "Room" ? room : publicArea.trim();
     const hasSpamRepeat = (val: string) => /(.)\1{5,}/.test(val);
 
-    if (!foundDate || foundDate < "2020-01-01" || foundDate > systemDate) {
-      setFormErr(`Found date must be between 2020-01-01 and ${systemDate}.`);
+    if (!foundDate || foundDate < "2025-01-01" || foundDate > systemDate) {
+      setFormErr(`Found date must be between 2025-01-01 and ${systemDate}.`);
       return;
     }
     if (
@@ -265,7 +265,7 @@ export function LogFoundItemModal({
               <input
                 type="date"
                 required
-                min="2020-01-01"
+                min="2025-01-01"
                 max={systemDate}
                 value={foundDate}
                 onChange={(e) => setFoundDate(e.target.value)}

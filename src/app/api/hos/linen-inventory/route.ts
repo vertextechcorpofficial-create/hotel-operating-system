@@ -199,11 +199,11 @@ export async function POST(request: Request) {
     const todayManila = new Intl.DateTimeFormat("en-CA", {
       timeZone: "Asia/Manila",
     }).format(new Date());
-    if (payload.foundDate < "2020-01-01" || payload.foundDate > todayManila) {
+    if (payload.foundDate < "2025-01-01" || payload.foundDate > todayManila) {
       return NextResponse.json(
         {
           success: false,
-          error: `Found date must be between 2020-01-01 and ${todayManila}.`,
+          error: `Found date must be between 2025-01-01 and ${todayManila}.`,
         },
         { status: 400 }
       );

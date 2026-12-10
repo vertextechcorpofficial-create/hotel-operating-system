@@ -100,6 +100,8 @@ export function BlocksWorkspace({
             />
             <input
               type="date"
+              min="2025-01-01"
+              max="2028-12-31"
               value={arrivalFilter}
               onChange={(e) => onArrivalFilterChange(e.target.value)}
               title="Filter by Arrival Date"

@@ -297,6 +297,7 @@ export default function AnalyticsReportsModule() {
             <div className="flex flex-wrap items-center gap-2 text-xs">
               <input
                 type="date"
+                min="2025-01-01"
                 value={customStart}
                 max={customEnd || todayStr}
                 onChange={(e) => setCustomStart(e.target.value)}
@@ -306,7 +307,7 @@ export default function AnalyticsReportsModule() {
               <input
                 type="date"
                 value={customEnd}
-                min={customStart}
+                min={customStart || "2025-01-01"}
                 max={todayStr}
                 onChange={(e) => setCustomEnd(e.target.value)}
                 className="px-2.5 py-1.5 border border-border rounded-lg text-foreground bg-background dark:bg-card dark:[color-scheme:dark] focus:outline-none focus:border-blue-500"
