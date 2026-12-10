@@ -525,7 +525,8 @@ export async function appendAndPersistSyncLog(
 
 export async function fetchDirectusLiveInventory(
   dates: string[],
-  existingRows: RoomInventoryRow[]
+  existingRows: RoomInventoryRow[],
+  ingestedReservations: IngestedOtaReservation[] = []
 ): Promise<RoomInventoryRow[] | null> {
   if (!API_BASE_URL || dates.length === 0) return null;
   const headers = getDirectusHeaders();
@@ -611,11 +612,18 @@ export async function fetchDirectusLiveInventory(
       const dateCells: RoomInventoryRow["dates"] = {};
 
       for (const d of dates) {
-        const confirmed = (itemsJson.data || []).filter(
+        const directusConfirmed = (itemsJson.data || []).filter(
           (it) =>
             it.night_date === d &&
             extractId(it.room_id?.type_id) === rt.id
         ).length;
+        const otaConfirmed = ingestedReservations.filter(
+          (res) =>
+            res.status === "Confirmed" &&
+            res.roomType === typeName &&
+            res.date === d
+        ).length;
+        const confirmed = directusConfirmed + otaConfirmed;
         const groupHolds = (groupsJson.data || []).reduce((sum, gb) => {
           if (!gb.arrival_date || !gb.departure_date) return sum;
           if (d < gb.arrival_date || d >= gb.departure_date) return sum;

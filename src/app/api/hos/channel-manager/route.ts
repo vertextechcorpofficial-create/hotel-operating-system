@@ -7,6 +7,9 @@ import {
   computeExponentialBackoffMs,
   computeSellableOtaInventory,
   findDuplicateExternalBooking,
+  validateOtaIcalUrl,
+  validateOtaPartnerName,
+  validateOtaWebhookSecret,
 } from "@/modules/hotel-operating-system/channel-manager/lib/channel-engine";
 import {
   API_BASE_URL,
@@ -127,7 +130,11 @@ export async function GET() {
   const [liveChannels, liveLogs, liveInventory] = await Promise.all([
     fetchDirectusChannels(),
     fetchDirectusSyncLogs(),
-    fetchDirectusLiveInventory(store.dates, store.roomInventory),
+    fetchDirectusLiveInventory(
+      store.dates,
+      store.roomInventory,
+      store.ingestedReservations
+    ),
   ]);
   if (liveInventory) {
     store.roomInventory = liveInventory;
@@ -392,6 +399,22 @@ export async function POST(request: Request) {
         );
       }
       for (const cfg of input.configs) {
+        const urlCheck = validateOtaIcalUrl(cfg.icalUrl);
+        if (!urlCheck.ok) {
+          const ch = channelsList.find((c) => c.id === cfg.id);
+          if (ch) {
+            ch.apiKeyValid = false;
+            ch.status = "Disconnected";
+          }
+          return NextResponse.json(
+            {
+              error: `${ch?.name || cfg.id}: ${urlCheck.error}`,
+            },
+            { status: 400 }
+          );
+        }
+      }
+      for (const cfg of input.configs) {
         const ch = channelsList.find((c) => c.id === cfg.id);
         if (!ch) continue;
         ch.apiKeyValid = cfg.apiKeyValid;
@@ -433,6 +456,18 @@ export async function POST(request: Request) {
           },
           { status: 403 }
         );
+      }
+      const nameCheck = validateOtaPartnerName(input.name);
+      if (!nameCheck.ok) {
+        return NextResponse.json({ error: nameCheck.error }, { status: 400 });
+      }
+      const urlCheck = validateOtaIcalUrl(input.icalUrl);
+      if (!urlCheck.ok) {
+        return NextResponse.json({ error: urlCheck.error }, { status: 400 });
+      }
+      const secretCheck = validateOtaWebhookSecret(input.webhookSecret);
+      if (!secretCheck.ok) {
+        return NextResponse.json({ error: secretCheck.error }, { status: 400 });
       }
       const slug =
         input.name

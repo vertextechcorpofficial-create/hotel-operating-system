@@ -100,3 +100,91 @@ export function computeExponentialBackoffMs(attempt: number): number {
   const clamped = Math.max(1, Math.min(attempt, 5));
   return Math.min(30000, 1000 * 2 ** (clamped - 1));
 }
+
+export function validateOtaPartnerName(value: string): {
+  ok: boolean;
+  error?: string;
+} {
+  const trimmed = value.trim();
+  if (trimmed.length < 2 || trimmed.length > 80) {
+    return {
+      ok: false,
+      error: "Partner / Business Name must be between 2 and 80 characters.",
+    };
+  }
+  const letters = trimmed.match(/[A-Za-z]/g) || [];
+  if (letters.length < 2) {
+    return {
+      ok: false,
+      error: "Partner / Business Name must include at least 2 letters.",
+    };
+  }
+  if (/^\d+$/.test(trimmed.replace(/[\s\-_.]/g, ""))) {
+    return {
+      ok: false,
+      error: "Partner / Business Name cannot be numbers only.",
+    };
+  }
+  if (/(.)\1{3,}/i.test(trimmed) || /[bcdfghjklmnpqrstvwxz]{5,}/i.test(trimmed)) {
+    return {
+      ok: false,
+      error: "Enter a real Partner / Business Name (avoid random characters).",
+    };
+  }
+  return { ok: true };
+}
+
+export function validateOtaIcalUrl(value: string): {
+  ok: boolean;
+  error?: string;
+} {
+  const trimmed = value.trim();
+  if (!trimmed) {
+    return { ok: false, error: "iCal / Sync Endpoint Link is required." };
+  }
+  if (/\s/.test(trimmed)) {
+    return {
+      ok: false,
+      error: "iCal / Sync Endpoint Link cannot contain spaces.",
+    };
+  }
+  let parsed: URL;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    return {
+      ok: false,
+      error:
+        "iCal / Sync Endpoint Link must be a valid https:// URL (e.g. https://admin.booking.com/ical/...).",
+    };
+  }
+  if (parsed.protocol !== "https:") {
+    return {
+      ok: false,
+      error: "iCal / Sync Endpoint Link must use https://.",
+    };
+  }
+  if (!parsed.hostname || !parsed.hostname.includes(".")) {
+    return {
+      ok: false,
+      error: "iCal / Sync Endpoint Link must include a valid domain host.",
+    };
+  }
+  return { ok: true };
+}
+
+export function validateOtaWebhookSecret(value?: string): {
+  ok: boolean;
+  error?: string;
+} {
+  const trimmed = (value || "").trim();
+  if (!trimmed) return { ok: true };
+  if (!/^whsec_[A-Za-z0-9_-]{8,110}$/.test(trimmed)) {
+    return {
+      ok: false,
+      error:
+        "Webhook Secret must start with whsec_ followed by at least 8 alphanumeric/underscore/hyphen characters.",
+    };
+  }
+  return { ok: true };
+}

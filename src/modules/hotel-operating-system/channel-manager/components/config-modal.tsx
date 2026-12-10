@@ -2,6 +2,11 @@
 
 import { useState } from "react";
 import { Plus, X } from "lucide-react";
+import {
+  validateOtaIcalUrl,
+  validateOtaPartnerName,
+  validateOtaWebhookSecret,
+} from "../lib/channel-engine";
 import type { OtaChannel } from "../types";
 
 export interface ChannelConfigDraft {
@@ -58,10 +63,26 @@ export function ConfigModal({
   const [newIcalUrl, setNewIcalUrl] = useState("");
   const [newSecret, setNewSecret] = useState("");
   const [newApiValid, setNewApiValid] = useState(true);
+  const [formError, setFormError] = useState<string | null>(null);
 
   const handleCreateChannel = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newName.trim() || !newIcalUrl.trim()) return;
+    const nameCheck = validateOtaPartnerName(newName);
+    if (!nameCheck.ok) {
+      setFormError(nameCheck.error || "Invalid Partner / Business Name.");
+      return;
+    }
+    const urlCheck = validateOtaIcalUrl(newIcalUrl);
+    if (!urlCheck.ok) {
+      setFormError(urlCheck.error || "Invalid iCal / Sync Endpoint Link.");
+      return;
+    }
+    const secretCheck = validateOtaWebhookSecret(newSecret);
+    if (!secretCheck.ok) {
+      setFormError(secretCheck.error || "Invalid Webhook Secret format.");
+      return;
+    }
+    setFormError(null);
     const ok = await onAddChannel({
       name: newName.trim(),
       commissionPct: Math.max(0, Math.min(40, Number(newCommission) || 0)),
@@ -76,6 +97,28 @@ export function ConfigModal({
       setNewSecret("");
       setShowAddForm(false);
     }
+  };
+
+  const handleSaveDrafts = () => {
+    for (let idx = 0; idx < drafts.length; idx++) {
+      const d = drafts[idx];
+      const urlCheck = validateOtaIcalUrl(d.icalUrl);
+      if (!urlCheck.ok) {
+        updateDraft(idx, { apiKeyValid: false });
+        setFormError(`${d.name}: ${urlCheck.error}`);
+        return;
+      }
+    }
+    setFormError(null);
+    onSave(
+      drafts.map((d) => ({
+        ...d,
+        commissionPct: Math.max(
+          0,
+          Math.min(40, Number(d.commissionPct) || 0)
+        ),
+      }))
+    );
   };
 
   const updateDraft = (
@@ -111,6 +154,14 @@ export function ConfigModal({
         </div>
 
         <div className="space-y-3 max-h-[60vh] overflow-y-auto pr-1 text-xs">
+          {formError ? (
+            <div
+              role="alert"
+              className="p-3 rounded-xl border border-rose-200 dark:border-rose-900 bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 font-medium"
+            >
+              {formError}
+            </div>
+          ) : null}
           {drafts.length === 0 && !showAddForm ? (
             <div className="p-4 rounded-xl border border-dashed border-border text-center text-muted-foreground">
               No OTA channels configured yet. Add a booking partner below.
@@ -301,17 +352,7 @@ export function ConfigModal({
               <button
                 type="button"
                 disabled={submitting}
-                onClick={() =>
-                  onSave(
-                    drafts.map((d) => ({
-                      ...d,
-                      commissionPct: Math.max(
-                        0,
-                        Math.min(40, Number(d.commissionPct) || 0)
-                      ),
-                    }))
-                  )
-                }
+                onClick={handleSaveDrafts}
                 className="px-4 py-2 rounded-xl bg-slate-950 hover:bg-slate-800 dark:bg-[#1a68ff] dark:hover:bg-[#1557d6] text-white text-xs font-semibold disabled:opacity-50"
               >
                 Save &amp; Validate Tokens
