@@ -30,7 +30,7 @@ export function MobileSection({ title, action, children, className }: { title?: 
 }
 
 export function MobileCard({ children, className, onClick }: { children: ReactNode; className?: string; onClick?: () => void }) {
-    const base = "w-full rounded-3xl border border-border/70 bg-card p-4 text-left shadow-[0_1px_2px_hsl(var(--foreground)/0.04),0_6px_18px_-10px_hsl(var(--foreground)/0.18)]";
+    const base = "w-full rounded-3xl border border-border/70 bg-card p-4 text-left shadow-[0_1px_2px_hsl(var(--foreground)/0.04),0_6px_18px_-10px_hsl(var(--foreground)/0.18)] dark:shadow-none";
     if (onClick) {
         return (
             <button type="button" onClick={onClick} className={cn(base, "transition-all hover:border-primary/30 active:scale-[0.99] active:bg-accent/60", className)}>
@@ -43,7 +43,7 @@ export function MobileCard({ children, className, onClick }: { children: ReactNo
 
 export function MobileStat({ label, value, hint }: { label: string; value: ReactNode; hint?: string }) {
     return (
-        <div className="relative min-w-0 overflow-hidden rounded-3xl border border-border/70 bg-card p-3.5 shadow-[0_1px_2px_hsl(var(--foreground)/0.04),0_6px_18px_-10px_hsl(var(--foreground)/0.18)]">
+        <div className="relative min-w-0 overflow-hidden rounded-3xl border border-border/70 bg-card p-3.5 shadow-[0_1px_2px_hsl(var(--foreground)/0.04),0_6px_18px_-10px_hsl(var(--foreground)/0.18)] dark:shadow-none">
             <span aria-hidden className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-primary via-primary/60 to-[hsl(var(--hos-brass))]" />
             <p className="truncate text-xs font-medium text-muted-foreground">{label}</p>
             <p className="hos-display mt-1 text-3xl font-bold tabular-nums text-primary">{value}</p>

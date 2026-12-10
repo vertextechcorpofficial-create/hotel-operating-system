@@ -58,6 +58,9 @@ body.hos-mobile {
 }
 
 .dark body.hos-mobile {
+    /* Native date pickers, dropdowns and scrollbars follow dark mode */
+    color-scheme: dark;
+
     --background: 200 32% 7%;
     --foreground: 38 30% 93%;
     --card: 200 26% 10.5%;
@@ -65,9 +68,9 @@ body.hos-mobile {
     --popover: 200 26% 10.5%;
     --popover-foreground: 38 30% 93%;
 
-    --primary: 176 48% 54%;
+    --primary: 176 48% 46%;
     --primary-foreground: 200 40% 8%;
-    --ring: 176 48% 54%;
+    --ring: 176 48% 46%;
 
     --secondary: 200 20% 15%;
     --secondary-foreground: 38 30% 93%;
@@ -91,11 +94,11 @@ body.hos-mobile {
     --info-bg: 196 35% 14%;
 
     --sidebar: 200 28% 9%;
-    --sidebar-primary: 176 48% 54%;
-    --sidebar-ring: 176 48% 54%;
+    --sidebar-primary: 176 48% 46%;
+    --sidebar-ring: 176 48% 46%;
 
     --hos-brass: 38 78% 60%;
-    --hos-bay: 176 48% 54%;
+    --hos-bay: 176 48% 46%;
 }
 
 /* Serif display face for headings and big numbers */
