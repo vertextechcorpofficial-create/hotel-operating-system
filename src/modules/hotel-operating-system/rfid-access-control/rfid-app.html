@@ -10,7 +10,23 @@ aside nav a{margin:0;padding:7px 11px;font-size:13px;border:1px solid var(--line
 aside nav a.active{background:var(--blue);border-color:var(--blue);color:#fff}
 header{padding:10px 32px;justify-content:flex-end}header>div:first-child{display:none}
 @media(max-width:800px){aside{position:static}aside nav{flex-wrap:nowrap;overflow-x:auto}header{padding:10px 15px}}
-</style></head><body>
+</style><style>/* HOS look: same colors as the app, light and dark */
+:root{--background:240 6% 98.5%;--foreground:240 10% 3.9%;--card:0 0% 100%;--primary:224 76% 48%;--primary-foreground:0 0% 100%;--muted-bg:240 6% 96.5%;--muted-foreground:240 4% 44%;--hos-border:240 6% 88%;--line:hsl(var(--hos-border));--muted:hsl(var(--muted-foreground));--blue:hsl(var(--primary))}
+:root.dark{color-scheme:dark;--background:240 10% 3.2%;--foreground:0 0% 98%;--card:240 8% 6.5%;--primary:224 76% 56%;--primary-foreground:240 6% 12%;--muted-bg:240 5% 10.5%;--muted-foreground:240 6% 70%;--hos-border:240 4% 18%}
+:root,body{background:hsl(var(--background));color:hsl(var(--foreground))}
+aside,header,.stat,.box,.room,input,select,textarea,button,dialog{background:hsl(var(--card));color:hsl(var(--foreground));border-color:var(--line)}
+aside nav a{color:hsl(var(--foreground))}
+button.primary,.tabs .active,aside nav a.active{background:var(--blue);border-color:var(--blue);color:hsl(var(--primary-foreground))}
+.hero{background:none;color:inherit;border-radius:0;padding:0}.hero h1{font-size:24px}.hero p{color:var(--muted)}
+.hero .tag,.tag{background:hsl(var(--muted-bg));color:hsl(var(--foreground))}
+.dialog-top{background:hsl(var(--muted-bg));border-color:var(--line)}
+th{color:var(--muted)}
+aside nav a.active,button.primary,.tabs .active{color:#fff}dialog::backdrop{background:#0008}
+:root.dark .tag.good{color:#6ee7c0;background:#0f2e25}:root.dark .tag.warn{color:#fcc86b;background:#33230a}:root.dark .tag.bad{color:#ff9db0;background:#38131c}
+</style>
+<script>/* follow the HOS light/dark switch */
+try{const top=parent.document.documentElement,sync=()=>document.documentElement.classList.toggle('dark',top.classList.contains('dark'));if(parent!==window){sync();new MutationObserver(sync).observe(top,{attributes:true,attributeFilter:['class']});}}catch(e){}
+</script></head><body>
 <aside><a class="brand" href="#rooms"><b>H</b><div>HOS Operations<small>Hotel operating system</small></div></a><nav id="nav"></nav><div class="sidefoot"><span class="dot"></span> Simulation, no real hardware</div></aside>
 <main><header><div>Hotel Operations <span class="muted">/</span> <strong id="crumb"></strong></div><div class="hctl"><label>Acting as<select id="role"></select></label><label>Demo speed<select id="speed"><option value="1">1x (real time)</option><option value="10">10x</option><option value="60">60x</option></select></label><span class="timezone">Asia/Manila · UTC+8</span></div></header><div class="content" id="content"></div></main>
 <dialog id="panel"><div class="dialog-top"><div id="panel-title"></div><button id="close" aria-label="Close details">✕</button></div><div id="panel-body"></div></dialog><div id="toast" role="status"></div>
