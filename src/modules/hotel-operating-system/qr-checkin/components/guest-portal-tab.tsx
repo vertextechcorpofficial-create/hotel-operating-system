@@ -185,8 +185,8 @@ export function GuestPortalTab({
                 <div className="font-bold text-foreground">
                   Room {activeRes.assignedRoom} Bedside QR
                 </div>
-                <div className="font-mono text-[11px] text-muted-foreground truncate">
-                  /guest-portal/room-{activeRes.assignedRoom}
+                <div className="text-[11px] text-muted-foreground truncate">
+                  Bedside Guest Portal · Room {activeRes.assignedRoom}
                 </div>
                 <div>
                   <span
@@ -515,7 +515,7 @@ export function GuestPortalTab({
                     <div className="bg-card rounded-xl border border-border overflow-hidden text-xs shadow-xs">
                       <div className="px-3.5 py-2.5 bg-muted/50 border-b border-border flex items-center justify-between">
                         <span className="font-bold text-foreground">
-                          Live Folio (folios_hos)
+                          Live Guest Folio
                         </span>
                         <span className="px-1.5 py-0.5 rounded bg-muted text-muted-foreground text-[10px] font-bold">
                           READ-ONLY

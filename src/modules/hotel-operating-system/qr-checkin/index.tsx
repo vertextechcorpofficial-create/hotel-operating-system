@@ -529,13 +529,6 @@ export default function QrCheckinModule() {
             <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-foreground">
               QR Express Check-In &amp; Public Guest Portal
             </h1>
-            <code className="px-2 py-0.5 rounded bg-muted border border-border font-mono text-[11px] text-muted-foreground">
-              {activeTab === "desk"
-                ? "/hos/qr-checkin"
-                : activeTab === "portal"
-                ? `/guest-portal/room-${selectedPortalRoom}`
-                : "/hos/housekeeping-dispatch"}
-            </code>
           </div>
           <p className="text-xs sm:text-sm text-muted-foreground mt-1">
             Scan signed QR vouchers for rapid ID-verified check-in, manage
@@ -573,8 +566,8 @@ export default function QrCheckinModule() {
               QR vouchers issued
             </span>
           </div>
-          <div className="mt-1.5 text-[11px] text-muted-foreground font-mono">
-            reservations_hos
+          <div className="mt-1.5 text-[11px] text-muted-foreground">
+            Live Arrivals Sync
           </div>
         </div>
 
@@ -637,8 +630,8 @@ export default function QrCheckinModule() {
               {cleanRoomsCount} clean rooms
             </span>
           </div>
-          <div className="mt-1.5 text-[11px] text-muted-foreground font-mono">
-            /hos/housekeeping-dispatch
+          <div className="mt-1.5 text-[11px] text-muted-foreground">
+            Housekeeping Dispatch
           </div>
         </div>
       </section>
@@ -654,8 +647,7 @@ export default function QrCheckinModule() {
               : "font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
           }`}
         >
-          1. Express Check-In Desk{" "}
-          <span className="font-mono opacity-80 ml-1">/hos/qr-checkin</span>
+          1. Express Check-In Desk
         </button>
         <button
           type="button"
@@ -694,8 +686,8 @@ export default function QrCheckinModule() {
                 <h2 className="text-sm font-bold text-foreground">
                   Arrivals &amp; QR Voucher Queue
                 </h2>
-                <p className="text-[11px] text-muted-foreground font-mono">
-                  reservations_hos · Manila Bayfront Hotel
+                <p className="text-[11px] text-muted-foreground">
+                  Manila Bayfront Hotel · Live Arrivals
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
@@ -1054,8 +1046,8 @@ export default function QrCheckinModule() {
                       <span className="font-bold text-foreground">
                         2. Inspected / Clean Room ({loadedRes.roomType})
                       </span>
-                      <span className="font-mono text-[10px] text-muted-foreground">
-                        housekeeping-dispatch
+                      <span className="text-[10px] text-muted-foreground">
+                        Clean Room Readiness
                       </span>
                     </div>
 
@@ -1164,9 +1156,8 @@ export default function QrCheckinModule() {
                 <h2 className="text-sm font-bold text-foreground">
                   Housekeeping &amp; Maintenance Dispatch Queue
                 </h2>
-                <p className="text-xs text-muted-foreground font-mono">
-                  /hos/housekeeping-dispatch · Syncs live to Guest Portal
-                  tracker
+                <p className="text-xs text-muted-foreground">
+                  Syncs live with Housekeeping &amp; Guest Portal tracker
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
