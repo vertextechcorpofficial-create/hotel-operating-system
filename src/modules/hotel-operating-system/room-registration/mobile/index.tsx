@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { DoorOpen, Edit, Image as ImageIcon, MoreVertical, Plus, Trash } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import {
     MobileCard,
@@ -167,7 +168,14 @@ export default function RoomRegistrationMobile() {
                                         </p>
                                         <p className="truncate text-sm text-muted-foreground">{relName(room.type_id, "name") || "No type"}</p>
                                         <div className="mt-1 flex flex-wrap gap-1">
-                                            <Badge variant="outline" className="text-[11px]" style={color ? { borderColor: color, color } : undefined}>
+                                            <Badge
+                                                variant="outline"
+                                                className={cn(
+                                                    "text-[11px]",
+                                                    color && "border-[var(--status)] text-[var(--status)] dark:border-[color-mix(in_srgb,var(--status)_55%,white)] dark:text-[color-mix(in_srgb,var(--status)_45%,white)]",
+                                                )}
+                                                style={color ? ({ "--status": color } as CSSProperties) : undefined}
+                                            >
                                                 {statusName(room.operational_status_id, opStatuses)}
                                             </Badge>
                                             <Badge variant="secondary" className="text-[11px]">
