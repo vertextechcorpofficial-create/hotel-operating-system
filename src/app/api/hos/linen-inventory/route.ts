@@ -84,7 +84,15 @@ const postActionSchema = z.discriminatedUnion("action", [
     sku: z.string().trim().min(1).max(40),
     cleanStock: z.number().int().min(0).max(100000),
     soiledStock: z.number().int().min(0).max(100000),
-    reason: z.string().trim().min(2).max(200),
+    reason: z
+      .string()
+      .trim()
+      .min(3, "Audit reason must be at least 3 characters.")
+      .max(200)
+      .refine(
+        (v) => /[A-Za-z]{2,}/.test(v) && !/(.)\1{5,}/.test(v),
+        "Audit reason must include meaningful words (not only numbers or symbols)."
+      ),
   }),
   z.object({
     action: z.literal("trigger_reorder"),

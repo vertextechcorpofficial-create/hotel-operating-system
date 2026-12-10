@@ -25,11 +25,22 @@ const roleSchema = z
   .enum(["Revenue/Hotel Manager", "Front Desk Agent", "Public Guest"])
   .default("Revenue/Hotel Manager");
 
+const meaningfulText = (label: string, min: number, max: number) =>
+  z
+    .string()
+    .trim()
+    .min(min, `${label} must be at least ${min} characters.`)
+    .max(max)
+    .refine(
+      (v) => /[A-Za-z]{2,}/.test(v) && !/(.)\1{5,}/.test(v),
+      `${label} must include meaningful words (not only numbers or symbols).`
+    );
+
 const postSchema = z.discriminatedUnion("action", [
   z.object({
     action: z.literal("create_rule"),
     role: roleSchema,
-    name: z.string().min(1).max(120),
+    name: meaningfulText("Rule name", 2, 120),
     category: z.enum(["Holiday Override", "Seasonal Rule", "Weekend Rule"]),
     adjType: z.enum(["multiplier", "fixed"]),
     adjValue: z.coerce.number().positive(),
@@ -38,13 +49,21 @@ const postSchema = z.discriminatedUnion("action", [
     endDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
     roomTypes: z.array(z.string().min(1)).min(1),
     daysOfWeek: z.array(z.coerce.number().int().min(0).max(6)).min(1),
-    reason: z.string().min(1).max(400),
+    reason: meaningfulText("Reason", 2, 400),
   }),
   z.object({
     action: z.literal("create_promo"),
     role: roleSchema,
-    code: z.string().min(3).max(40),
-    description: z.string().min(1).max(200),
+    code: z
+      .string()
+      .trim()
+      .min(3)
+      .max(40)
+      .refine(
+        (v) => /[A-Za-z]{2,}/.test(v) && !/(.)\1{5,}/.test(v),
+        "Promo code must include letters (e.g. SUMMER20)."
+      ),
+    description: meaningfulText("Promo description", 3, 200),
     discType: z.enum(["percent", "flat"]),
     discValue: z.coerce.number().positive(),
     status: z.enum(["Draft", "Scheduled", "Active"]),
@@ -54,7 +73,7 @@ const postSchema = z.discriminatedUnion("action", [
     minSpend: z.coerce.number().min(0),
     totalCap: z.coerce.number().int().min(1),
     roomTypes: z.array(z.string().min(1)).min(1),
-    reason: z.string().min(1).max(400),
+    reason: meaningfulText("Reason", 2, 400),
   }),
   z.object({
     action: z.literal("simulate_race"),

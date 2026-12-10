@@ -239,11 +239,18 @@ export function NewGroupBlockModal({
     e.preventDefault();
     const nextErrors: Record<string, string> = {};
 
+    const hasSpamRepeat = (val: string) => /(.)\1{5,}/.test(val);
+    const hasMeaningfulWords = (val: string) =>
+      /[A-Za-z]{2,}/.test(val) && !hasSpamRepeat(val);
+
     const trimmedName = name.trim();
     if (trimmedName.length < 2) {
       nextErrors.name = "Group name must be at least 2 characters.";
     } else if (trimmedName.length > 160) {
       nextErrors.name = "Group name cannot exceed 160 characters.";
+    } else if (!hasMeaningfulWords(trimmedName)) {
+      nextErrors.name =
+        "Group name must include meaningful words (not only numbers or symbols).";
     }
 
     const roomsNum = allottedRooms === "" ? NaN : Number(allottedRooms);
@@ -256,8 +263,12 @@ export function NewGroupBlockModal({
       nextErrors.negotiatedRate = "Rate / Night must be between ₱500 and ₱500,000.";
     }
 
-    if (!roomTypeMix.trim()) {
+    const trimmedMix = roomTypeMix.trim();
+    if (!trimmedMix) {
       nextErrors.roomTypeMix = "Room type mix is required.";
+    } else if (!hasMeaningfulWords(trimmedMix)) {
+      nextErrors.roomTypeMix =
+        "Room type mix must include room names (not only numbers).";
     }
 
     const depositNum = depositPaid === "" ? 0 : Number(depositPaid);

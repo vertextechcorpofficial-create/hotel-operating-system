@@ -292,7 +292,7 @@ export function WebhookSimulatorCard({
           <button
             type="submit"
             disabled={mutating}
-            className="w-full bg-slate-950 hover:bg-slate-800 dark:bg-[#1a68ff] dark:hover:bg-[#1557d6] text-white font-semibold text-xs py-3 px-4 rounded-xl shadow-2xs transition flex items-center justify-center gap-2 disabled:opacity-50"
+            className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs py-3 px-4 rounded-xl shadow-2xs transition flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
           >
             <span>Ingest Webhook Payload</span>
             <span>✓</span>

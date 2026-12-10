@@ -41,9 +41,25 @@ const createOrderSchema = z.object({
   tier: z.enum(["Standard", "Express"]),
   roomOrDept: z.string().trim().min(2).max(120),
   channel: z.enum(["Internal", "Outsourced"]),
-  garmentName: z.string().trim().min(2).max(120),
+  garmentName: z
+    .string()
+    .trim()
+    .min(2, "Garment / item name must be at least 2 characters.")
+    .max(120)
+    .refine(
+      (v) => /[A-Za-z]{2,}/.test(v) && !/(.)\1{5,}/.test(v),
+      "Garment / item name must include meaningful words."
+    ),
   qty: z.coerce.number().int().min(1).max(200),
-  damageNotes: z.string().trim().max(300).optional(),
+  damageNotes: z
+    .string()
+    .trim()
+    .max(300)
+    .refine(
+      (v) => !v.trim() || (/[A-Za-z]{2,}/.test(v) && !/(.)\1{5,}/.test(v)),
+      "Notes must include meaningful words."
+    )
+    .optional(),
 });
 
 async function probeDirectusCollection(

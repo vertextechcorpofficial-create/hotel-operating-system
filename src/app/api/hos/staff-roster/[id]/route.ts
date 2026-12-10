@@ -21,7 +21,15 @@ const patchSchema = z.discriminatedUnion("action", [
     role: roleSchema,
     clockIn: z.string().regex(/^\d{2}:\d{2}$/),
     clockOut: z.string().regex(/^\d{2}:\d{2}$/).optional(),
-    reason: z.string().min(1).max(400),
+    reason: z
+      .string()
+      .trim()
+      .min(3, "Reason must be at least 3 characters.")
+      .max(400)
+      .refine(
+        (v) => /[A-Za-z]{2,}/.test(v) && !/(.)\1{5,}/.test(v),
+        "Reason must include meaningful words (not only numbers or symbols)."
+      ),
   }),
   z.object({
     action: z.literal("peer_accept_swap"),

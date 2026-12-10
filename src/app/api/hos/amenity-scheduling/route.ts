@@ -29,7 +29,15 @@ export const dynamic = "force-dynamic";
 const createBookingSchema = z.object({
   role: z.enum(["Receptionist", "Manager", "Therapist"]).default("Receptionist"),
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-  guest: z.string().min(1).max(180),
+  guest: z
+    .string()
+    .trim()
+    .min(2, "Guest name is required.")
+    .max(180)
+    .refine(
+      (v) => /[A-Za-z]{2,}/.test(v) && !/(.)\1{5,}/.test(v),
+      "Guest name must include meaningful letters (not only numbers)."
+    ),
   reservationId: z.string().min(1).default("WALK-IN"),
   numericReservationId: z.number().int().nullable().optional(),
   billingMode: z.enum(["inhouse", "walkin"]),
