@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { ArrowLeft, ArrowRight, CheckCircle2, Eye, EyeOff, Lock, Mail } from "lucide-react";
 import { z } from "zod";
 import { toast } from "sonner";
@@ -38,6 +39,7 @@ const LOGIN_HIGHLIGHTS = [
 ];
 
 export function GuestLoginView() {
+  const router = useRouter();
   const [mode, setMode] = useState<"signin" | "forgot">("signin");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -50,7 +52,7 @@ export function GuestLoginView() {
     password?: string;
   }>({});
 
-  const handleSignIn = (e: FormEvent) => {
+  const handleSignIn = async (e: FormEvent) => {
     e.preventDefault();
     setFieldErrors({});
 
@@ -65,12 +67,27 @@ export function GuestLoginView() {
     }
 
     setSubmitting(true);
-    setTimeout(() => {
+    try {
+      const res = await fetch("/api/hotel-landing-page/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(parsed.data),
+      });
+      const json = (await res.json()) as {
+        success?: boolean;
+        error?: string;
+      };
+      if (!res.ok || !json.success) {
+        toast.error(json.error || "Invalid email or password.");
+        return;
+      }
+      toast.success("Signed in! Welcome back.");
+      router.push("/hotel-landing-page/home");
+    } catch {
+      toast.error("Network error while signing in. Please retry.");
+    } finally {
       setSubmitting(false);
-      toast.info(
-        "Guest auth UI preview — backend login is not yet connected. You can book rooms directly via Availability."
-      );
-    }, 350);
+    }
   };
 
   const handleReset = (e: FormEvent) => {

@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { ArrowRight, CheckCircle2, Circle, Eye, EyeOff } from "lucide-react";
 import { z } from "zod";
 import { toast } from "sonner";
@@ -56,6 +57,7 @@ const SIGNUP_HIGHLIGHTS = [
 ];
 
 export function GuestSignUpView() {
+  const router = useRouter();
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
   const [email, setEmail] = useState("");
@@ -93,7 +95,7 @@ export function GuestSignUpView() {
     }
   };
 
-  const handleSubmit = (e: FormEvent) => {
+  const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setErrors({});
 
@@ -122,12 +124,41 @@ export function GuestSignUpView() {
     }
 
     setSubmitting(true);
-    setTimeout(() => {
+    try {
+      const res = await fetch("/api/hotel-landing-page/auth/signup", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(parsed.data),
+      });
+      const json = (await res.json()) as {
+        success?: boolean;
+        error?: string;
+        fieldErrors?: Record<string, string[] | undefined>;
+      };
+
+      if (!res.ok || !json.success) {
+        if (json.fieldErrors) {
+          setErrors({
+            firstName: json.fieldErrors.firstName?.[0],
+            lastName: json.fieldErrors.lastName?.[0],
+            email: json.fieldErrors.email?.[0],
+            phone: json.fieldErrors.phone?.[0],
+            password: json.fieldErrors.password?.[0],
+            confirmPassword: json.fieldErrors.confirmPassword?.[0],
+            acceptedTerms: json.fieldErrors.acceptedTerms?.[0],
+          });
+        }
+        toast.error(json.error || "Failed to create guest account.");
+        return;
+      }
+
+      toast.success("Account created! Welcome to Manila Bayfront Hotel.");
+      router.push("/hotel-landing-page/home");
+    } catch {
+      toast.error("Network error while creating your account. Please retry.");
+    } finally {
       setSubmitting(false);
-      toast.info(
-        "Guest sign-up UI preview — backend registration is not yet connected. You can still book directly without an account."
-      );
-    }, 350);
+    }
   };
 
   return (
