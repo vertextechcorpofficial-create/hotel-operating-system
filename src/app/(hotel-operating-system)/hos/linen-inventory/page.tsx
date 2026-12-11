@@ -11,7 +11,7 @@ import { SidebarTrigger } from "@/components/ui/sidebar";
 import { NavUser } from "@/components/shared/app-sidebar/nav-user";
 import { cookies } from "next/headers";
 
-import LinenInventoryModule from "@/modules/hotel-operating-system/linen-inventory";
+import { HousekeepingInventoryModule } from "@/modules/hotel-operating-system/linen-inventory";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -103,7 +103,7 @@ export default async function LinenInventoryPage() {
                 <BreadcrumbSeparator className="hidden md:block shrink-0" />
                 <BreadcrumbItem className="min-w-0 overflow-hidden">
                   <BreadcrumbPage className="truncate max-w-[56vw] sm:max-w-[60vw] md:max-w-none">
-                    Lost &amp; Found + Housekeeping Inventory
+                    Housekeeping Inventory
                   </BreadcrumbPage>
                 </BreadcrumbItem>
               </BreadcrumbList>
@@ -117,7 +117,7 @@ export default async function LinenInventoryPage() {
       </header>
 
       <main className="min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden p-2 sm:p-4">
-        <LinenInventoryModule />
+        <HousekeepingInventoryModule />
       </main>
     </div>
   );

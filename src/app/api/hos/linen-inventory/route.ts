@@ -22,6 +22,7 @@ import {
   toDirectusLostFoundPayload,
 } from "@/modules/hotel-operating-system/linen-inventory/lib/linen-store";
 import type { LinenRole, LostFoundItem } from "@/modules/hotel-operating-system/linen-inventory/types";
+import { getRosterStoreRef } from "@/modules/hotel-operating-system/staff-roster/lib/roster-store";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -46,7 +47,19 @@ const postActionSchema = z.discriminatedUnion("action", [
         (v) => /[A-Za-z]{2,}/.test(v) && !/(.)\1{5,}/.test(v),
         "Item description must contain meaningful words without repeated spam characters."
       ),
-    foundDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    foundDate: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/)
+      .refine((v) => {
+        const [y, m, d] = v.split("-").map(Number);
+        const dt = new Date(Date.UTC(y, m - 1, d));
+        return (
+          dt.getUTCFullYear() === y &&
+          dt.getUTCMonth() === m - 1 &&
+          dt.getUTCDate() === d &&
+          v <= getManilaDateString()
+        );
+      }, "Found date must be a valid calendar date not in the future."),
     locationType: z.enum(["Room", "Public Area"]),
     location: z
       .string()
@@ -60,9 +73,13 @@ const postActionSchema = z.discriminatedUnion("action", [
     finderId: z
       .string()
       .trim()
-      .regex(
-        /^[A-Za-z]{2,6}-\d{2,6}$/,
-        "Finder Staff ID must follow format like HK-108."
+      .min(2, "Finder Staff or Guest / Client name is required.")
+      .max(80, "Finder field cannot exceed 80 characters.")
+      .refine(
+        (v) =>
+          /^[A-Za-z]{2,6}-\d{2,6}$/.test(v) ||
+          (/[A-Za-z]{2,}/.test(v) && !/(.)\1{5,}/.test(v)),
+        "Select a Company Staff ID (e.g. EMP-104) or enter a valid Guest / Client name."
       ),
     storageBin: z
       .string()
@@ -139,8 +156,20 @@ export async function GET() {
   ]);
 
   if (liveTurnovers) {
-    store.turnoverTasks = liveTurnovers;
+    const existingById = new Map(
+      store.turnoverTasks.map((t) => [t.id, t] as const)
+    );
+    store.turnoverTasks = liveTurnovers.map((t) => {
+      const prev = existingById.get(t.id);
+      return prev?.deducted
+        ? { ...t, status: "Completed", deducted: true }
+        : t;
+    });
   }
+
+  const staffList = getRosterStoreRef()
+    .staffList.filter((s) => s.active)
+    .map(({ id, name, dept, roleTitle }) => ({ id, name, dept, roleTitle }));
 
   return NextResponse.json({
     success: true,
@@ -151,6 +180,7 @@ export async function GET() {
       inventory: liveInv.ok ? liveInv.items : store.inventory,
       turnoverTasks: store.turnoverTasks,
       guests,
+      staffList,
     },
   });
 }
@@ -311,6 +341,15 @@ export async function POST(request: Request) {
         { status: 404 }
       );
     }
+    if (item.category !== "Linens" && payload.soiledStock > 0) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "Consumables cannot have soiled stock.",
+        },
+        { status: 400 }
+      );
+    }
     const diff = payload.cleanStock - item.cleanStock;
     item.cleanStock = payload.cleanStock;
     item.soiledStock = item.category === "Linens" ? payload.soiledStock : 0;
@@ -350,6 +389,15 @@ export async function POST(request: Request) {
         { status: 404 }
       );
     }
+    if (item.status === "Reorder Requested") {
+      return NextResponse.json(
+        {
+          success: false,
+          error: `Reorder is already pending for ${item.name}.`,
+        },
+        { status: 409 }
+      );
+    }
     item.status = "Reorder Requested";
     item.auditLog.push({
       timestamp: ts,
@@ -384,6 +432,15 @@ export async function POST(request: Request) {
       return NextResponse.json(
         { success: false, error: "Inventory item not found" },
         { status: 404 }
+      );
+    }
+    if (item.status !== "Reorder Requested") {
+      return NextResponse.json(
+        {
+          success: false,
+          error: `Cannot receive restock for ${item.name} unless a reorder has been requested.`,
+        },
+        { status: 409 }
       );
     }
     const addQty = Math.max(20, item.parLevel - item.cleanStock + 10);

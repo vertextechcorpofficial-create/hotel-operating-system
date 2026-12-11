@@ -29,21 +29,26 @@ export async function getAuthActor(): Promise<AuthActor | null> {
   let name = "Staff User";
   try {
     const parts = token.split(".");
-    if (parts.length >= 2) {
-      const b64 = parts[1].replace(/-/g, "+").replace(/_/g, "/");
-      const padded = b64 + "=".repeat((4 - (b64.length % 4)) % 4);
-      const payload = JSON.parse(Buffer.from(padded, "base64").toString("utf8"));
-      const full = [
-        payload.Firstname || payload.firstName || payload.first_name,
-        payload.Lastname || payload.lastName || payload.last_name,
-      ]
-        .filter(Boolean)
-        .join(" ")
-        .trim();
-      name = full || payload.name || payload.email || "Staff User";
+    if (parts.length < 2) return null;
+    const b64 = parts[1].replace(/-/g, "+").replace(/_/g, "/");
+    const padded = b64 + "=".repeat((4 - (b64.length % 4)) % 4);
+    const payload = JSON.parse(Buffer.from(padded, "base64").toString("utf8"));
+    if (
+      typeof payload.exp === "number" &&
+      payload.exp * 1000 <= Date.now()
+    ) {
+      return null;
     }
+    const full = [
+      payload.Firstname || payload.firstName || payload.first_name,
+      payload.Lastname || payload.lastName || payload.last_name,
+    ]
+      .filter(Boolean)
+      .join(" ")
+      .trim();
+    name = full || payload.name || payload.email || "Staff User";
   } catch {
-    // Fallback to default actor label
+    return null;
   }
 
   return { token, name };

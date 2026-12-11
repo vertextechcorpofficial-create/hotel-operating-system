@@ -7,6 +7,20 @@ import type {
 
 export const RETENTION_DAYS = 90;
 
+export const STANDARD_STORAGE_BINS = [
+  "Bin B-12 (HK Storage)",
+  "Bin B-14 (Lobby Lost & Found)",
+  "Bin L-02 (Linen Closet 2F)",
+  "Bin L-03 (Linen Closet 3F)",
+  "Bin F-01 (Front Desk Drawer)",
+] as const;
+
+export const DESIGNATED_SECURE_VAULTS = [
+  "Secure Vault V-01 (Front Desk Safe)",
+  "Secure Vault V-02 (Security Office)",
+  "Secure Vault V-03 (Executive Vault)",
+] as const;
+
 export function getManilaDateString(): string {
   const now = new Date();
   const manilaMs = now.getTime() + 8 * 60 * 60 * 1000;

@@ -86,6 +86,13 @@ export interface GuestMatchOption {
   checkoutDate: string;
 }
 
+export interface StaffFinderOption {
+  id: string;
+  name: string;
+  dept: string;
+  roleTitle: string;
+}
+
 export interface LinenInventoryPayload {
   systemDate: string;
   retentionDays: number;
@@ -93,4 +100,5 @@ export interface LinenInventoryPayload {
   inventory: InventoryItem[];
   turnoverTasks: TurnoverTask[];
   guests: GuestMatchOption[];
+  staffList?: StaffFinderOption[];
 }

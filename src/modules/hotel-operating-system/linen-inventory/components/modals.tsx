@@ -6,14 +6,21 @@ import type {
   GuestMatchOption,
   InventoryItem,
   LostFoundItem,
+  StaffFinderOption,
   TurnoverTask,
 } from "../types";
-import { ALLOWED_PHOTO_TYPES, MAX_PHOTO_BYTES } from "../lib/linen-engine";
+import {
+  ALLOWED_PHOTO_TYPES,
+  DESIGNATED_SECURE_VAULTS,
+  MAX_PHOTO_BYTES,
+  STANDARD_STORAGE_BINS,
+} from "../lib/linen-engine";
 
 export function LogFoundItemModal({
   open,
   systemDate,
   guests,
+  staffList = [],
   submitting,
   onClose,
   onSubmit,
@@ -21,6 +28,7 @@ export function LogFoundItemModal({
   open: boolean;
   systemDate: string;
   guests: GuestMatchOption[];
+  staffList?: StaffFinderOption[];
   submitting: boolean;
   onClose: () => void;
   onSubmit: (payload: {
@@ -35,14 +43,20 @@ export function LogFoundItemModal({
     guestName: string | null;
   }) => void;
 }) {
+  const defaultStaffId = staffList[0]?.id || "EMP-104";
   const [locType, setLocType] = useState<"Room" | "Public Area">("Room");
   const [room, setRoom] = useState(guests[0]?.room || "Room 304");
   const [publicArea, setPublicArea] = useState("");
   const [foundDate, setFoundDate] = useState(systemDate);
   const [description, setDescription] = useState("");
-  const [finderId, setFinderId] = useState("HK-108");
+  const [finderMode, setFinderMode] = useState<"staff" | "client">("staff");
+  const [finderStaffId, setFinderStaffId] = useState(defaultStaffId);
+  const [finderClientName, setFinderClientName] = useState("");
   const [highValue, setHighValue] = useState(false);
-  const [storageBin, setStorageBin] = useState("Bin B-12 (HK Storage)");
+  const [storagePreset, setStoragePreset] = useState<string>(
+    STANDARD_STORAGE_BINS[0]
+  );
+  const [customStorageBin, setCustomStorageBin] = useState("");
   const [photoMsg, setPhotoMsg] = useState<{
     text: string;
     tone: "muted" | "ok" | "err";
@@ -59,7 +73,10 @@ export function LogFoundItemModal({
 
   const handleToggleHighValue = (checked: boolean) => {
     setHighValue(checked);
-    setStorageBin(checked ? "Secure Vault V-03" : "Bin B-12 (HK Storage)");
+    setStoragePreset(
+      checked ? DESIGNATED_SECURE_VAULTS[0] : STANDARD_STORAGE_BINS[0]
+    );
+    setCustomStorageBin("");
   };
 
   const handlePhotoChange = (file: File | undefined) => {
@@ -95,8 +112,16 @@ export function LogFoundItemModal({
     e.preventDefault();
     setFormErr(null);
     const trimmedDesc = description.trim();
-    const trimmedFinder = (finderId.trim() || "HK-108").toUpperCase();
-    const trimmedStorage = storageBin.trim();
+    const resolvedFinder =
+      finderMode === "staff"
+        ? (finderStaffId.trim() || defaultStaffId).toUpperCase()
+        : finderClientName.trim()
+        ? `Client: ${finderClientName.trim()}`
+        : "";
+    const trimmedStorage =
+      storagePreset === "__CUSTOM__"
+        ? customStorageBin.trim()
+        : storagePreset.trim();
     const loc = locType === "Room" ? room : publicArea.trim();
     const hasSpamRepeat = (val: string) => /(.)\1{5,}/.test(val);
 
@@ -122,8 +147,19 @@ export function LogFoundItemModal({
       );
       return;
     }
-    if (!/^[A-Za-z]{2,6}-\d{2,6}$/.test(trimmedFinder)) {
-      setFormErr("Finder Staff ID must follow a valid format (e.g. HK-108).");
+    if (finderMode === "staff") {
+      if (!/^[A-Za-z]{2,6}-\d{2,6}$/.test(resolvedFinder)) {
+        setFormErr("Please select a valid Company Staff member.");
+        return;
+      }
+    } else if (
+      finderClientName.trim().length < 2 ||
+      !/[A-Za-z]{2,}/.test(finderClientName.trim()) ||
+      hasSpamRepeat(finderClientName.trim())
+    ) {
+      setFormErr(
+        "Please enter a valid Guest / Client name (at least 2 letters, no spam characters)."
+      );
       return;
     }
     if (
@@ -146,7 +182,7 @@ export function LogFoundItemModal({
       foundDate,
       locationType: locType,
       location: loc,
-      finderId: trimmedFinder,
+      finderId: resolvedFinder,
       storageBin: trimmedStorage,
       highValue,
       guestId: matchedGuest?.id ?? null,
@@ -305,18 +341,67 @@ export function LogFoundItemModal({
               />
             </div>
             <div>
-              <label className="block font-semibold text-foreground mb-1">
-                Finder Staff ID *
-              </label>
-              <input
-                type="text"
-                required
-                maxLength={14}
-                value={finderId}
-                onChange={(e) => setFinderId(e.target.value)}
-                placeholder="e.g. HK-108"
-                className="w-full rounded-lg border border-border bg-background text-foreground px-3 py-2 text-xs font-mono focus:outline-none focus:border-[#1a68ff]"
-              />
+              <div className="flex items-center justify-between gap-2 mb-1">
+                <label className="block font-semibold text-foreground">
+                  {finderMode === "staff" ? "Finder Staff *" : "Guest / Client Reporter *"}
+                </label>
+                <div className="inline-flex rounded-md border border-border bg-muted p-0.5 text-[10px]">
+                  <button
+                    type="button"
+                    onClick={() => setFinderMode("staff")}
+                    className={`px-1.5 py-0.5 rounded font-semibold transition cursor-pointer ${
+                      finderMode === "staff"
+                        ? "bg-card text-foreground shadow-2xs"
+                        : "text-muted-foreground hover:text-foreground"
+                    }`}
+                  >
+                    Staff
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setFinderMode("client")}
+                    className={`px-1.5 py-0.5 rounded font-semibold transition cursor-pointer ${
+                      finderMode === "client"
+                        ? "bg-card text-foreground shadow-2xs"
+                        : "text-muted-foreground hover:text-foreground"
+                    }`}
+                  >
+                    Guest/Client
+                  </button>
+                </div>
+              </div>
+              {finderMode === "staff" ? (
+                <select
+                  value={finderStaffId}
+                  onChange={(e) => setFinderStaffId(e.target.value)}
+                  className="w-full rounded-lg border border-border bg-background text-foreground px-3 py-2 text-xs focus:outline-none focus:border-[#1a68ff] dark:[&>option]:bg-card dark:[&>option]:text-foreground"
+                >
+                  {staffList.length > 0 ? (
+                    staffList.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.id} — {s.name} ({s.dept})
+                      </option>
+                    ))
+                  ) : (
+                    <>
+                      <option value="EMP-104">EMP-104 — Rico Dela Cruz (Housekeeping)</option>
+                      <option value="EMP-105">EMP-105 — Liza Aquino (Housekeeping)</option>
+                      <option value="EMP-106">EMP-106 — Dante Soriano (Security)</option>
+                      <option value="EMP-101">EMP-101 — Camille Bautista (Front Desk)</option>
+                    </>
+                  )}
+                </select>
+              ) : (
+                <input
+                  type="text"
+                  required
+                  maxLength={70}
+                  value={finderClientName}
+                  onChange={(e) => setFinderClientName(e.target.value)}
+                  placeholder="e.g. Juan Dela Cruz (Hotel Guest)"
+                  className="w-full rounded-lg border border-border bg-background text-foreground px-3 py-2 text-xs focus:outline-none focus:border-[#1a68ff]"
+                />
+              )}
             </div>
           </div>
 
@@ -338,19 +423,49 @@ export function LogFoundItemModal({
                 </div>
               </div>
             </label>
-            <div>
+            <div className="space-y-2">
               <label className="block font-semibold text-foreground mb-1">
-                Storage Bin / Secure Vault *
+                {highValue ? "Designated Secure Vault *" : "Storage Bin / Secure Vault *"}
               </label>
-              <input
-                type="text"
-                required
-                minLength={3}
-                maxLength={35}
-                value={storageBin}
-                onChange={(e) => setStorageBin(e.target.value)}
-                className="w-full rounded-lg border border-border bg-background text-foreground px-3 py-2 text-xs focus:outline-none focus:border-[#1a68ff]"
-              />
+              <select
+                value={storagePreset}
+                onChange={(e) => setStoragePreset(e.target.value)}
+                className="w-full rounded-lg border border-border bg-background text-foreground px-3 py-2 text-xs focus:outline-none focus:border-[#1a68ff] dark:[&>option]:bg-card dark:[&>option]:text-foreground"
+              >
+                {!highValue ? (
+                  <optgroup label="Standard Storage Bins">
+                    {STANDARD_STORAGE_BINS.map((bin) => (
+                      <option key={bin} value={bin}>
+                        {bin}
+                      </option>
+                    ))}
+                  </optgroup>
+                ) : null}
+                <optgroup label="Designated Secure Vaults (High-Value)">
+                  {DESIGNATED_SECURE_VAULTS.map((vault) => (
+                    <option key={vault} value={vault}>
+                      {vault}
+                    </option>
+                  ))}
+                </optgroup>
+                <option value="__CUSTOM__">Custom Bin / Vault Location...</option>
+              </select>
+              {storagePreset === "__CUSTOM__" ? (
+                <input
+                  type="text"
+                  required
+                  minLength={3}
+                  maxLength={35}
+                  value={customStorageBin}
+                  onChange={(e) => setCustomStorageBin(e.target.value)}
+                  placeholder={
+                    highValue
+                      ? "e.g. Secure Vault V-04 (2F)"
+                      : "e.g. Bin C-04 (Pool Storage)"
+                  }
+                  className="w-full rounded-lg border border-border bg-background text-foreground px-3 py-2 text-xs focus:outline-none focus:border-[#1a68ff]"
+                />
+              ) : null}
             </div>
           </div>
 
@@ -413,8 +528,43 @@ export function ClaimModal({
   const [name, setName] = useState(item?.guestName || "");
   const [govId, setGovId] = useState("");
   const [notes, setNotes] = useState("");
+  const [formErr, setFormErr] = useState<string | null>(null);
 
   if (!item) return null;
+
+  const handleClaimSubmit = (e: FormEvent) => {
+    e.preventDefault();
+    setFormErr(null);
+    const trimmedName = name.trim();
+    const trimmedGovId = govId.trim();
+    const trimmedNotes = notes.trim();
+    const hasSpamRepeat = (val: string) => /(.)\1{5,}/.test(val);
+
+    if (
+      trimmedName.length < 2 ||
+      !/[A-Za-z]{2,}/.test(trimmedName) ||
+      hasSpamRepeat(trimmedName)
+    ) {
+      setFormErr(
+        "Claimant Full Name must contain valid alphabetic characters (no numbers-only or spam)."
+      );
+      return;
+    }
+    if (
+      trimmedGovId.replace(/[^A-Za-z0-9]/g, "").length < 6 ||
+      hasSpamRepeat(trimmedGovId)
+    ) {
+      setFormErr(
+        "Government ID / Passport Number must be at least 6 alphanumeric characters (e.g. PH-Passport P8821045A)."
+      );
+      return;
+    }
+    if (trimmedNotes && hasSpamRepeat(trimmedNotes)) {
+      setFormErr("Verification notes cannot contain repeated spam characters.");
+      return;
+    }
+    onConfirm(item.id, trimmedName, trimmedGovId, trimmedNotes);
+  };
 
   return (
     <div className="fixed inset-0 bg-black/60 backdrop-blur-2xs z-50 flex items-center justify-center p-4 no-print">
@@ -437,12 +587,14 @@ export function ClaimModal({
           </button>
         </div>
         <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            onConfirm(item.id, name, govId, notes);
-          }}
+          onSubmit={handleClaimSubmit}
           className="p-6 space-y-4 text-xs"
         >
+          {formErr ? (
+            <div className="p-3 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 text-rose-700 dark:text-rose-300 font-medium">
+              {formErr}
+            </div>
+          ) : null}
           <div>
             <label className="block font-semibold text-foreground mb-1">
               Claimant Full Name *
@@ -450,8 +602,11 @@ export function ClaimModal({
             <input
               type="text"
               required
+              minLength={2}
+              maxLength={120}
               value={name}
               onChange={(e) => setName(e.target.value)}
+              placeholder="e.g. Maria Clara Santos"
               className="w-full rounded-lg border border-border bg-background text-foreground px-3 py-2 focus:outline-none focus:border-[#1a68ff]"
             />
           </div>
@@ -462,9 +617,11 @@ export function ClaimModal({
             <input
               type="text"
               required
+              minLength={6}
+              maxLength={80}
               value={govId}
               onChange={(e) => setGovId(e.target.value)}
-              placeholder="e.g. PH-Passport P8821045A"
+              placeholder="e.g. PH-Passport P8821045A (min 6 chars)"
               className="w-full rounded-lg border border-border bg-background text-foreground px-3 py-2 font-mono focus:outline-none focus:border-[#1a68ff]"
             />
           </div>

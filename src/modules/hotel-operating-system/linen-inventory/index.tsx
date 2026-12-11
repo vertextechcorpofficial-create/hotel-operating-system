@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import {
   AlertCircle,
   BedDouble,
@@ -34,7 +35,11 @@ import type {
   LostFoundItem,
 } from "./types";
 
-export default function LinenInventoryModule() {
+export default function LinenInventoryModule({
+  mode = "all",
+}: {
+  mode?: "lostfound" | "inventory" | "all";
+} = {}) {
   const [data, setData] = useState<LinenInventoryPayload | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -42,7 +47,7 @@ export default function LinenInventoryModule() {
 
   const [activeRole, setActiveRole] = useState<LinenRole>("Manager / QA");
   const [activeTab, setActiveTab] = useState<"lostfound" | "inventory">(
-    "lostfound"
+    mode === "inventory" ? "inventory" : "lostfound"
   );
   const [selectedLfId, setSelectedLfId] = useState<string | null>(null);
   const [selectedInvSku, setSelectedInvSku] = useState<string | null>(null);
@@ -270,13 +275,19 @@ export default function LinenInventoryModule() {
               <PackageSearch className="w-4 h-4" />
             </span>
             <h1 className="text-2xl font-extrabold tracking-tight text-foreground">
-              Lost &amp; Found + Housekeeping Inventory
+              {mode === "lostfound"
+                ? "Lost & Found"
+                : mode === "inventory"
+                ? "Housekeeping Inventory"
+                : "Lost & Found + Housekeeping Inventory"}
             </h1>
           </div>
           <p className="text-xs sm:text-sm text-muted-foreground mt-1">
-            Track found guest items with 90-day retention &amp; Vault custody,
-            and manage amenity consumables and clean vs. soiled linen par
-            levels.
+            {mode === "lostfound"
+              ? "Track found guest items with 90-day retention, Vault custody, and identity-verified claim receipts."
+              : mode === "inventory"
+              ? "Manage amenity consumables, clean vs. soiled linen par levels, room turnovers, and laundry returns."
+              : "Track found guest items with 90-day retention & Vault custody, and manage amenity consumables and clean vs. soiled linen par levels."}
           </p>
         </div>
 
@@ -294,47 +305,71 @@ export default function LinenInventoryModule() {
             />
             <span>Refresh</span>
           </button>
-          <button
-            type="button"
-            onClick={() => setTurnoverOpen(true)}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-card text-foreground border border-border hover:bg-muted transition shadow-2xs"
-          >
-            <BedDouble className="w-3.5 h-3.5 text-muted-foreground" />
-            <span>Room Turnover Sync</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setLaundryOpen(true)}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-card text-foreground border border-border hover:bg-muted transition shadow-2xs"
-          >
-            <Shirt className="w-3.5 h-3.5 text-muted-foreground" />
-            <span>Laundry Return</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              if (!canAuditStock(activeRole)) {
-                toast.error(
-                  "Stock Audit requires Housekeeping Supervisor or Manager / QA role."
-                );
-                return;
-              }
-              setStockAuditSku(selectedInvSku);
-              setStockAuditOpen(true);
-            }}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-card text-foreground border border-border hover:bg-muted transition shadow-2xs"
-          >
-            <ClipboardCheck className="w-3.5 h-3.5 text-muted-foreground" />
-            <span>Stock Audit</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setLogModalOpen(true)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-[#1a68ff] text-white hover:bg-[#1557d6] transition shadow-xs"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            <span>Log Found Item</span>
-          </button>
+          {mode === "lostfound" ? (
+            <Link
+              href="/hos/housekeeping-inventory"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-card text-foreground border border-border hover:bg-muted transition shadow-2xs"
+            >
+              <BedDouble className="w-3.5 h-3.5 text-muted-foreground" />
+              <span>Housekeeping Inventory</span>
+            </Link>
+          ) : null}
+          {mode === "inventory" ? (
+            <Link
+              href="/hos/lost-found"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-card text-foreground border border-border hover:bg-muted transition shadow-2xs"
+            >
+              <PackageSearch className="w-3.5 h-3.5 text-muted-foreground" />
+              <span>Lost &amp; Found</span>
+            </Link>
+          ) : null}
+          {mode !== "lostfound" ? (
+            <>
+              <button
+                type="button"
+                onClick={() => setTurnoverOpen(true)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-card text-foreground border border-border hover:bg-muted transition shadow-2xs"
+              >
+                <BedDouble className="w-3.5 h-3.5 text-muted-foreground" />
+                <span>Room Turnover Sync</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setLaundryOpen(true)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-card text-foreground border border-border hover:bg-muted transition shadow-2xs"
+              >
+                <Shirt className="w-3.5 h-3.5 text-muted-foreground" />
+                <span>Laundry Return</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (!canAuditStock(activeRole)) {
+                    toast.error(
+                      "Stock Audit requires Housekeeping Supervisor or Manager / QA role."
+                    );
+                    return;
+                  }
+                  setStockAuditSku(selectedInvSku);
+                  setStockAuditOpen(true);
+                }}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-card text-foreground border border-border hover:bg-muted transition shadow-2xs"
+              >
+                <ClipboardCheck className="w-3.5 h-3.5 text-muted-foreground" />
+                <span>Stock Audit</span>
+              </button>
+            </>
+          ) : null}
+          {mode !== "inventory" ? (
+            <button
+              type="button"
+              onClick={() => setLogModalOpen(true)}
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-[#1a68ff] text-white hover:bg-[#1557d6] transition shadow-xs"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>Log Found Item</span>
+            </button>
+          ) : null}
         </div>
       </div>
 
@@ -361,41 +396,46 @@ export default function LinenInventoryModule() {
           lostAndFound={data.lostAndFound}
           inventory={data.inventory}
           systemDate={data.systemDate}
+          mode={mode}
         />
       ) : null}
 
-      {/* Main Two-Tab Workspace */}
+      {/* Main Workspace */}
       <section className="bg-card text-card-foreground border border-border rounded-xl shadow-2xs overflow-hidden no-print">
         <div className="px-5 pt-3 border-b border-border flex flex-wrap items-center justify-between gap-4">
           <nav className="flex space-x-6 overflow-x-auto" aria-label="Workspace Tabs">
-            <button
-              type="button"
-              onClick={() => setActiveTab("lostfound")}
-              className={`pb-3 border-b-2 text-xs flex items-center gap-2 whitespace-nowrap shrink-0 transition ${
-                activeTab === "lostfound"
-                  ? "border-[#1a68ff] font-semibold text-[#1a68ff] dark:text-blue-400"
-                  : "border-transparent font-medium text-muted-foreground hover:text-foreground"
-              }`}
-            >
-              <span>Lost &amp; Found Registry</span>
-              <span className="bg-muted text-muted-foreground text-[11px] px-2 py-0.5 rounded-full font-semibold tabular-nums whitespace-nowrap shrink-0">
-                {data?.lostAndFound.length ?? 0}
-              </span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab("inventory")}
-              className={`pb-3 border-b-2 text-xs flex items-center gap-2 whitespace-nowrap shrink-0 transition ${
-                activeTab === "inventory"
-                  ? "border-[#1a68ff] font-semibold text-[#1a68ff] dark:text-blue-400"
-                  : "border-transparent font-medium text-muted-foreground hover:text-foreground"
-              }`}
-            >
-              <span>Amenity &amp; Linen Stock</span>
-              <span className="bg-muted text-muted-foreground text-[11px] px-2 py-0.5 rounded-full font-semibold tabular-nums whitespace-nowrap shrink-0">
-                {data?.inventory.length ?? 0}
-              </span>
-            </button>
+            {mode !== "inventory" ? (
+              <button
+                type="button"
+                onClick={() => setActiveTab("lostfound")}
+                className={`pb-3 border-b-2 text-xs flex items-center gap-2 whitespace-nowrap shrink-0 transition ${
+                  activeTab === "lostfound"
+                    ? "border-[#1a68ff] font-semibold text-[#1a68ff] dark:text-blue-400"
+                    : "border-transparent font-medium text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                <span>Lost &amp; Found Registry</span>
+                <span className="bg-muted text-muted-foreground text-[11px] px-2 py-0.5 rounded-full font-semibold tabular-nums whitespace-nowrap shrink-0">
+                  {data?.lostAndFound.length ?? 0}
+                </span>
+              </button>
+            ) : null}
+            {mode !== "lostfound" ? (
+              <button
+                type="button"
+                onClick={() => setActiveTab("inventory")}
+                className={`pb-3 border-b-2 text-xs flex items-center gap-2 whitespace-nowrap shrink-0 transition ${
+                  activeTab === "inventory"
+                    ? "border-[#1a68ff] font-semibold text-[#1a68ff] dark:text-blue-400"
+                    : "border-transparent font-medium text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                <span>Amenity &amp; Linen Stock</span>
+                <span className="bg-muted text-muted-foreground text-[11px] px-2 py-0.5 rounded-full font-semibold tabular-nums whitespace-nowrap shrink-0">
+                  {data?.inventory.length ?? 0}
+                </span>
+              </button>
+            ) : null}
           </nav>
         </div>
 
@@ -788,6 +828,7 @@ export default function LinenInventoryModule() {
         open={logModalOpen}
         systemDate={data?.systemDate || "2026-12-01"}
         guests={data?.guests || []}
+        staffList={data?.staffList || []}
         submitting={mutating}
         onClose={() => setLogModalOpen(false)}
         onSubmit={async (payload) => {
@@ -869,4 +910,12 @@ export default function LinenInventoryModule() {
       />
     </div>
   );
+}
+
+export function LostFoundModule() {
+  return <LinenInventoryModule mode="lostfound" />;
+}
+
+export function HousekeepingInventoryModule() {
+  return <LinenInventoryModule mode="inventory" />;
 }

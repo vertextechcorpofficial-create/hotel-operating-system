@@ -39,8 +39,26 @@ const patchSchema = z.discriminatedUnion("action", [
   z.object({
     action: z.literal("claim"),
     role: roleEnum,
-    claimantName: z.string().trim().min(2).max(120),
-    claimantGovId: z.string().trim().min(2).max(80),
+    claimantName: z
+      .string()
+      .trim()
+      .min(2, "Claimant Full Name must be at least 2 characters.")
+      .max(120)
+      .refine(
+        (v) => /[A-Za-z]{2,}/.test(v) && !/(.)\1{5,}/.test(v),
+        "Claimant Full Name must contain valid alphabetic characters."
+      ),
+    claimantGovId: z
+      .string()
+      .trim()
+      .min(6, "Government ID / Passport Number must be at least 6 characters.")
+      .max(80)
+      .refine(
+        (v) =>
+          v.replace(/[^A-Za-z0-9]/g, "").length >= 6 &&
+          !/(.)\1{5,}/.test(v),
+        "Government ID / Passport Number must contain at least 6 alphanumeric characters."
+      ),
     notes: z.string().trim().max(240).optional(),
   }),
   z.object({
@@ -123,7 +141,39 @@ export async function PATCH(
   const payload = parsed.data;
   const role = payload.role as LinenRole;
 
+  if (
+    item.status === "Claimed" ||
+    item.status === "Shipped" ||
+    item.status === "Disposed"
+  ) {
+    return NextResponse.json(
+      {
+        success: false,
+        error: `Item ${id} is already in closed state "${item.status}" and cannot be modified.`,
+      },
+      { status: 409 }
+    );
+  }
+
   if (payload.action === "verify_vault") {
+    if (!item.highValue) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "Vault verification is only required for high-value items.",
+        },
+        { status: 400 }
+      );
+    }
+    if (item.vaultVerified) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: `Item ${id} is already vault verified.`,
+        },
+        { status: 409 }
+      );
+    }
     if (!canVerifyVault(role)) {
       return NextResponse.json(
         {
