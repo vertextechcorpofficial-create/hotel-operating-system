@@ -109,6 +109,21 @@ export async function POST(request: Request) {
       );
     }
 
+    const activeGuestCards = getActiveCardsForRoom(
+      store.cards,
+      room.id,
+      now
+    ).filter((c) => c.cardType === "Guest").length;
+    if (activeGuestCards >= 4) {
+      return NextResponse.json(
+        {
+          error:
+            "Maximum active guest RFID card limit (4) reached for this room. Revoke an existing card first.",
+        },
+        { status: 409 }
+      );
+    }
+
     const cardId = `RF-${room.roomNumber}-${store.cardNextSeq++}`;
     store.cards.unshift({
       id: cardId,
@@ -134,6 +149,12 @@ export async function POST(request: Request) {
     );
     if (!card) {
       return NextResponse.json({ error: "Card not found." }, { status: 404 });
+    }
+    if (card.status !== "active") {
+      return NextResponse.json(
+        { error: `Card ${card.id} is already "${card.status}".` },
+        { status: 409 }
+      );
     }
     card.status = input.action === "report_lost" ? "lost" : "revoked";
     if (input.action === "report_lost") {
@@ -173,6 +194,12 @@ export async function POST(request: Request) {
       auth.actorName
     );
   } else if (input.action === "insert_card") {
+    if (!room.online) {
+      return NextResponse.json(
+        { error: "Controller is offline. Reconnect before inserting cards." },
+        { status: 409 }
+      );
+    }
     const validCard = getActiveCardsForRoom(store.cards, room.id, now).find(
       (c) => c.id === input.cardId && c.keyGeneration === room.keyGeneration
     );
@@ -253,6 +280,15 @@ export async function POST(request: Request) {
     if (!room.online) {
       return NextResponse.json(
         { error: "Controller is offline." },
+        { status: 409 }
+      );
+    }
+    if (room.isOoo && input.mode === "POWER_ON") {
+      return NextResponse.json(
+        {
+          error:
+            "Cannot remotely energize an Out of Order room. Release OOO first.",
+        },
         { status: 409 }
       );
     }

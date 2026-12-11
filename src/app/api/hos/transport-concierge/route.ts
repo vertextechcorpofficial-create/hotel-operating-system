@@ -339,6 +339,12 @@ export async function POST(request: Request) {
 
   const store = getTransportStore();
   const today = getManilaBusinessDate();
+  if (input.date < today) {
+    return NextResponse.json(
+      { error: "Pickup date cannot be in the past." },
+      { status: 400 }
+    );
+  }
   const maxAllowedDate = `${Number(today.slice(0, 4)) + 2}${today.slice(4)}`;
   if (input.date > maxAllowedDate) {
     return NextResponse.json(

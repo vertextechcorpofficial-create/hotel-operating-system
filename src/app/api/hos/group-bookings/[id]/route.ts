@@ -143,8 +143,18 @@ export async function PATCH(
   const payload = parsed.data;
   const role = payload.role as GroupRole;
   const nowTs = getManilaTimestamp();
+  const isClosedBlock =
+    group.status === "Cancelled" || group.status === "Checked Out";
 
   if (payload.action === "transition") {
+    if (isClosedBlock) {
+      return NextResponse.json(
+        {
+          error: `Group block ${group.id} is already "${group.status}" and cannot be transitioned.`,
+        },
+        { status: 409 }
+      );
+    }
     const nextState = payload.targetState as GroupBlockStatus;
     if (
       ["Inquiry", "Tentative Hold", "Definite / Confirmed", "Cancelled"].includes(
@@ -184,6 +194,12 @@ export async function PATCH(
   }
 
   if (payload.action === "extend_cutoff") {
+    if (isClosedBlock) {
+      return NextResponse.json(
+        { error: `Cannot extend cutoff on a ${group.status} group block.` },
+        { status: 409 }
+      );
+    }
     if (!canRoleTransitionPreArrival(role)) {
       return NextResponse.json(
         {
@@ -200,7 +216,15 @@ export async function PATCH(
     )
       .toISOString()
       .split("T")[0];
-    group.cutoffDate = shifted < "2026-12-04" ? "2026-12-04" : shifted;
+    if (shifted >= group.arrivalDate) {
+      return NextResponse.json(
+        {
+          error: `Extended cutoff (${shifted}) must remain before arrival date (${group.arrivalDate}).`,
+        },
+        { status: 400 }
+      );
+    }
+    group.cutoffDate = shifted;
     group.auditLogs.push({
       timestamp: nowTs,
       actor: `${role} (${auth.actorName})`,
@@ -211,6 +235,12 @@ export async function PATCH(
   }
 
   if (payload.action === "enforce_cutoff") {
+    if (isClosedBlock) {
+      return NextResponse.json(
+        { error: `Cannot enforce cutoff on a ${group.status} group block.` },
+        { status: 409 }
+      );
+    }
     const releasedCount = Math.max(
       0,
       group.allottedRooms - group.roomingList.length
@@ -232,6 +262,14 @@ export async function PATCH(
   }
 
   if (payload.action === "reopen_block") {
+    if (group.status !== "Released") {
+      return NextResponse.json(
+        {
+          error: `Only Released blocks can be reopened (current status: ${group.status}).`,
+        },
+        { status: 409 }
+      );
+    }
     if (!canRoleTransitionPreArrival(role)) {
       return NextResponse.json(
         {
@@ -243,7 +281,10 @@ export async function PATCH(
     }
     group.status = "Definite / Confirmed";
     group.allottedRooms += 5;
-    group.cutoffDate = "2026-12-05";
+    const arrMs = new Date(`${group.arrivalDate}T00:00:00Z`).getTime();
+    group.cutoffDate = Number.isNaN(arrMs)
+      ? group.cutoffDate
+      : new Date(arrMs - 86_400_000).toISOString().split("T")[0];
     group.auditLogs.push({
       timestamp: nowTs,
       actor: `${role} (${auth.actorName})`,
@@ -270,6 +311,12 @@ export async function PATCH(
   }
 
   if (payload.action === "remove_guest") {
+    if (isClosedBlock) {
+      return NextResponse.json(
+        { error: `Cannot remove guests from a ${group.status} group block.` },
+        { status: 409 }
+      );
+    }
     const guest = group.roomingList.find((r) => r.id === payload.resId);
     if (!guest) {
       return NextResponse.json({ error: "Guest record not found." }, { status: 404 });
@@ -332,6 +379,22 @@ export async function PATCH(
   }
 
   if (payload.action === "settle_master_folio") {
+    if (group.status === "Cancelled" || group.status === "Inquiry") {
+      return NextResponse.json(
+        {
+          error: `Cannot settle Master Folio for a "${group.status}" group block.`,
+        },
+        { status: 409 }
+      );
+    }
+    if (store.folioPostings.some((p) => p.sourceBookingId === group.id)) {
+      return NextResponse.json(
+        {
+          error: `Master Folio for ${group.id} has already been settled.`,
+        },
+        { status: 409 }
+      );
+    }
     if (!canRoleReconcileFolio(role)) {
       return NextResponse.json(
         {
@@ -370,6 +433,12 @@ export async function PATCH(
   }
 
   // action === 'import_csv'
+  if (isClosedBlock) {
+    return NextResponse.json(
+      { error: `Cannot import guests into a ${group.status} group block.` },
+      { status: 409 }
+    );
+  }
   const result = validateCsvRoomingRows(payload.rawCsv, group);
   if (result.validRows.length > 0) {
     group.roomingList.push(...result.validRows);

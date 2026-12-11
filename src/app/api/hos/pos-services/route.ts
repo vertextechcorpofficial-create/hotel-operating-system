@@ -190,12 +190,18 @@ export async function POST(request: Request) {
       );
     }
 
-    const [liveCat, liveOrders] = await Promise.all([
+    const [liveCat, liveOrders, liveEnv] = await Promise.all([
       fetchDirectusPosCatalog(actor.token),
       fetchDirectusPosOrders(actor.token),
+      fetchDirectusLiveRoomsAndShift(actor.token),
     ]);
     const activeCatalog = liveCat.ok ? liveCat.items : store.catalog;
     const activeOrders = liveOrders.ok ? liveOrders.orders : store.orders;
+
+    const qtyBySku = new Map<string, number>();
+    for (const line of payload.items) {
+      qtyBySku.set(line.sku, (qtyBySku.get(line.sku) ?? 0) + line.qty);
+    }
 
     const snapshotItems = [];
     for (const line of payload.items) {
@@ -209,11 +215,12 @@ export async function POST(request: Request) {
           { status: 400 }
         );
       }
-      if (cat.tracked && (cat.stock ?? 0) < line.qty) {
+      const totalRequestedQty = qtyBySku.get(line.sku) ?? line.qty;
+      if (cat.tracked && (cat.stock ?? 0) < totalRequestedQty) {
         return NextResponse.json(
           {
             success: false,
-            error: `Insufficient stock for ${cat.name} (${cat.stock ?? 0} left).`,
+            error: `Insufficient stock for ${cat.name} (${cat.stock ?? 0} left, requested ${totalRequestedQty}).`,
           },
           { status: 400 }
         );
@@ -282,14 +289,26 @@ export async function POST(request: Request) {
         isReversal: false,
       });
 
-      await postChargeToGuestChargesHos(
+      const chargeSync = await postChargeToGuestChargesHos(
         actor.token,
         `POS Order ${orderId} (${descSummary})`,
         total,
         roomObj.numericReservationId
       );
+      if (!chargeSync.ok) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: chargeSync.error || "Failed to post charge to guest folio.",
+          },
+          { status: 502 }
+        );
+      }
     } else {
-      if (!store.shiftState.isOpen) {
+      const activeShiftOpen = liveEnv.shiftState
+        ? liveEnv.shiftState.isOpen
+        : store.shiftState.isOpen;
+      if (!activeShiftOpen) {
         return NextResponse.json(
           {
             success: false,

@@ -18,7 +18,7 @@ export const DEFAULT_SERVICE_RATES: Record<ServiceType, number> = {
 
 export const STATUS_TRANSITIONS: Record<BookingStatus, BookingStatus[]> = {
   Requested: ["Confirmed", "Cancelled"],
-  Confirmed: ["Driver Assigned", "Cancelled"],
+  Confirmed: ["Driver Assigned", "Cancelled", "No-Show"],
   "Driver Assigned": ["En Route / Picked Up", "Cancelled", "No-Show"],
   "En Route / Picked Up": ["Completed", "Cancelled"],
   Completed: [],
@@ -140,12 +140,16 @@ export function checkResourceConflicts({
       };
     }
     const shiftStart = timeToMinutes(drv.shiftStart);
-    const shiftEnd = timeToMinutes(drv.shiftEnd);
-    const tripEnd = newStart + Number(durationMins);
-    if (newStart < shiftStart || tripEnd > shiftEnd) {
+    const rawShiftEnd = timeToMinutes(drv.shiftEnd);
+    const isOvernight = rawShiftEnd <= shiftStart;
+    const normShiftEnd = isOvernight ? rawShiftEnd + 1440 : rawShiftEnd;
+    const normStart =
+      isOvernight && newStart < shiftStart ? newStart + 1440 : newStart;
+    const normTripEnd = normStart + Number(durationMins);
+    if (normStart < shiftStart || normTripEnd > normShiftEnd) {
       return {
         valid: false,
-        message: `Shift conflict: ${drv.name}'s roster shift is ${drv.shiftStart}–${drv.shiftEnd}, outside trip window (${pickupTime}–${minutesToTime(tripEnd)}).`,
+        message: `Shift conflict: ${drv.name}'s roster shift is ${drv.shiftStart}–${drv.shiftEnd}, outside trip window (${pickupTime}–${minutesToTime(normTripEnd)}).`,
       };
     }
   }

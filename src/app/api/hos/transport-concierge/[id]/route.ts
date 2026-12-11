@@ -321,15 +321,29 @@ export async function PATCH(
         }),
         signal: AbortSignal.timeout(5000),
       });
-      if (chargeRes.ok) {
-        const created = (await chargeRes.json()) as { data?: { id?: number | string } };
-        if (created.data?.id !== undefined) {
-          postingId = `CHG-${created.data.id}`;
-          source = "guest_charges_hos";
-        }
+      if (!chargeRes.ok) {
+        return NextResponse.json(
+          {
+            error: `Directus guest_charges_hos returned HTTP ${chargeRes.status}; transport charge not posted.`,
+          },
+          { status: 502 }
+        );
       }
-    } catch {
-      // Fallback gracefully if Directus is unreachable
+      const created = (await chargeRes.json()) as { data?: { id?: number | string } };
+      if (created.data?.id !== undefined) {
+        postingId = `CHG-${created.data.id}`;
+        source = "guest_charges_hos";
+      }
+    } catch (err) {
+      return NextResponse.json(
+        {
+          error:
+            err instanceof Error
+              ? err.message
+              : "Failed to post transport charge to Directus folio.",
+        },
+        { status: 502 }
+      );
     }
   }
 

@@ -184,6 +184,12 @@ export async function POST(req: Request) {
         { status: 403 }
       );
     }
+    if (data.discType === "percent" && data.discValue > 100) {
+      return NextResponse.json(
+        { error: "Percentage discount cannot exceed 100%." },
+        { status: 400 }
+      );
+    }
     if (data.validUntil < data.validFrom) {
       return NextResponse.json(
         { error: "Valid Until must be on or after Valid From." },
@@ -274,6 +280,15 @@ export async function POST(req: Request) {
   }
 
   // lock_quote
+  const todayManila = new Date(Date.now() + 8 * 3600_000)
+    .toISOString()
+    .split("T")[0];
+  if (data.checkIn < todayManila) {
+    return NextResponse.json(
+      { error: "Check-in date cannot be in the past." },
+      { status: 400 }
+    );
+  }
   if (data.checkOut <= data.checkIn) {
     return NextResponse.json(
       { error: "Check-out date must be after check-in date." },

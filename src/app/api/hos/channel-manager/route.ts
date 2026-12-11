@@ -280,7 +280,8 @@ export async function POST(request: Request) {
         );
       }
 
-      const capped = Math.min(room.physicalRooms, Math.max(0, input.cap));
+      const maxSellable = Math.max(0, room.physicalRooms - room.outOfOrder);
+      const capped = Math.min(maxSellable, Math.max(0, input.cap));
       room.dates[input.dateStr].cap = capped;
 
       await logAction({
@@ -707,6 +708,14 @@ export async function POST(request: Request) {
         return NextResponse.json(
           { error: "Sync log job not found." },
           { status: 404 }
+        );
+      }
+      if (targetLog.status !== "Retrying") {
+        return NextResponse.json(
+          {
+            error: `Sync job ${targetLog.logId} is "${targetLog.status}", not Retrying.`,
+          },
+          { status: 409 }
         );
       }
       targetLog.status = "Synced";

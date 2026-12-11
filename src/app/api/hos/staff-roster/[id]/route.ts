@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { checkRestViolation } from "@/modules/hotel-operating-system/staff-roster/lib/roster-engine";
 import {
   appendRosterAudit,
   getAuthActor,
@@ -19,8 +20,13 @@ const patchSchema = z.discriminatedUnion("action", [
   z.object({
     action: z.literal("resolve_exception"),
     role: roleSchema,
-    clockIn: z.string().regex(/^\d{2}:\d{2}$/),
-    clockOut: z.string().regex(/^\d{2}:\d{2}$/).optional(),
+    clockIn: z
+      .string()
+      .regex(/^([01]\d|2[0-3]):([0-5]\d)$/, "Clock-in must be valid 24h HH:MM."),
+    clockOut: z
+      .string()
+      .regex(/^([01]\d|2[0-3]):([0-5]\d)$/, "Clock-out must be valid 24h HH:MM.")
+      .optional(),
     reason: z
       .string()
       .trim()
@@ -84,6 +90,14 @@ export async function PATCH(
         { status: 404 }
       );
     }
+    if (log.status !== "Flagged Exception") {
+      return NextResponse.json(
+        {
+          error: `Attendance log ${log.id} is "${log.status}", not a Flagged Exception.`,
+        },
+        { status: 409 }
+      );
+    }
     const emp = store.staffList.find((s) => s.id === log.empId);
     log.clockIn = data.clockIn || log.clockIn;
     if (data.clockOut) {
@@ -139,6 +153,14 @@ export async function PATCH(
   if (!reqItem) {
     return NextResponse.json({ error: "Request not found." }, { status: 404 });
   }
+  if (reqItem.status === "Approved" || reqItem.status === "Rejected") {
+    return NextResponse.json(
+      {
+        error: `Request ${reqItem.id} is already "${reqItem.status}" and cannot be decided again.`,
+      },
+      { status: 409 }
+    );
+  }
 
   if (data.decision === "Approved" && reqItem.type === "Shift Swap") {
     if (reqItem.status !== "Peer Accepted") {
@@ -150,6 +172,32 @@ export async function PATCH(
     if (reqItem.peerId) {
       const shiftA = store.staffSchedules[reqItem.empId]?.[reqItem.dateKey] || "";
       const shiftB = store.staffSchedules[reqItem.peerId]?.[reqItem.dateKey] || "";
+      const violA = shiftB
+        ? checkRestViolation(
+            reqItem.empId,
+            reqItem.dateKey,
+            shiftB as never,
+            store.days,
+            store.staffSchedules
+          )
+        : null;
+      const violB = shiftA
+        ? checkRestViolation(
+            reqItem.peerId,
+            reqItem.dateKey,
+            shiftA as never,
+            store.days,
+            store.staffSchedules
+          )
+        : null;
+      if (violA || violB) {
+        return NextResponse.json(
+          {
+            error: `Cannot approve swap: 11h rest rule violation (${violA || violB}).`,
+          },
+          { status: 409 }
+        );
+      }
       if (!store.staffSchedules[reqItem.empId]) {
         store.staffSchedules[reqItem.empId] = {};
       }

@@ -118,6 +118,12 @@ export async function POST(request: Request) {
   }
 
   if (input.action === "extend") {
+    if (room.isOoo) {
+      return NextResponse.json(
+        { error: "Cannot extend stay while room is Out of Order." },
+        { status: 409 }
+      );
+    }
     if (!room.stay) {
       return NextResponse.json(
         { error: "Room has no active stay to extend." },

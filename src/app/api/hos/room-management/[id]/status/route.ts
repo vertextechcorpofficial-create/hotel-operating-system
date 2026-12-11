@@ -87,6 +87,12 @@ export async function PATCH(
     );
     pushRoomOpsAudit(room, "housekeeping_updated", nextClean, auth.actorName);
   } else if (input.action === "place_ooo") {
+    if (room.isOoo) {
+      return NextResponse.json(
+        { error: "Room is already Out of Order." },
+        { status: 409 }
+      );
+    }
     if (room.stay || room.operationalStatusId === 2) {
       return NextResponse.json(
         {
@@ -100,14 +106,29 @@ export async function PATCH(
     if (!reasonCheck.ok) {
       return NextResponse.json({ error: reasonCheck.error }, { status: 400 });
     }
-    if (
-      input.oooUntil &&
-      (input.oooUntil < "2025-01-01" || input.oooUntil > "2028-12-31")
-    ) {
-      return NextResponse.json(
-        { error: "Expected release date must be between 2025 and 2028." },
-        { status: 400 }
-      );
+    if (input.oooUntil) {
+      const [y, m, d] = input.oooUntil.split("-").map(Number);
+      const dt = new Date(Date.UTC(y, m - 1, d));
+      const validCal =
+        dt.getUTCFullYear() === y &&
+        dt.getUTCMonth() === m - 1 &&
+        dt.getUTCDate() === d;
+      const todayManila = new Date(Date.now() + 8 * 3600_000)
+        .toISOString()
+        .split("T")[0];
+      if (
+        !validCal ||
+        input.oooUntil < todayManila ||
+        input.oooUntil > "2028-12-31"
+      ) {
+        return NextResponse.json(
+          {
+            error:
+              "Expected release date must be a valid calendar date from today through 2028-12-31.",
+          },
+          { status: 400 }
+        );
+      }
     }
 
     room.isOoo = true;
@@ -128,20 +149,27 @@ export async function PATCH(
     );
     pushRoomOpsAudit(room, "ooo_placed", room.oooReason, auth.actorName);
   } else if (input.action === "release_ooo") {
+    if (!room.isOoo) {
+      return NextResponse.json(
+        { error: "Room is not currently Out of Order." },
+        { status: 409 }
+      );
+    }
+    const nextOpId = room.stay ? 2 : 1;
     room.isOoo = false;
     room.oooReason = null;
     room.oooUntil = null;
-    room.operationalStatusId = 1;
+    room.operationalStatusId = nextOpId;
     store.roomOverrides[room.id] = {
       ...store.roomOverrides[room.id],
       isOoo: false,
       oooReason: null,
       oooUntil: null,
-      operationalStatusId: 1,
+      operationalStatusId: nextOpId,
     };
     await syncDirectusRoomPatch(
       room.id,
-      { operational_status_id: 1 },
+      { operational_status_id: nextOpId },
       auth.token
     );
     pushRoomOpsAudit(room, "ooo_released", "Returned to service", auth.actorName);

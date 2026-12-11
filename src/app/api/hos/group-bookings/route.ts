@@ -154,6 +154,19 @@ export async function POST(request: Request) {
     );
   }
 
+  const todayManila = new Date(Date.now() + 8 * 3600_000)
+    .toISOString()
+    .split("T")[0];
+  if (input.arrivalDate < todayManila) {
+    return NextResponse.json(
+      {
+        error: "Arrival date cannot be in the past.",
+        fieldErrors: { arrivalDate: "Arrival date cannot be in the past." },
+      },
+      { status: 400 }
+    );
+  }
+
   if (input.arrivalDate >= input.departureDate) {
     return NextResponse.json(
       {

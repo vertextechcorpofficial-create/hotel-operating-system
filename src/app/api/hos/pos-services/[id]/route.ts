@@ -46,7 +46,15 @@ const patchSchema = z.discriminatedUnion("action", [
     action: z.literal("cancel_or_void"),
     role: roleEnum,
     targetAction: z.enum(["Cancelled", "Voided"]),
-    reason: z.string().trim().min(2).max(240),
+    reason: z
+      .string()
+      .trim()
+      .min(2)
+      .max(240)
+      .refine(
+        (v) => /[A-Za-z]{2,}/.test(v) && !/(.)\1{5,}/.test(v),
+        "Reason must contain meaningful words without repeated spam characters."
+      ),
   }),
 ]);
 
@@ -140,6 +148,24 @@ export async function PATCH(
   }
 
   // cancel_or_void
+  if (order.status === "Cancelled" || order.status === "Voided") {
+    return NextResponse.json(
+      {
+        success: false,
+        error: `Order ${order.id} is already "${order.status}" and cannot be reversed again.`,
+      },
+      { status: 409 }
+    );
+  }
+  if (payload.targetAction === "Cancelled" && order.status !== "Ordered") {
+    return NextResponse.json(
+      {
+        success: false,
+        error: `Order ${order.id} is already "${order.status}". Use Voided instead of Cancelled once preparation starts.`,
+      },
+      { status: 409 }
+    );
+  }
   if (payload.targetAction === "Voided" && !canVoidAfterPrep(role)) {
     return NextResponse.json(
       {
@@ -173,12 +199,21 @@ export async function PATCH(
     const resIdFromFolio = order.folioId.startsWith("RES-")
       ? Number(order.folioId.slice(4)) || null
       : null;
-    await postChargeToGuestChargesHos(
+    const chargeSync = await postChargeToGuestChargesHos(
       actor.token,
       `${payload.targetAction.toUpperCase()} REVERSAL: ${order.id} (${payload.reason})`,
       -order.total,
       resIdFromFolio
     );
+    if (!chargeSync.ok) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: chargeSync.error || "Failed to post reversal to guest folio.",
+        },
+        { status: 502 }
+      );
+    }
   } else {
     revId = `REV-SL-${5001 + store.shiftEntries.length}`;
     store.shiftEntries.unshift({

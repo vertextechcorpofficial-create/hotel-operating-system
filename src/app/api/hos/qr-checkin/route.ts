@@ -144,9 +144,11 @@ export async function POST(request: Request) {
   }
 
   if (input.action === "portal_auth") {
-    const res = store.reservations.find(
-      (r) => r.assignedRoom === input.roomNumber
-    );
+    const res =
+      store.reservations.find(
+        (r) => r.assignedRoom === input.roomNumber && r.status === "Checked In"
+      ) ??
+      store.reservations.find((r) => r.assignedRoom === input.roomNumber);
     const check = validatePortalCredentials(res, input.credential);
     if (!check.ok) {
       pushQrAuditLog(

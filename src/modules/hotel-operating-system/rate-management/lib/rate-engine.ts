@@ -175,10 +175,11 @@ export function validatePromo(
     };
   }
 
-  const disc =
+  const rawDisc =
     p.discType === "percent"
-      ? Math.round(subtotal * (p.discValue / 100))
+      ? Math.round(subtotal * (Math.min(100, p.discValue) / 100))
       : p.discValue;
+  const disc = Math.min(subtotal, Math.max(0, rawDisc));
 
   return {
     valid: true,

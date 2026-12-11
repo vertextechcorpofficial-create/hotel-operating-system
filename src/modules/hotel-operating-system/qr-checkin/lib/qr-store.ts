@@ -64,6 +64,12 @@ export async function getAuthActor(): Promise<AuthActor> {
     return { authenticated: false, actorName: "Guest", email: "", token: "" };
   }
   const payload = decodeJwtPayload(token);
+  if (!payload) {
+    return { authenticated: false, actorName: "Guest", email: "", token: "" };
+  }
+  if (typeof payload.exp === "number" && payload.exp * 1000 <= Date.now()) {
+    return { authenticated: false, actorName: "Guest", email: "", token: "" };
+  }
   const first =
     (typeof payload?.Firstname === "string" && payload.Firstname) ||
     (typeof payload?.first_name === "string" && payload.first_name) ||
@@ -910,7 +916,7 @@ export async function syncDirectusReservationAndRoom(
           method: "PATCH",
           headers,
           body: JSON.stringify({
-            status: action === "checkin" ? "Checked In" : "Checked Out",
+            status: action === "checkin" ? "Checked-In" : "Checked-Out",
           }),
           signal: AbortSignal.timeout(4000),
         }

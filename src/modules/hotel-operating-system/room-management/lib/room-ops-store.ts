@@ -43,6 +43,10 @@ export async function getAuthActor(): Promise<AuthActor> {
   const token = cookieStore.get(COOKIE_NAME)?.value || "";
   if (!token) return { authenticated: false, actorName: "Staff", token: "" };
   const payload = decodeJwtPayload(token);
+  if (!payload) return { authenticated: false, actorName: "Staff", token: "" };
+  if (typeof payload.exp === "number" && payload.exp * 1000 <= Date.now()) {
+    return { authenticated: false, actorName: "Staff", token: "" };
+  }
   const first =
     (typeof payload?.Firstname === "string" && payload.Firstname) ||
     (typeof payload?.first_name === "string" && payload.first_name) ||

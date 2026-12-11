@@ -87,7 +87,7 @@ export const STATUS_TRANSITIONS: Record<
   AmenityBookingStatus,
   AmenityBookingStatus[]
 > = {
-  Reserved: ["Checked In", "Cancelled"],
+  Reserved: ["Checked In", "Cancelled", "No-Show"],
   "Checked In": ["In Session", "No-Show", "Cancelled"],
   "In Session": ["Completed", "Cancelled"],
   Completed: [],

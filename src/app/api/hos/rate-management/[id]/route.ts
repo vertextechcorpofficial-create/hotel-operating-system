@@ -118,6 +118,9 @@ export async function PATCH(
   }
 
   const store = getRateStoreRef();
+  const todayManila = new Date(Date.now() + 8 * 3600_000)
+    .toISOString()
+    .split("T")[0];
 
   if (data.action === "status") {
     if (data.entityType === "rule") {
@@ -126,6 +129,14 @@ export async function PATCH(
         return NextResponse.json(
           { error: "Rate rule not found." },
           { status: 404 }
+        );
+      }
+      if (data.nextStatus === "Active" && item.endDate < todayManila) {
+        return NextResponse.json(
+          {
+            error: `Cannot activate rate rule "${item.name}" because its end date (${item.endDate}) has already passed.`,
+          },
+          { status: 400 }
         );
       }
       const prev = item.status;
@@ -152,6 +163,14 @@ export async function PATCH(
         { status: 404 }
       );
     }
+    if (data.nextStatus === "Active" && promo.validUntil < todayManila) {
+      return NextResponse.json(
+        {
+          error: `Cannot activate promo "${promo.code}" because its valid-until date (${promo.validUntil}) has already passed.`,
+        },
+        { status: 400 }
+      );
+    }
     const prev = promo.status;
     promo.status = data.nextStatus;
     await syncPromoCodeToDirectus(promo, false);
@@ -170,6 +189,12 @@ export async function PATCH(
   }
 
   if (data.entityType === "rule") {
+    if (data.endDate < data.startDate) {
+      return NextResponse.json(
+        { error: "End date must be on or after start date." },
+        { status: 400 }
+      );
+    }
     const idx = store.rateRules.findIndex((r) => r.id === id);
     if (idx === -1) {
       return NextResponse.json(
@@ -218,6 +243,18 @@ export async function PATCH(
     });
   }
 
+  if (data.discType === "percent" && data.discValue > 100) {
+    return NextResponse.json(
+      { error: "Percentage discount cannot exceed 100%." },
+      { status: 400 }
+    );
+  }
+  if (data.validUntil < data.validFrom) {
+    return NextResponse.json(
+      { error: "Valid Until must be on or after Valid From." },
+      { status: 400 }
+    );
+  }
   const pIdx = store.promoCodes.findIndex((p) => p.id === id);
   if (pIdx === -1) {
     return NextResponse.json(
@@ -226,6 +263,14 @@ export async function PATCH(
     );
   }
   const existing = store.promoCodes[pIdx];
+  if (data.totalCap < existing.usedCount) {
+    return NextResponse.json(
+      {
+        error: `Total usage cap (${data.totalCap}) cannot be less than already redeemed count (${existing.usedCount}).`,
+      },
+      { status: 400 }
+    );
+  }
   const nextCode = data.code.trim().toUpperCase();
   const updatedPromo = {
     id,

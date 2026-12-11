@@ -28,21 +28,26 @@ export async function getAuthActor(): Promise<AuthActor | null> {
   let name = "Staff User";
   try {
     const parts = token.split(".");
-    if (parts.length >= 2) {
-      const b64 = parts[1].replace(/-/g, "+").replace(/_/g, "/");
-      const padded = b64 + "=".repeat((4 - (b64.length % 4)) % 4);
-      const payload = JSON.parse(Buffer.from(padded, "base64").toString("utf8"));
-      const full = [
-        payload.Firstname || payload.firstName || payload.first_name,
-        payload.Lastname || payload.lastName || payload.last_name,
-      ]
-        .filter(Boolean)
-        .join(" ")
-        .trim();
-      name = full || payload.name || payload.email || "Staff User";
+    if (parts.length < 2) return null;
+    const b64 = parts[1].replace(/-/g, "+").replace(/_/g, "/");
+    const padded = b64 + "=".repeat((4 - (b64.length % 4)) % 4);
+    const payload = JSON.parse(Buffer.from(padded, "base64").toString("utf8"));
+    if (
+      typeof payload.exp === "number" &&
+      payload.exp * 1000 <= Date.now()
+    ) {
+      return null;
     }
+    const full = [
+      payload.Firstname || payload.firstName || payload.first_name,
+      payload.Lastname || payload.lastName || payload.last_name,
+    ]
+      .filter(Boolean)
+      .join(" ")
+      .trim();
+    name = full || payload.name || payload.email || "Staff User";
   } catch {
-    // Fallback to default actor label
+    return null;
   }
 
   return { token, name };
@@ -540,9 +545,9 @@ export async function postChargeToGuestChargesHos(
   description: string,
   amount: number,
   reservationId?: number | null
-): Promise<void> {
+): Promise<{ ok: boolean; error?: string }> {
   try {
-    await fetch(`${API_BASE_URL}/items/guest_charges_hos`, {
+    const res = await fetch(`${API_BASE_URL}/items/guest_charges_hos`, {
       method: "POST",
       headers: getDirectusHeaders(actorToken),
       body: JSON.stringify({
@@ -553,8 +558,24 @@ export async function postChargeToGuestChargesHos(
         charge_date: getManilaDateString(),
       }),
     });
-  } catch {
-    // Non-blocking mirror write when Directus reservation_id isn't linked
+    if (!res.ok && reservationId) {
+      return {
+        ok: false,
+        error: `Directus guest_charges_hos returned HTTP ${res.status}`,
+      };
+    }
+    return { ok: true };
+  } catch (err) {
+    if (reservationId) {
+      return {
+        ok: false,
+        error:
+          err instanceof Error
+            ? err.message
+            : "Failed to post charge to Directus folio.",
+      };
+    }
+    return { ok: true };
   }
 }
 

@@ -57,7 +57,9 @@ const actionSchema = z.discriminatedUnion("action", [
     role: roleSchema,
     empId: z.string().min(1),
     punchType: z.enum(["IN", "OUT"]),
-    timeVal: z.string().regex(/^\d{2}:\d{2}$/),
+    timeVal: z
+      .string()
+      .regex(/^([01]\d|2[0-3]):([0-5]\d)$/, "Time must be a valid 24h HH:MM."),
   }),
   z.object({
     action: z.literal("submit_request"),
@@ -128,6 +130,12 @@ export async function POST(req: Request) {
     if (!emp || !emp.active) {
       return NextResponse.json(
         { error: "Cannot edit shifts for an inactive or unknown employee." },
+        { status: 400 }
+      );
+    }
+    if (!store.days.some((d) => d.key === data.dayKey)) {
+      return NextResponse.json(
+        { error: `Invalid roster date "${data.dayKey}" outside active schedule.` },
         { status: 400 }
       );
     }
@@ -281,11 +289,13 @@ export async function POST(req: Request) {
 
     if (data.punchType === "IN") {
       const existingOpen = store.attendanceLogs.find(
-        (a) => a.empId === data.empId && a.status === "Clocked In"
+        (a) => a.empId === data.empId && !a.clockOut
       );
       if (existingOpen) {
         return NextResponse.json(
-          { error: `${emp.name} is already Clocked In (${existingOpen.clockIn}).` },
+          {
+            error: `${emp.name} already has an open attendance log (${existingOpen.status} at ${existingOpen.clockIn}).`,
+          },
           { status: 409 }
         );
       }
@@ -338,11 +348,39 @@ export async function POST(req: Request) {
   }
 
   if (data.action === "submit_request") {
-    if (data.type === "Shift Swap" && data.empId === data.peerId) {
+    const emp = store.staffList.find((s) => s.id === data.empId);
+    if (!emp || !emp.active) {
       return NextResponse.json(
-        { error: "Cannot submit a shift swap with the same staff member." },
+        { error: "Requesting employee is inactive or unknown." },
         { status: 400 }
       );
+    }
+    if (!store.days.some((d) => d.key === data.dateKey)) {
+      return NextResponse.json(
+        { error: `Request date "${data.dateKey}" is outside the active roster week.` },
+        { status: 400 }
+      );
+    }
+    if (data.type === "Shift Swap") {
+      if (!data.peerId) {
+        return NextResponse.json(
+          { error: "Shift swap requires selecting a peer staff member." },
+          { status: 400 }
+        );
+      }
+      if (data.empId === data.peerId) {
+        return NextResponse.json(
+          { error: "Cannot submit a shift swap with the same staff member." },
+          { status: 400 }
+        );
+      }
+      const peer = store.staffList.find((s) => s.id === data.peerId);
+      if (!peer || !peer.active) {
+        return NextResponse.json(
+          { error: "Selected swap peer is inactive or unknown." },
+          { status: 400 }
+        );
+      }
     }
     const newReq = {
       id: `REQ-${303 + store.leaveSwapRequests.length}`,

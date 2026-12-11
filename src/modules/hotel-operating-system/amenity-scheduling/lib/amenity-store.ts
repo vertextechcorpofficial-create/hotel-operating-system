@@ -35,6 +35,9 @@ export async function getAuthActor(fallbackRole = "Receptionist"): Promise<{
   if (!payload) {
     return { authenticated: false, userId: null, actorName: fallbackRole };
   }
+  if (typeof payload.exp === "number" && payload.exp * 1000 <= Date.now()) {
+    return { authenticated: false, userId: null, actorName: fallbackRole };
+  }
 
   const rawSub = payload.sub;
   const userId =

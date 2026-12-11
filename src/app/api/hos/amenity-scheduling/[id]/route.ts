@@ -140,17 +140,31 @@ export async function PATCH(
           }),
           signal: AbortSignal.timeout(5000),
         });
-        if (chargeRes.ok) {
-          const created = (await chargeRes.json()) as {
-            data?: { id?: number | string };
-          };
-          if (created.data?.id !== undefined) {
-            postingId = `CHG-${created.data.id}`;
-            settlementType = "Auto-Posted to Guest Folio (Live)";
-          }
+        if (!chargeRes.ok) {
+          return NextResponse.json(
+            {
+              error: `Directus guest_charges_hos returned HTTP ${chargeRes.status}; folio charge not posted.`,
+            },
+            { status: 502 }
+          );
         }
-      } catch {
-        // Fallback gracefully if Directus is unreachable
+        const created = (await chargeRes.json()) as {
+          data?: { id?: number | string };
+        };
+        if (created.data?.id !== undefined) {
+          postingId = `CHG-${created.data.id}`;
+          settlementType = "Auto-Posted to Guest Folio (Live)";
+        }
+      } catch (err) {
+        return NextResponse.json(
+          {
+            error:
+              err instanceof Error
+                ? err.message
+                : "Failed to post amenity charge to Directus folio.",
+          },
+          { status: 502 }
+        );
       }
     }
 
