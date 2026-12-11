@@ -3,7 +3,6 @@
 import {
   BedDouble,
   CalendarClock,
-  DollarSign,
   Percent,
   TrendingDown,
   TrendingUp,
@@ -83,7 +82,9 @@ export function KpiCards({ kpis, loading }: KpiCardsProps) {
         <div className="p-5">
           <div className="flex items-center justify-between">
             <span className="flex items-center gap-1.5 text-xs font-semibold text-amber-600 dark:text-amber-400">
-              <DollarSign className="w-3.5 h-3.5" />
+              <span className="text-sm font-extrabold leading-none" aria-hidden="true">
+                ₱
+              </span>
               ADR (Average Daily Rate)
             </span>
             <span

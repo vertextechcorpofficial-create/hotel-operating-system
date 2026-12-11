@@ -23,6 +23,11 @@ interface AvailabilityGridProps {
   bookings: AmenityBooking[];
   activeRole: AmenityRole;
   mutatingId: string | null;
+  selectedSlot?: {
+    entityId: string;
+    category: ResourceCategory;
+    hour: number;
+  } | null;
   onDateFilterChange: (val: string) => void;
   onCategoryFilterChange: (val: string) => void;
   onStatusFilterChange: (val: string) => void;
@@ -46,6 +51,7 @@ export function AvailabilityGrid({
   bookings,
   activeRole,
   mutatingId,
+  selectedSlot,
   onDateFilterChange,
   onCategoryFilterChange,
   onStatusFilterChange,
@@ -101,6 +107,8 @@ export function AvailabilityGrid({
             </label>
             <input
               type="date"
+              min="2025-01-01"
+              max="2028-12-31"
               value={dateFilter}
               onChange={(e) => onDateFilterChange(e.target.value)}
               className="w-full rounded-lg border border-border bg-background px-3 py-2 text-xs font-medium text-foreground focus:outline-none focus:border-[#1a68ff] dark:[&>option]:bg-card dark:[&>option]:text-foreground"
@@ -224,17 +232,25 @@ export function AvailabilityGrid({
                       }
 
                       if (occ.state === "open") {
+                        const isSelected =
+                          selectedSlot?.entityId === res.id &&
+                          selectedSlot?.hour === h;
                         return (
                           <td key={h} className="p-1.5 text-center">
                             <button
                               type="button"
+                              aria-pressed={isSelected}
                               onClick={() =>
                                 onSelectOpenSlot(res.id, res.category, h)
                               }
                               title={occ.label}
-                              className="w-full h-10 rounded-lg bg-emerald-50/80 dark:bg-emerald-950/40 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 font-semibold text-[11px] transition flex items-center justify-center"
+                              className={`w-full h-10 rounded-lg border font-semibold text-[11px] transition flex items-center justify-center cursor-pointer ${
+                                isSelected
+                                  ? "bg-emerald-600 hover:bg-emerald-700 border-emerald-700 text-white shadow-xs ring-2 ring-emerald-500/30"
+                                  : "bg-emerald-50/80 dark:bg-emerald-950/40 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300"
+                              }`}
                             >
-                              Open
+                              {isSelected ? "Selected" : "Open"}
                             </button>
                           </td>
                         );

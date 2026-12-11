@@ -239,11 +239,18 @@ export function NewGroupBlockModal({
     e.preventDefault();
     const nextErrors: Record<string, string> = {};
 
+    const hasSpamRepeat = (val: string) => /(.)\1{5,}/.test(val);
+    const hasMeaningfulWords = (val: string) =>
+      /[A-Za-z]{2,}/.test(val) && !hasSpamRepeat(val);
+
     const trimmedName = name.trim();
     if (trimmedName.length < 2) {
       nextErrors.name = "Group name must be at least 2 characters.";
     } else if (trimmedName.length > 160) {
       nextErrors.name = "Group name cannot exceed 160 characters.";
+    } else if (!hasMeaningfulWords(trimmedName)) {
+      nextErrors.name =
+        "Group name must include meaningful words (not only numbers or symbols).";
     }
 
     const roomsNum = allottedRooms === "" ? NaN : Number(allottedRooms);
@@ -256,8 +263,12 @@ export function NewGroupBlockModal({
       nextErrors.negotiatedRate = "Rate / Night must be between ₱500 and ₱500,000.";
     }
 
-    if (!roomTypeMix.trim()) {
+    const trimmedMix = roomTypeMix.trim();
+    if (!trimmedMix) {
       nextErrors.roomTypeMix = "Room type mix is required.";
+    } else if (!hasMeaningfulWords(trimmedMix)) {
+      nextErrors.roomTypeMix =
+        "Room type mix must include room names (not only numbers).";
     }
 
     const depositNum = depositPaid === "" ? 0 : Number(depositPaid);
@@ -267,15 +278,21 @@ export function NewGroupBlockModal({
 
     if (!arrivalDate) {
       nextErrors.arrivalDate = "Arrival date is required.";
+    } else if (arrivalDate < "2025-01-01" || arrivalDate > "2028-12-31") {
+      nextErrors.arrivalDate = "Arrival date must be between 2025-01-01 and 2028-12-31.";
     }
     if (!departureDate) {
       nextErrors.departureDate = "Departure date is required.";
+    } else if (departureDate < "2025-01-01" || departureDate > "2028-12-31") {
+      nextErrors.departureDate = "Departure date must be between 2025-01-01 and 2028-12-31.";
     } else if (arrivalDate && arrivalDate >= departureDate) {
       nextErrors.departureDate = "Departure date must be after arrival date.";
     }
 
     if (!cutoffDate) {
       nextErrors.cutoffDate = "Cutoff date is required.";
+    } else if (cutoffDate < "2025-01-01" || cutoffDate > "2028-12-31") {
+      nextErrors.cutoffDate = "Cutoff date must be between 2025-01-01 and 2028-12-31.";
     } else if (arrivalDate && cutoffDate >= arrivalDate) {
       nextErrors.cutoffDate = "Cutoff date must be before arrival date.";
     }
@@ -490,6 +507,8 @@ export function NewGroupBlockModal({
               <input
                 type="date"
                 required
+                min="2025-01-01"
+                max="2028-12-31"
                 value={arrivalDate}
                 onChange={(e) => {
                   setArrivalDate(e.target.value);
@@ -514,6 +533,8 @@ export function NewGroupBlockModal({
               <input
                 type="date"
                 required
+                min="2025-01-01"
+                max="2028-12-31"
                 value={departureDate}
                 onChange={(e) => {
                   setDepartureDate(e.target.value);
@@ -536,6 +557,8 @@ export function NewGroupBlockModal({
               <input
                 type="date"
                 required
+                min="2025-01-01"
+                max="2028-12-31"
                 value={cutoffDate}
                 onChange={(e) => {
                   setCutoffDate(e.target.value);

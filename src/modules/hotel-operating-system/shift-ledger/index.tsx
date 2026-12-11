@@ -48,6 +48,11 @@ interface Aggregates {
     expectedCash: number;
 }
 
+interface RosterSummary {
+    rosterStatus: string;
+    clockedInCashiers: Array<{ id: string; name: string; shift: string }>;
+}
+
 export default function ShiftLedgerModule() {
     const [loading, setLoading] = useState(true);
     const [activeShift, setActiveShift] = useState<ActiveShift | null>(null);
@@ -58,6 +63,7 @@ export default function ShiftLedgerModule() {
         liabilities: 0,
         expectedCash: 0,
     });
+    const [rosterSummary, setRosterSummary] = useState<RosterSummary | null>(null);
 
     // Dialog states
     const [openShiftDialog, setOpenShiftDialog] = useState(false);
@@ -82,6 +88,7 @@ export default function ShiftLedgerModule() {
                         expectedCash: 0,
                     }
                 );
+                setRosterSummary(result.data.rosterSummary || null);
             }
         } catch {
             setFetchError("Unable to load shift ledger. Please retry.");
@@ -180,9 +187,19 @@ export default function ShiftLedgerModule() {
                     <h1 className="text-3xl font-bold tracking-tight">
                         Shift Ledger
                     </h1>
-                    <div className="flex items-center gap-2 mt-1.5 text-muted-foreground">
+                    <div className="flex flex-wrap items-center gap-2 mt-1.5 text-muted-foreground">
                         <Clock className="h-4 w-4" />
                         <span className="text-sm">{dateStr}</span>
+                        {rosterSummary ? (
+                            <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-muted/60 px-2.5 py-0.5 text-xs text-foreground">
+                                Roster ({rosterSummary.rosterStatus}):{" "}
+                                {rosterSummary.clockedInCashiers.length > 0
+                                    ? rosterSummary.clockedInCashiers
+                                          .map((c) => `${c.name} (${c.shift})`)
+                                          .join(", ")
+                                    : "No clocked-in cashiers"}
+                            </span>
+                        ) : null}
                     </div>
                 </div>
                 <div className="flex items-center gap-3">

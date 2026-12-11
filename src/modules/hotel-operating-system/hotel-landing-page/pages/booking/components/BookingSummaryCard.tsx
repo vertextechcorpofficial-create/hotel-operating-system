@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Plus, X, CreditCard } from "lucide-react";
+import { Plus, X, CreditCard, Tag, CheckCircle2, AlertCircle } from "lucide-react";
 import { RoomData } from "../../home/types/room.types";
 
 interface BookingSummaryCardProps {
@@ -14,6 +14,12 @@ interface BookingSummaryCardProps {
   searchParamsStr: string;
   totalNights: number;
   baseSubtotal: number;
+  promoDiscount?: number;
+  appliedRules?: string[];
+  promoInput?: string;
+  promoFeedback?: { valid: boolean; message: string } | null;
+  onPromoInputChange?: (val: string) => void;
+  onApplyPromo?: () => void;
   totalInvoiceGross: number;
   isSubmitting: boolean;
   isSubmitDisabled?: boolean;
@@ -31,6 +37,12 @@ export function BookingSummaryCard({
   searchParamsStr,
   totalNights,
   baseSubtotal,
+  promoDiscount = 0,
+  appliedRules = [],
+  promoInput = "",
+  promoFeedback = null,
+  onPromoInputChange,
+  onApplyPromo,
   totalInvoiceGross,
   isSubmitting,
   isSubmitDisabled = false,
@@ -110,10 +122,67 @@ export function BookingSummaryCard({
         </div>
 
         <div className="pt-2 border-t border-zinc-100 space-y-3 text-xs font-sans">
+          {onPromoInputChange && onApplyPromo ? (
+            <div className="pb-2 border-b border-zinc-100 space-y-2">
+              <label
+                htmlFor="booking-promo-code"
+                className="text-[10px] font-bold uppercase tracking-[0.15em] text-zinc-700 flex items-center gap-1.5"
+              >
+                <Tag size={11} className="text-zinc-500" />
+                Promo / Voucher Code
+              </label>
+              <div className="flex gap-2">
+                <input
+                  id="booking-promo-code"
+                  type="text"
+                  value={promoInput}
+                  onChange={(e) => onPromoInputChange(e.target.value.toUpperCase())}
+                  placeholder="e.g. BAYFRONT15"
+                  className="flex-1 border border-zinc-200 rounded-sm px-3 py-2 text-xs font-mono uppercase text-zinc-900 placeholder:text-zinc-400 focus:outline-none focus:border-zinc-900"
+                />
+                <button
+                  type="button"
+                  onClick={onApplyPromo}
+                  className="px-4 py-2 bg-zinc-900 hover:bg-black text-white text-[10px] font-bold uppercase tracking-[0.15em] rounded-sm cursor-pointer transition-colors"
+                >
+                  Apply
+                </button>
+              </div>
+              {promoFeedback ? (
+                <p
+                  className={`text-[11px] flex items-center gap-1.5 font-medium ${
+                    promoFeedback.valid ? "text-emerald-700" : "text-rose-600"
+                  }`}
+                >
+                  {promoFeedback.valid ? (
+                    <CheckCircle2 size={12} className="shrink-0" />
+                  ) : (
+                    <AlertCircle size={12} className="shrink-0" />
+                  )}
+                  <span>{promoFeedback.message}</span>
+                </p>
+              ) : null}
+            </div>
+          ) : null}
+
           <div className="flex justify-between items-center text-zinc-600">
             <span>Room Rate ({totalNights} {totalNights === 1 ? "Night" : "Nights"})</span>
             <span className="font-medium text-zinc-900">₱{baseSubtotal.toLocaleString()}</span>
           </div>
+          {appliedRules.length > 0 ? (
+            <div className="flex justify-between items-center text-zinc-600">
+              <span>Seasonal / Rate Adjustment</span>
+              <span className="font-medium text-zinc-800 truncate max-w-[180px]" title={appliedRules.join(", ")}>
+                {appliedRules[0]}
+              </span>
+            </div>
+          ) : null}
+          {promoDiscount > 0 ? (
+            <div className="flex justify-between items-center text-emerald-700">
+              <span>Promo Discount</span>
+              <span className="font-semibold">-₱{promoDiscount.toLocaleString()}</span>
+            </div>
+          ) : null}
           <div className="flex justify-between items-center text-zinc-600">
             <span>Inclusions</span>
             <span className="font-medium text-zinc-800">Wi-Fi, Pool &amp; Taxes</span>

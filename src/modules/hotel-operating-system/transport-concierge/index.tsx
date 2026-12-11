@@ -41,7 +41,7 @@ export default function TransportConciergeModule() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const [currentRole, setCurrentRole] = useState<TransportRole>("Concierge");
+  const [currentRole, setCurrentRole] = useState<TransportRole>("Admin");
   const [activeTab, setActiveTab] = useState<ActiveTab>("dispatch");
   const [selectedBookingId, setSelectedBookingId] = useState<string | null>(
     null
@@ -485,9 +485,6 @@ export default function TransportConciergeModule() {
             ) : null}
           </span>
         </div>
-        <span className="text-[11px] text-muted-foreground font-medium">
-          Role: <strong className="text-foreground">{currentRole}</strong>
-        </span>
       </div>
 
       {/* 3-Column KPI Cards */}

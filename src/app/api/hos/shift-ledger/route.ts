@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import { z } from 'zod';
 import { decodeJwtPayload, COOKIE_NAME } from '@/lib/auth-utils';
+import { getClockedInCashiersSummary } from '@/modules/hotel-operating-system/staff-roster/lib/roster-store';
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL || process.env.API_BASE_URL;
 
@@ -168,6 +169,8 @@ export async function GET() {
             expectedCash += startingCash;
         }
 
+        const rosterSummary = await getClockedInCashiersSummary().catch(() => null);
+
         return NextResponse.json({
             success: true,
             data: {
@@ -180,6 +183,7 @@ export async function GET() {
                     liabilities: Math.round(liabilities * 100) / 100,
                     expectedCash: Math.round(expectedCash * 100) / 100,
                 },
+                rosterSummary,
                 userId,
             },
         });

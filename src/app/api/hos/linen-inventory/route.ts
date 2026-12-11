@@ -37,12 +37,42 @@ const postActionSchema = z.discriminatedUnion("action", [
   z.object({
     action: z.literal("log_found_item"),
     role: roleEnum,
-    description: z.string().trim().min(2).max(200),
+    description: z
+      .string()
+      .trim()
+      .min(3, "Item description must be at least 3 characters.")
+      .max(120, "Item description cannot exceed 120 characters.")
+      .refine(
+        (v) => /[A-Za-z]{2,}/.test(v) && !/(.)\1{5,}/.test(v),
+        "Item description must contain meaningful words without repeated spam characters."
+      ),
     foundDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
     locationType: z.enum(["Room", "Public Area"]),
-    location: z.string().trim().min(1).max(120),
-    finderId: z.string().trim().min(1).max(40),
-    storageBin: z.string().trim().min(1).max(100),
+    location: z
+      .string()
+      .trim()
+      .min(2, "Location must be at least 2 characters.")
+      .max(80, "Location cannot exceed 80 characters.")
+      .refine(
+        (v) => /[A-Za-z]{2,}/.test(v) && !/(.)\1{5,}/.test(v),
+        "Location must contain meaningful text (e.g. Room 304 or Main Lobby)."
+      ),
+    finderId: z
+      .string()
+      .trim()
+      .regex(
+        /^[A-Za-z]{2,6}-\d{2,6}$/,
+        "Finder Staff ID must follow format like HK-108."
+      ),
+    storageBin: z
+      .string()
+      .trim()
+      .min(3, "Storage Bin / Vault must be at least 3 characters.")
+      .max(35, "Storage Bin / Vault cannot exceed 35 characters.")
+      .refine(
+        (v) => /[A-Za-z]{2,}/.test(v) && !/(.)\1{5,}/.test(v),
+        "Storage Bin / Vault must contain meaningful text without repeated spam characters."
+      ),
     highValue: z.boolean(),
     guestId: z.string().nullable().optional(),
     guestName: z.string().nullable().optional(),
@@ -54,7 +84,15 @@ const postActionSchema = z.discriminatedUnion("action", [
     sku: z.string().trim().min(1).max(40),
     cleanStock: z.number().int().min(0).max(100000),
     soiledStock: z.number().int().min(0).max(100000),
-    reason: z.string().trim().min(2).max(200),
+    reason: z
+      .string()
+      .trim()
+      .min(3, "Audit reason must be at least 3 characters.")
+      .max(200)
+      .refine(
+        (v) => /[A-Za-z]{2,}/.test(v) && !/(.)\1{5,}/.test(v),
+        "Audit reason must include meaningful words (not only numbers or symbols)."
+      ),
   }),
   z.object({
     action: z.literal("trigger_reorder"),
@@ -161,6 +199,19 @@ export async function POST(request: Request) {
           success: false,
           error:
             "High-value items must be assigned to a Secure Vault location.",
+        },
+        { status: 400 }
+      );
+    }
+
+    const todayManila = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Manila",
+    }).format(new Date());
+    if (payload.foundDate < "2025-01-01" || payload.foundDate > todayManila) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: `Found date must be between 2025-01-01 and ${todayManila}.`,
         },
         { status: 400 }
       );

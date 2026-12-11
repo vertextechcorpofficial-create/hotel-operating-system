@@ -2,6 +2,10 @@ import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import { z } from 'zod';
 import { decodeJwtPayload, COOKIE_NAME } from '@/lib/auth-utils';
+import {
+    getRoomOpsStore,
+    pushRoomOpsAudit,
+} from '@/modules/hotel-operating-system/room-management/lib/room-ops-store';
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL || process.env.API_BASE_URL;
 
@@ -57,12 +61,22 @@ export async function POST(request: Request) {
             ...(staticToken ? { 'Authorization': `Bearer ${staticToken}` } : {}),
         };
 
-        // 0. Clean Room Mandate & Early Check-In Attempt Validation
-        const roomStatusRes = await fetch(`${API_BASE_URL}/items/rooms_hos/${roomId}?fields=id,housekeeping_status_id`, { headers });
+        // 0. Clean Room Mandate & OOO Hold Validation
+        const roomStatusRes = await fetch(`${API_BASE_URL}/items/rooms_hos/${roomId}?fields=id,room_number,housekeeping_status_id,operational_status_id`, { headers });
         if (!roomStatusRes.ok) {
             return NextResponse.json({ error: 'Failed to verify room housekeeping status.' }, { status: 400 });
         }
         const roomStatusData = await roomStatusRes.json();
+        const opsStore = getRoomOpsStore();
+        const roomOverride = opsStore.roomOverrides[roomId];
+        const storedRoom = opsStore.rooms.find((r) => r.id === roomId);
+        const isRoomOoo =
+            roomStatusData.data?.operational_status_id === 5 ||
+            roomOverride?.isOoo === true ||
+            (roomOverride?.isOoo === undefined && storedRoom?.isOoo === true);
+        if (isRoomOoo) {
+            return NextResponse.json({ error: 'Room is marked Out of Order (OOO) and cannot be checked in.' }, { status: 409 });
+        }
         const hkStatus = roomStatusData.data?.housekeeping_status_id;
         if (hkStatus !== 1) { // 1 is Clean/Available
             return NextResponse.json({ error: 'Room not ready. Reassign room or await Housekeeping clearance.' }, { status: 400 });
@@ -143,6 +157,24 @@ export async function POST(request: Request) {
         if (!roomUpdate.ok) {
             return NextResponse.json({ error: 'Failed to update room status.' }, { status: 502 });
         }
+
+        const roomNumLabel = String(roomStatusData.data?.room_number || storedRoom?.roomNumber || roomId);
+        opsStore.roomOverrides[roomId] = {
+            ...opsStore.roomOverrides[roomId],
+            operationalStatusId: 2,
+            housekeepingStatusId: 1,
+        };
+        if (storedRoom) {
+            storedRoom.operationalStatusId = 2;
+            storedRoom.housekeepingStatusId = 1;
+            storedRoom.cleanStatus = 'Clean';
+        }
+        pushRoomOpsAudit(
+            { id: roomId, roomNumber: roomNumLabel },
+            'check_in',
+            `Reservation RES-${reservationId} checked in via Front Desk Dashboard.`,
+            `Staff #${userId}`
+        );
 
         return NextResponse.json({ success: true, message: 'Check-in completed successfully.' });
     } catch (error) {

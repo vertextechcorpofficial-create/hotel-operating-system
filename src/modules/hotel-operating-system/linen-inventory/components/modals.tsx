@@ -94,22 +94,60 @@ export function LogFoundItemModal({
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
     setFormErr(null);
-    if (highValue && !storageBin.toLowerCase().includes("vault")) {
+    const trimmedDesc = description.trim();
+    const trimmedFinder = (finderId.trim() || "HK-108").toUpperCase();
+    const trimmedStorage = storageBin.trim();
+    const loc = locType === "Room" ? room : publicArea.trim();
+    const hasSpamRepeat = (val: string) => /(.)\1{5,}/.test(val);
+
+    if (!foundDate || foundDate < "2025-01-01" || foundDate > systemDate) {
+      setFormErr(`Found date must be between 2025-01-01 and ${systemDate}.`);
+      return;
+    }
+    if (
+      !loc ||
+      (locType === "Public Area" &&
+        (!/[A-Za-z]{2,}/.test(loc) || hasSpamRepeat(loc)))
+    ) {
+      setFormErr("Please enter a valid room or public area location (e.g. Main Lobby).");
+      return;
+    }
+    if (
+      trimmedDesc.length < 3 ||
+      !/[A-Za-z]{2,}/.test(trimmedDesc) ||
+      hasSpamRepeat(trimmedDesc)
+    ) {
+      setFormErr(
+        "Item description must be 3–120 characters with meaningful words (no repeated spam characters)."
+      );
+      return;
+    }
+    if (!/^[A-Za-z]{2,6}-\d{2,6}$/.test(trimmedFinder)) {
+      setFormErr("Finder Staff ID must follow a valid format (e.g. HK-108).");
+      return;
+    }
+    if (
+      trimmedStorage.length < 3 ||
+      trimmedStorage.length > 35 ||
+      !/[A-Za-z]{2,}/.test(trimmedStorage) ||
+      hasSpamRepeat(trimmedStorage)
+    ) {
+      setFormErr(
+        "Storage Bin / Vault must be 3–35 characters without repeated spam characters."
+      );
+      return;
+    }
+    if (highValue && !trimmedStorage.toLowerCase().includes("vault")) {
       setFormErr("High-value items must be assigned to a Secure Vault location.");
       return;
     }
-    const loc = locType === "Room" ? room : publicArea.trim();
-    if (!loc || !description.trim()) {
-      setFormErr("Please complete all required location and item fields.");
-      return;
-    }
     onSubmit({
-      description: description.trim(),
+      description: trimmedDesc,
       foundDate,
       locationType: locType,
       location: loc,
-      finderId: finderId.trim() || "HK-108",
-      storageBin: storageBin.trim(),
+      finderId: trimmedFinder,
+      storageBin: trimmedStorage,
       highValue,
       guestId: matchedGuest?.id ?? null,
       guestName: matchedGuest?.name ?? null,
@@ -211,6 +249,7 @@ export function LogFoundItemModal({
                 <input
                   type="text"
                   required
+                  maxLength={80}
                   value={publicArea}
                   onChange={(e) => setPublicArea(e.target.value)}
                   placeholder="e.g. Main Lobby, Pool Deck, Gym"
@@ -226,6 +265,8 @@ export function LogFoundItemModal({
               <input
                 type="date"
                 required
+                min="2025-01-01"
+                max={systemDate}
                 value={foundDate}
                 onChange={(e) => setFoundDate(e.target.value)}
                 className="w-full rounded-lg border border-border bg-background text-foreground px-3 py-2 text-xs focus:outline-none focus:border-[#1a68ff]"
@@ -255,6 +296,8 @@ export function LogFoundItemModal({
               <input
                 type="text"
                 required
+                minLength={3}
+                maxLength={120}
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 placeholder="e.g. iPhone 15 Pro Titanium in clear case"
@@ -268,8 +311,10 @@ export function LogFoundItemModal({
               <input
                 type="text"
                 required
+                maxLength={14}
                 value={finderId}
                 onChange={(e) => setFinderId(e.target.value)}
+                placeholder="e.g. HK-108"
                 className="w-full rounded-lg border border-border bg-background text-foreground px-3 py-2 text-xs font-mono focus:outline-none focus:border-[#1a68ff]"
               />
             </div>
@@ -300,6 +345,8 @@ export function LogFoundItemModal({
               <input
                 type="text"
                 required
+                minLength={3}
+                maxLength={35}
                 value={storageBin}
                 onChange={(e) => setStorageBin(e.target.value)}
                 className="w-full rounded-lg border border-border bg-background text-foreground px-3 py-2 text-xs focus:outline-none focus:border-[#1a68ff]"

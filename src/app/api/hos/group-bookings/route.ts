@@ -27,7 +27,11 @@ const createBlockSchema = z.object({
     .string()
     .trim()
     .min(2, "Group name must be at least 2 characters.")
-    .max(160, "Group name cannot exceed 160 characters."),
+    .max(160, "Group name cannot exceed 160 characters.")
+    .refine(
+      (v) => /[A-Za-z]{2,}/.test(v) && !/(.)\1{5,}/.test(v),
+      "Group name must include meaningful words (not only numbers or symbols)."
+    ),
   status: z
     .enum(["Inquiry", "Tentative Hold", "Definite / Confirmed"])
     .default("Definite / Confirmed"),
@@ -43,8 +47,12 @@ const createBlockSchema = z.object({
   roomTypeMix: z
     .string()
     .trim()
-    .min(1, "Room type mix is required.")
-    .max(160, "Room type mix cannot exceed 160 characters."),
+    .min(2, "Room type mix is required.")
+    .max(160, "Room type mix cannot exceed 160 characters.")
+    .refine(
+      (v) => /[A-Za-z]{2,}/.test(v) && !/(.)\1{5,}/.test(v),
+      "Room type mix must include room names (not only numbers)."
+    ),
   depositPaid: z.coerce
     .number()
     .min(0, "Deposit cannot be negative.")
@@ -126,6 +134,23 @@ export async function POST(request: Request) {
           "Permission Denied: Only Sales / Reservations Managers can create new group blocks.",
       },
       { status: 403 }
+    );
+  }
+
+  if (
+    input.arrivalDate < "2025-01-01" ||
+    input.arrivalDate > "2028-12-31" ||
+    input.departureDate < "2025-01-01" ||
+    input.departureDate > "2028-12-31" ||
+    input.cutoffDate < "2025-01-01" ||
+    input.cutoffDate > "2028-12-31"
+  ) {
+    return NextResponse.json(
+      {
+        error: "Dates must be between 2025-01-01 and 2028-12-31.",
+        fieldErrors: { arrivalDate: "Dates must be between 2025 and 2028." },
+      },
+      { status: 400 }
     );
   }
 

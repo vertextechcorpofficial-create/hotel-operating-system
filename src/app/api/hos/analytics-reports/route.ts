@@ -328,10 +328,20 @@ export async function GET(request: Request) {
             const windowDays = Math.round((parseUtcDate(to) - parseUtcDate(from)) / 86_400_000) + 1;
             const totalAvailableNights = activeRoomCount * windowDays;
 
-            const occupiedItems = resItems.filter((item) => {
+            const rawOccupiedItems = resItems.filter((item) => {
                 const resId = extractId(item.reservation_id);
                 const nd = normalizeDateOnly(item.night_date);
                 return resId !== null && validReservationIds.has(resId) && nd >= from && nd <= to;
+            });
+            const seenRoomNights = new Set<string>();
+            const occupiedItems = rawOccupiedItems.filter((item) => {
+                const resId = extractId(item.reservation_id);
+                const roomId = extractId(item.room_id);
+                const nd = normalizeDateOnly(item.night_date);
+                const key = `${roomId !== null ? `room-${roomId}` : `res-${resId}`}::${nd}`;
+                if (seenRoomNights.has(key)) return false;
+                seenRoomNights.add(key);
+                return true;
             });
             const occupiedNights = occupiedItems.length;
 
@@ -528,18 +538,22 @@ export async function GET(request: Request) {
 
         // 5. Reconciliation Ledger Rows
         const paymentByReservation = new Map<number, RawPayment>();
-        for (const p of payments) {
-            const st = (p.status || '').toLowerCase();
+        const settledTotalByReservation = new Map<number, number>();
+        for (const p of windowPayments) {
             const amt = parseFloat(String(p.amount)) || 0;
-            const notes = (p.notes || '').toLowerCase();
-            if (amt <= 0 || st === 'voided' || st === 'refunded' || notes.includes('incidental deposit')) {
-                continue;
-            }
+            if (amt <= 0) continue;
             const rId = extractId(p.reservation_id);
-            if (rId !== null && !paymentByReservation.has(rId)) {
-                paymentByReservation.set(rId, p);
+            if (rId !== null) {
+                if (!paymentByReservation.has(rId)) {
+                    paymentByReservation.set(rId, p);
+                }
+                settledTotalByReservation.set(
+                    rId,
+                    round2((settledTotalByReservation.get(rId) ?? 0) + amt)
+                );
             }
         }
+        const remainingSettledByReservation = new Map<number, number>(settledTotalByReservation);
 
         const ledger: ReconciliationLedgerRow[] = [];
         for (const c of curr.windowCharges) {
@@ -552,6 +566,10 @@ export async function GET(request: Request) {
             const amt = round2(parseFloat(String(c.amount)) || 0);
             if (amt <= 0) continue;
 
+            const availSettled = remainingSettledByReservation.get(resId) ?? 0;
+            const rowSettled = round2(Math.min(amt, availSettled));
+            remainingSettledByReservation.set(resId, round2(availSettled - rowSettled));
+
             ledger.push({
                 id: `chg-${c.id}`,
                 folioId: `FOL-${(normalizeDateOnly(c.charge_date || c.created_at) || today).slice(0, 4)}-${String(resId || c.id).padStart(4, '0')}`,
@@ -562,8 +580,9 @@ export async function GET(request: Request) {
                 timeLabel: formatTimeLabel(c.created_at || c.charge_date),
                 category: isRoomChargeType(c.charge_type, c.description) ? 'Room Charge' : 'Incidental / Service',
                 paymentMethod: mapPaymentMethod(linkedPayment?.payment_method),
-                auditStatus: linkedPayment ? 'Settled' : 'Pending',
+                auditStatus: rowSettled > 0 ? 'Settled' : 'Pending',
                 amount: amt,
+                settledAmount: rowSettled,
             });
         }
 
@@ -590,6 +609,7 @@ export async function GET(request: Request) {
                     paymentMethod: mapPaymentMethod(p.payment_method),
                     auditStatus: 'Settled',
                     amount: amt,
+                    settledAmount: amt,
                 });
             }
         }

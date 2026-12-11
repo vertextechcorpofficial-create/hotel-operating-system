@@ -23,6 +23,16 @@ import type {
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+const meaningfulReason = z
+  .string()
+  .trim()
+  .min(3, "Reason must be at least 3 characters.")
+  .max(300)
+  .refine(
+    (v) => /[A-Za-z]{2,}/.test(v) && !/(.)\1{5,}/.test(v),
+    "Reason must include meaningful words (not only numbers or symbols)."
+  );
+
 const patchSchema = z.discriminatedUnion("action", [
   z.object({
     action: z.literal("transition"),
@@ -36,12 +46,19 @@ const patchSchema = z.discriminatedUnion("action", [
       "Cancelled",
       "Released",
     ]),
-    reason: z.string().max(300).optional(),
+    reason: z
+      .string()
+      .max(300)
+      .refine(
+        (v) => !v.trim() || (/[A-Za-z]{2,}/.test(v) && !/(.)\1{5,}/.test(v)),
+        "Reason must include meaningful words."
+      )
+      .optional(),
   }),
   z.object({
     action: z.literal("extend_cutoff"),
     role: z.enum(["Manager", "Supervisor", "Accounting"]),
-    reason: z.string().min(1).max(300),
+    reason: meaningfulReason,
   }),
   z.object({
     action: z.literal("enforce_cutoff"),
@@ -50,7 +67,7 @@ const patchSchema = z.discriminatedUnion("action", [
   z.object({
     action: z.literal("reopen_block"),
     role: z.enum(["Manager", "Supervisor", "Accounting"]),
-    reason: z.string().min(1).max(300),
+    reason: meaningfulReason,
   }),
   z.object({
     action: z.literal("toggle_routing"),

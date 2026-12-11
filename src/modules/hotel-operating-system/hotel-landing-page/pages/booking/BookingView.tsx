@@ -25,6 +25,7 @@ interface BookingTransactionPayload {
   total: number;
   adults: number;
   children: number;
+  promoCode?: string;
 }
 
 interface BookingTransactionResponse {
@@ -179,12 +180,52 @@ function BookingViewInner({ rooms }: { rooms: RoomData[] }) {
     return () => subscription.unsubscribe();
   }, [watch]);
   
+  const [promoInput, setPromoInput] = useState("");
+  const [appliedPromoCode, setAppliedPromoCode] = useState("");
+  const [dynamicQuote, setDynamicQuote] = useState<{
+    dynamicSubtotal: number;
+    discount: number;
+    finalTotal: number;
+    appliedRules: string[];
+    promo: { code: string; valid: boolean; message: string } | null;
+  } | null>(null);
+
+  useEffect(() => {
+    if (matchedRooms.length === 0 || dateValidation.error || totalNights <= 0) {
+      setDynamicQuote(null);
+      return;
+    }
+    let active = true;
+    fetch("/api/hotel-landing-page/rate-quote", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        rooms: matchedRooms.map((r) => ({ id: r.id, name: r.name, price: r.price })),
+        checkin: checkinStr,
+        checkout: checkoutStr,
+        promoCode: appliedPromoCode,
+      }),
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((q) => {
+        if (active && q && typeof q.finalTotal === "number") {
+          setDynamicQuote(q);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [matchedRooms, checkinStr, checkoutStr, totalNights, dateValidation.error, appliedPromoCode]);
+
   const baseSubtotal = useMemo<number>(() => {
+    if (dynamicQuote) return dynamicQuote.dynamicSubtotal;
     const rateSum: number = matchedRooms.reduce((sum: number, room: RoomData) => sum + room.price, 0);
     return rateSum * totalNights;
-  }, [matchedRooms, totalNights]);
+  }, [dynamicQuote, matchedRooms, totalNights]);
 
-  const totalInvoiceGross: number = baseSubtotal;
+  const promoDiscount = dynamicQuote ? dynamicQuote.discount : 0;
+  const totalInvoiceGross: number = dynamicQuote ? dynamicQuote.finalTotal : baseSubtotal;
 
   const onBookingExecute = async (data: BookingFormValues): Promise<void> => {
     if (dateValidation.error) {
@@ -229,6 +270,7 @@ function BookingViewInner({ rooms }: { rooms: RoomData[] }) {
       total: totalInvoiceGross,
       adults: adultsCount,
       children: childrenCount,
+      promoCode: dynamicQuote?.promo?.valid ? dynamicQuote.promo.code : undefined,
     };
 
     try {
@@ -315,6 +357,12 @@ function BookingViewInner({ rooms }: { rooms: RoomData[] }) {
           searchParamsStr={searchParams.toString()}
           totalNights={totalNights}
           baseSubtotal={baseSubtotal}
+          promoDiscount={promoDiscount}
+          appliedRules={dynamicQuote?.appliedRules || []}
+          promoInput={promoInput}
+          promoFeedback={dynamicQuote?.promo || null}
+          onPromoInputChange={setPromoInput}
+          onApplyPromo={() => setAppliedPromoCode(promoInput.trim().toUpperCase())}
           totalInvoiceGross={totalInvoiceGross}
           isSubmitting={isSubmitting}
           isSubmitDisabled={isBookingBlocked}

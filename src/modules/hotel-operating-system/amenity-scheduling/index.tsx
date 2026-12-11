@@ -11,7 +11,6 @@ import {
 import { toast } from "sonner";
 import { AvailabilityGrid } from "./components/availability-grid";
 import { CatalogLedgerTab } from "./components/catalog-ledger-tab";
-import { AMENITY_ROLE_EVENT } from "./components/header-role-switcher";
 import { OverrideModal } from "./components/override-modal";
 import { QuickReservationPanel } from "./components/quick-reservation-panel";
 import {
@@ -36,12 +35,17 @@ export default function AmenitySchedulingModule() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const [activeRole, setActiveRole] = useState<AmenityRole>("Receptionist");
+  const [activeRole, setActiveRole] = useState<AmenityRole>("Manager");
   const [subView, setSubView] = useState<SubView>("grid");
 
   const [dateFilter, setDateFilter] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("ALL");
   const [statusFilter, setStatusFilter] = useState("ALL");
+  const [selectedSlot, setSelectedSlot] = useState<{
+    entityId: string;
+    category: ResourceCategory;
+    hour: number;
+  } | null>(null);
 
   // Quick Reservation state
   const guestInputRef = useRef<HTMLInputElement | null>(null);
@@ -109,12 +113,18 @@ export default function AmenitySchedulingModule() {
   }, [fetchAmenityData]);
 
   useEffect(() => {
-    const onRoleChange = (e: Event) => {
-      const next = (e as CustomEvent<AmenityRole>).detail;
-      if (next) setActiveRole(next);
+    let active = true;
+    fetch("/api/hos/app-sidebar/user-profile")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((profile: { isAdmin?: boolean } | null) => {
+        if (active && profile?.isAdmin) {
+          setActiveRole("Manager");
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
     };
-    window.addEventListener(AMENITY_ROLE_EVENT, onRoleChange);
-    return () => window.removeEventListener(AMENITY_ROLE_EVENT, onRoleChange);
   }, []);
 
   const handleBillingModeChange = (mode: GuestBillingMode) => {
@@ -159,11 +169,28 @@ export default function AmenitySchedulingModule() {
     }
   };
 
+  const handleCategoryFilterChange = (nextCat: string) => {
+    setCategoryFilter(nextCat);
+    setSelectedSlot(null);
+    if (nextCat !== "ALL" && nextCat !== "Therapist" && data) {
+      const current = data.resources.find((r) => r.id === resourceId);
+      if (!current || current.category !== nextCat) {
+        const firstMatch = data.resources.find(
+          (r) => r.category === nextCat && r.active
+        );
+        if (firstMatch) {
+          setResourceId(firstMatch.id);
+        }
+      }
+    }
+  };
+
   const handleSelectOpenSlot = (
     entityId: string,
     category: ResourceCategory,
     hour: number
   ) => {
+    setSelectedSlot({ entityId, category, hour });
     setStartHour(hour);
     if (category === "Therapist") {
       setTherapist1Id(entityId);
@@ -179,6 +206,7 @@ export default function AmenitySchedulingModule() {
   };
 
   const handleResetForm = () => {
+    setSelectedSlot(null);
     setPackageId("signature_massage");
     setResourceId("RES-SPA-01");
     setStartHour(13);
@@ -255,6 +283,7 @@ export default function AmenitySchedulingModule() {
       toast.success(
         `Confirmed ${json.data.id}: Locked room, staff & ${json.data.bufferMins}m buffer.`
       );
+      setSelectedSlot(null);
       await fetchAmenityData(false);
     } catch {
       toast.error("Network error creating slot reservation.");
@@ -490,8 +519,9 @@ export default function AmenitySchedulingModule() {
               bookings={data.bookings}
               activeRole={activeRole}
               mutatingId={mutatingId}
+              selectedSlot={selectedSlot}
               onDateFilterChange={setDateFilter}
-              onCategoryFilterChange={setCategoryFilter}
+              onCategoryFilterChange={handleCategoryFilterChange}
               onStatusFilterChange={setStatusFilter}
               onFocusQuickBooking={() => {
                 guestInputRef.current?.focus();
@@ -517,6 +547,10 @@ export default function AmenitySchedulingModule() {
           <QuickReservationPanel
             guestInputRef={guestInputRef}
             dateFilter={activeDate}
+            categoryFilter={categoryFilter}
+            isResourceLocked={
+              Boolean(selectedSlot) && selectedSlot?.category !== "Therapist"
+            }
             resources={data.resources}
             bookings={data.bookings}
             reservations={data.reservations}
@@ -535,6 +569,7 @@ export default function AmenitySchedulingModule() {
             onGuestTextChange={setGuestText}
             onPackageChange={handlePackageChange}
             onResourceChange={setResourceId}
+            onUnlockResource={() => setSelectedSlot(null)}
             onStartHourChange={setStartHour}
             onTherapist1Change={setTherapist1Id}
             onTherapist2Change={setTherapist2Id}

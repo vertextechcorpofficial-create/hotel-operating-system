@@ -57,8 +57,24 @@ const postSchema = z.discriminatedUnion("action", [
     roomCode: z.string().trim().max(40).optional(),
     cashPaymentMode: z.enum(["Cash", "GCash", "Card"]).optional(),
     cashWalkIn: z.boolean().optional(),
-    cashGuestName: z.string().trim().max(120).optional(),
-    notes: z.string().trim().max(240).optional(),
+    cashGuestName: z
+      .string()
+      .trim()
+      .max(120)
+      .refine(
+        (v) => !v.trim() || (/[A-Za-z]{2,}/.test(v) && !/(.)\1{5,}/.test(v)),
+        "Guest name must include meaningful letters."
+      )
+      .optional(),
+    notes: z
+      .string()
+      .trim()
+      .max(240)
+      .refine(
+        (v) => !v.trim() || (/[A-Za-z]{2,}/.test(v) && !/(.)\1{5,}/.test(v)),
+        "Delivery notes must include meaningful words."
+      )
+      .optional(),
     items: z
       .array(
         z.object({
@@ -72,7 +88,15 @@ const postSchema = z.discriminatedUnion("action", [
     action: z.literal("save_catalog_item"),
     role: roleEnum,
     editSku: z.string().trim().max(40).optional(),
-    name: z.string().trim().min(2).max(120),
+    name: z
+      .string()
+      .trim()
+      .min(2, "Item name must be at least 2 characters.")
+      .max(120)
+      .refine(
+        (v) => /[A-Za-z]{2,}/.test(v) && !/(.)\1{5,}/.test(v),
+        "Item name must include meaningful words (not only numbers)."
+      ),
     category: categoryEnum,
     price: z.number().positive().max(500000),
     tracked: z.boolean(),
