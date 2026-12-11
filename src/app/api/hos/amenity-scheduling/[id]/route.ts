@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import {
   canActorTransition,
+  getBookingSessionWindow,
   STATUS_TRANSITIONS,
 } from "@/modules/hotel-operating-system/amenity-scheduling/lib/slot-engine";
 import {
@@ -93,6 +94,18 @@ export async function PATCH(
       { error: "Audit reason is mandatory for cancellations or no-shows." },
       { status: 400 }
     );
+  }
+
+  if (targetState === "Completed") {
+    const sessionWindow = getBookingSessionWindow(booking);
+    if (!sessionWindow.canComplete) {
+      return NextResponse.json(
+        {
+          error: `Cannot Check Out & Post Folio yet — session and sanitization buffer finish at ${sessionWindow.bufferEndLabel} on ${booking.date}.`,
+        },
+        { status: 400 }
+      );
+    }
   }
 
   const nowTs = getManilaTimestamp();

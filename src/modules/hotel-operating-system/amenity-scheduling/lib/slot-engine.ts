@@ -16,6 +16,7 @@ export const AMENITY_PACKAGES: AmenityPackage[] = [
     durationMins: 60,
     bufferMins: 30,
     resourceCategory: "Spa Room",
+    allowedResourceIds: ["RES-SPA-01", "RES-SPA-02"],
     requiredTherapists: 1,
   },
   {
@@ -25,6 +26,7 @@ export const AMENITY_PACKAGES: AmenityPackage[] = [
     durationMins: 90,
     bufferMins: 30,
     resourceCategory: "Spa Room",
+    allowedResourceIds: ["RES-SPA-01", "RES-SPA-02"],
     requiredTherapists: 2,
   },
   {
@@ -34,6 +36,7 @@ export const AMENITY_PACKAGES: AmenityPackage[] = [
     durationMins: 60,
     bufferMins: 15,
     resourceCategory: "Recreation",
+    allowedResourceIds: ["RES-REC-01"],
     requiredTherapists: 0,
   },
   {
@@ -43,6 +46,7 @@ export const AMENITY_PACKAGES: AmenityPackage[] = [
     durationMins: 120,
     bufferMins: 30,
     resourceCategory: "Recreation",
+    allowedResourceIds: ["RES-REC-02"],
     requiredTherapists: 0,
   },
   {
@@ -52,9 +56,32 @@ export const AMENITY_PACKAGES: AmenityPackage[] = [
     durationMins: 120,
     bufferMins: 30,
     resourceCategory: "Entertainment",
+    allowedResourceIds: ["RES-ENT-01"],
     requiredTherapists: 0,
   },
 ];
+
+export function getPackagesForResource(
+  resourceId: string
+): AmenityPackage[] {
+  const matched = AMENITY_PACKAGES.filter(
+    (p) => !p.allowedResourceIds || p.allowedResourceIds.includes(resourceId)
+  );
+  return matched.length > 0 ? matched : AMENITY_PACKAGES;
+}
+
+export function getResourcesForPackage(
+  pkg: AmenityPackage,
+  resources: AmenityResource[]
+): AmenityResource[] {
+  return resources.filter((r) => {
+    if (!r.active || r.category === "Therapist") return false;
+    if (pkg.allowedResourceIds && pkg.allowedResourceIds.length > 0) {
+      return pkg.allowedResourceIds.includes(r.id);
+    }
+    return r.category === pkg.resourceCategory;
+  });
+}
 
 export const STATUS_TRANSITIONS: Record<
   AmenityBookingStatus,
@@ -89,9 +116,110 @@ export function canActorManageCatalog(role: AmenityRole): boolean {
 }
 
 export interface SlotOccupancy {
-  state: "open" | "booked" | "buffer" | "offshift" | "inactive";
+  state: "open" | "booked" | "buffer" | "offshift" | "inactive" | "past";
   label: string;
   booking?: AmenityBooking;
+}
+
+export function getManilaDateAndHour(nowMs = Date.now()): {
+  date: string;
+  hour: number;
+  totalSeconds: number;
+} {
+  const manila = new Date(nowMs + 8 * 60 * 60 * 1000);
+  return {
+    date: manila.toISOString().split("T")[0],
+    hour: manila.getUTCHours(),
+    totalSeconds:
+      manila.getUTCHours() * 3600 +
+      manila.getUTCMinutes() * 60 +
+      manila.getUTCSeconds(),
+  };
+}
+
+export function isSlotPast(
+  dateStr: string,
+  hour: number,
+  nowMs = Date.now()
+): boolean {
+  if (!dateStr) return false;
+  const { date: today, hour: currentHour } = getManilaDateAndHour(nowMs);
+  if (dateStr < today) return true;
+  if (dateStr === today && hour < currentHour) return true;
+  return false;
+}
+
+export interface BookingSessionWindow {
+  phase: "upcoming" | "in_session" | "in_buffer" | "finished";
+  canComplete: boolean;
+  secsRemaining: number | null;
+  bufferEndLabel: string;
+}
+
+export function getBookingSessionWindow(
+  booking: AmenityBooking,
+  nowMs = Date.now()
+): BookingSessionWindow {
+  const pkg = AMENITY_PACKAGES.find((p) => p.id === booking.packageId);
+  const durationMins = pkg?.durationMins ?? booking.durationHours * 60;
+  const bufferMins = booking.bufferMins ?? 0;
+  const startSecs = booking.startHour * 3600;
+  const sessionEndSecs = startSecs + durationMins * 60;
+  const bufferEndSecs = sessionEndSecs + bufferMins * 60;
+
+  const endTotalMins = Math.floor(bufferEndSecs / 60);
+  const bufferEndLabel = `${String(Math.floor(endTotalMins / 60) % 24).padStart(
+    2,
+    "0"
+  )}:${String(endTotalMins % 60).padStart(2, "0")}`;
+
+  const { date: today, totalSeconds: nowSecs } = getManilaDateAndHour(nowMs);
+  if (booking.date < today) {
+    return {
+      phase: "finished",
+      canComplete: true,
+      secsRemaining: 0,
+      bufferEndLabel,
+    };
+  }
+  if (booking.date > today) {
+    return {
+      phase: "upcoming",
+      canComplete: false,
+      secsRemaining: null,
+      bufferEndLabel,
+    };
+  }
+  if (nowSecs < startSecs) {
+    return {
+      phase: "upcoming",
+      canComplete: false,
+      secsRemaining: bufferEndSecs - nowSecs,
+      bufferEndLabel,
+    };
+  }
+  if (nowSecs < sessionEndSecs) {
+    return {
+      phase: "in_session",
+      canComplete: false,
+      secsRemaining: bufferEndSecs - nowSecs,
+      bufferEndLabel,
+    };
+  }
+  if (nowSecs < bufferEndSecs) {
+    return {
+      phase: "in_buffer",
+      canComplete: false,
+      secsRemaining: bufferEndSecs - nowSecs,
+      bufferEndLabel,
+    };
+  }
+  return {
+    phase: "finished",
+    canComplete: true,
+    secsRemaining: 0,
+    bufferEndLabel,
+  };
 }
 
 export function getSlotOccupancy(
@@ -99,7 +227,8 @@ export function getSlotOccupancy(
   dateStr: string,
   hour: number,
   resources: AmenityResource[],
-  bookings: AmenityBooking[]
+  bookings: AmenityBooking[],
+  nowMs?: number
 ): SlotOccupancy {
   const entity = resources.find((r) => r.id === entityId);
   if (!entity) return { state: "inactive", label: "Inactive" };
@@ -136,6 +265,10 @@ export function getSlotOccupancy(
     }
   }
 
+  if (nowMs !== undefined && isSlotPast(dateStr, hour, nowMs)) {
+    return { state: "past", label: "Past Time Slot — Closed" };
+  }
+
   return { state: "open", label: "Available Slot — Click to Select" };
 }
 
@@ -152,6 +285,7 @@ export function validateSlotReservation(params: {
   therapistIds: string[];
   resources: AmenityResource[];
   bookings: AmenityBooking[];
+  nowMs?: number;
 }): SlotValidationResult {
   const pkg = AMENITY_PACKAGES.find((p) => p.id === params.packageId);
   if (!pkg) {
@@ -162,8 +296,24 @@ export function validateSlotReservation(params: {
   const bufferHours = pkg.bufferMins > 0 ? 1 : 0;
   const errors: string[] = [];
 
+  if (isSlotPast(params.date, params.startHour, params.nowMs ?? Date.now())) {
+    errors.push(
+      `Cannot reserve a past time slot (${params.date} at ${String(
+        params.startHour
+      ).padStart(2, "0")}:00 is already closed).`
+    );
+  }
+
   if (!params.resourceId) {
     errors.push("Physical resource selection is required.");
+  } else if (
+    pkg.allowedResourceIds &&
+    pkg.allowedResourceIds.length > 0 &&
+    !pkg.allowedResourceIds.includes(params.resourceId)
+  ) {
+    errors.push(
+      `${pkg.name} is restricted to its designated physical resource.`
+    );
   }
 
   if (pkg.requiredTherapists >= 1 && params.therapistIds.length < 1) {
@@ -197,7 +347,8 @@ export function validateSlotReservation(params: {
         params.date,
         h,
         params.resources,
-        params.bookings
+        params.bookings,
+        params.nowMs ?? Date.now()
       );
       if (occ.state !== "open") {
         errors.push(

@@ -1,17 +1,15 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { Calendar } from "lucide-react";
 import {
   AMENITY_HOURS,
-  canActorTransition,
-  getAmenityStatusBadgeClasses,
+  AMENITY_PACKAGES,
   getSlotOccupancy,
 } from "../lib/slot-engine";
 import type {
   AmenityBooking,
-  AmenityBookingStatus,
   AmenityResource,
-  AmenityRole,
   ResourceCategory,
 } from "../types";
 
@@ -21,8 +19,6 @@ interface AvailabilityGridProps {
   statusFilter: string;
   resources: AmenityResource[];
   bookings: AmenityBooking[];
-  activeRole: AmenityRole;
-  mutatingId: string | null;
   selectedSlot?: {
     entityId: string;
     category: ResourceCategory;
@@ -37,10 +33,35 @@ interface AvailabilityGridProps {
     category: ResourceCategory,
     hour: number
   ) => void;
-  onAdvanceStatus: (
-    booking: AmenityBooking,
-    targetState: AmenityBookingStatus
-  ) => void;
+}
+
+function getManilaNowSeconds(nowMs: number, dateStr: string): number | null {
+  if (!nowMs || !dateStr) return null;
+  const manila = new Date(nowMs + 8 * 60 * 60 * 1000);
+  const todayManila = manila.toISOString().split("T")[0];
+  if (todayManila !== dateStr) return null;
+  return (
+    manila.getUTCHours() * 3600 +
+    manila.getUTCMinutes() * 60 +
+    manila.getUTCSeconds()
+  );
+}
+
+function formatCountdown(secsLeft: number): string {
+  const safe = Math.max(0, Math.floor(secsLeft));
+  const hrs = Math.floor(safe / 3600);
+  const mins = Math.floor((safe % 3600) / 60);
+  const secs = safe % 60;
+  if (hrs > 0) {
+    return `${hrs}:${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+  }
+  return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+}
+
+function formatHourMinutes(totalMins: number): string {
+  const h = Math.floor(totalMins / 60) % 24;
+  const m = totalMins % 60;
+  return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
 }
 
 export function AvailabilityGrid({
@@ -49,25 +70,29 @@ export function AvailabilityGrid({
   statusFilter,
   resources,
   bookings,
-  activeRole,
-  mutatingId,
   selectedSlot,
   onDateFilterChange,
   onCategoryFilterChange,
   onStatusFilterChange,
   onFocusQuickBooking,
   onSelectOpenSlot,
-  onAdvanceStatus,
 }: AvailabilityGridProps) {
+  const [nowMs, setNowMs] = useState(0);
+
+  useEffect(() => {
+    const init = setTimeout(() => setNowMs(Date.now()), 0);
+    const timer = setInterval(() => setNowMs(Date.now()), 1000);
+    return () => {
+      clearTimeout(init);
+      clearInterval(timer);
+    };
+  }, []);
+
+  const manilaNowSecs = getManilaNowSeconds(nowMs, dateFilter);
+
   const filteredResources = resources.filter(
     (r) => categoryFilter === "ALL" || r.category === categoryFilter
   );
-
-  const visibleBookings = bookings.filter((b) => {
-    if (dateFilter && b.date !== dateFilter) return false;
-    if (statusFilter !== "ALL" && b.status !== statusFilter) return false;
-    return true;
-  });
 
   return (
     <div className="space-y-5">
@@ -95,7 +120,7 @@ export function AvailabilityGrid({
             </span>
             <span className="flex items-center gap-1.5 text-muted-foreground">
               <span className="w-2.5 h-2.5 rounded-sm bg-muted border border-border" />{" "}
-              Off Shift / Inactive
+              Off Shift / Past
             </span>
           </div>
         </div>
@@ -167,14 +192,14 @@ export function AvailabilityGrid({
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse min-w-[780px]">
+          <table className="w-full table-fixed text-left border-collapse min-w-[1040px]">
             <thead>
               <tr className="border-b border-border bg-muted/60 text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
-                <th className="py-3 px-4 w-52 sticky left-0 bg-muted/95 z-10 border-r border-border">
+                <th className="py-3.5 px-4 w-[240px] sticky left-0 bg-muted/95 z-10 border-r border-border">
                   Resource / Therapist
                 </th>
                 {AMENITY_HOURS.map((h) => (
-                  <th key={h} className="py-3 px-2 text-center">
+                  <th key={h} className="py-3.5 px-2 text-center">
                     {String(h).padStart(2, "0")}:00
                   </th>
                 ))}
@@ -196,8 +221,8 @@ export function AvailabilityGrid({
                     key={res.id}
                     className="hover:bg-muted/30 transition"
                   >
-                    <td className="py-2.5 px-4 sticky left-0 bg-card z-10 border-r border-border">
-                      <div className="font-bold text-foreground text-xs flex items-center gap-1.5">
+                    <td className="py-3.5 px-4 sticky left-0 bg-card z-10 border-r border-border">
+                      <div className="font-bold text-foreground text-sm leading-snug flex items-center gap-1.5">
                         <span>{res.name}</span>
                         {!res.active ? (
                           <span className="px-1.5 py-0.5 bg-red-100 dark:bg-red-950/60 text-red-700 dark:text-red-300 rounded text-[9px]">
@@ -205,7 +230,7 @@ export function AvailabilityGrid({
                           </span>
                         ) : null}
                       </div>
-                      <div className="text-[11px] text-muted-foreground">
+                      <div className="text-xs text-muted-foreground mt-0.5">
                         {res.category} • Cap: {res.capacity}
                       </div>
                     </td>
@@ -216,7 +241,8 @@ export function AvailabilityGrid({
                         dateFilter,
                         h,
                         resources,
-                        bookings
+                        bookings,
+                        nowMs || undefined
                       );
 
                       if (
@@ -225,8 +251,8 @@ export function AvailabilityGrid({
                         occ.booking?.status !== statusFilter
                       ) {
                         return (
-                          <td key={h} className="p-1.5 text-center">
-                            <div className="h-10 rounded-lg bg-muted/30 border border-border/50 opacity-40" />
+                          <td key={h} className="p-2 text-center">
+                            <div className="h-11 rounded-lg bg-muted/30 border border-border/50 opacity-40" />
                           </td>
                         );
                       }
@@ -236,7 +262,7 @@ export function AvailabilityGrid({
                           selectedSlot?.entityId === res.id &&
                           selectedSlot?.hour === h;
                         return (
-                          <td key={h} className="p-1.5 text-center">
+                          <td key={h} className="p-2 text-center">
                             <button
                               type="button"
                               aria-pressed={isSelected}
@@ -244,7 +270,7 @@ export function AvailabilityGrid({
                                 onSelectOpenSlot(res.id, res.category, h)
                               }
                               title={occ.label}
-                              className={`w-full h-10 rounded-lg border font-semibold text-[11px] transition flex items-center justify-center cursor-pointer ${
+                              className={`w-full h-11 rounded-lg border font-semibold text-xs transition flex items-center justify-center cursor-pointer ${
                                 isSelected
                                   ? "bg-emerald-600 hover:bg-emerald-700 border-emerald-700 text-white shadow-xs ring-2 ring-emerald-500/30"
                                   : "bg-emerald-50/80 dark:bg-emerald-950/40 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300"
@@ -258,10 +284,10 @@ export function AvailabilityGrid({
 
                       if (occ.state === "booked" && occ.booking) {
                         return (
-                          <td key={h} className="p-1.5 text-center">
+                          <td key={h} className="p-2 text-center">
                             <div
                               title={occ.label}
-                              className="w-full h-10 rounded-lg bg-[#1a68ff] text-white px-1.5 flex flex-col items-center justify-center leading-tight cursor-not-allowed shadow-2xs"
+                              className="w-full h-11 rounded-lg bg-[#1a68ff] text-white px-2 flex flex-col items-center justify-center leading-tight cursor-not-allowed shadow-2xs"
                             >
                               <span className="text-[10px] font-bold truncate w-full">
                                 {occ.booking.status}
@@ -275,25 +301,64 @@ export function AvailabilityGrid({
                       }
 
                       if (occ.state === "buffer") {
+                        const b = occ.booking;
+                        const durationMins = b
+                          ? (AMENITY_PACKAGES.find(
+                              (p) => p.id === b.packageId
+                            )?.durationMins ?? 60)
+                          : 60;
+                        const sessionEndMins = b
+                          ? b.startHour * 60 + durationMins
+                          : h * 60;
+                        const bufferEndMins = b
+                          ? sessionEndMins + b.bufferMins
+                          : (h + 1) * 60;
+                        const freeLabel = formatHourMinutes(bufferEndMins);
+                        const secsLeft =
+                          b &&
+                          manilaNowSecs !== null &&
+                          manilaNowSecs >= b.startHour * 3600 &&
+                          manilaNowSecs < bufferEndMins * 60
+                            ? bufferEndMins * 60 - manilaNowSecs
+                            : null;
                         return (
-                          <td key={h} className="p-1.5 text-center">
+                          <td key={h} className="p-2 text-center">
                             <div
-                              title={occ.label}
-                              className="w-full h-10 rounded-lg bg-amber-50 dark:bg-amber-950/50 border border-amber-300 dark:border-amber-700 text-amber-800 dark:text-amber-300 px-1 flex items-center justify-center text-[10px] font-semibold cursor-not-allowed"
+                              title={
+                                b
+                                  ? `${occ.label} • Available again at ${freeLabel}`
+                                  : occ.label
+                              }
+                              className="w-full h-11 rounded-lg bg-amber-50 dark:bg-amber-950/50 border border-amber-300 dark:border-amber-700 text-amber-800 dark:text-amber-300 px-1.5 flex flex-col items-center justify-center leading-tight cursor-not-allowed"
                             >
-                              Buffer
+                              <span className="text-[10px] font-bold tabular-nums">
+                                {secsLeft !== null
+                                  ? `Buffer • ${formatCountdown(secsLeft)}`
+                                  : "Buffer"}
+                              </span>
+                              <span className="text-[9px] font-medium tabular-nums opacity-90 truncate w-full">
+                                Free {freeLabel}
+                              </span>
                             </div>
                           </td>
                         );
                       }
 
                       return (
-                        <td key={h} className="p-1.5 text-center">
+                        <td key={h} className="p-2 text-center">
                           <div
                             title={occ.label}
-                            className="w-full h-10 rounded-lg bg-muted border border-border text-muted-foreground flex items-center justify-center text-[10px] font-medium cursor-not-allowed"
+                            className={`w-full h-11 rounded-lg border flex items-center justify-center text-[10px] font-medium cursor-not-allowed ${
+                              occ.state === "past"
+                                ? "bg-muted/40 border-border/70 text-muted-foreground/75"
+                                : "bg-muted border-border text-muted-foreground"
+                            }`}
                           >
-                            {occ.state === "offshift" ? "Off Shift" : "Inactive"}
+                            {occ.state === "offshift"
+                              ? "Off Shift"
+                              : occ.state === "past"
+                                ? "Closed"
+                                : "Inactive"}
                           </div>
                         </td>
                       );
@@ -303,157 +368,6 @@ export function AvailabilityGrid({
               )}
             </tbody>
           </table>
-        </div>
-      </div>
-
-      {/* Active Slot Reservations & Lifecycle Execution */}
-      <div className="bg-card text-card-foreground rounded-2xl border border-border shadow-xs p-5">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-border">
-          <div>
-            <h3 className="text-sm font-bold text-foreground">
-              Active Slot Reservations &amp; Lifecycle Execution
-            </h3>
-            <p className="text-xs text-muted-foreground">
-              Enforces valid state transitions: Reserved → Checked In → In Session
-              → Completed (Auto-posts to guest folio)
-            </p>
-          </div>
-          <span className="text-[11px] font-semibold px-2.5 py-1 rounded-full whitespace-nowrap shrink-0 bg-blue-50 dark:bg-blue-950/60 text-[#1a68ff] dark:text-blue-300">
-            Atomic Slot Locking Active
-          </span>
-        </div>
-
-        <div className="divide-y divide-border mt-2">
-          {visibleBookings.length === 0 ? (
-            <div className="py-8 text-center text-xs text-muted-foreground">
-              No amenity reservations match your active filters.
-            </div>
-          ) : (
-            visibleBookings.map((b) => {
-              const resObj = resources.find((r) => r.id === b.resourceId);
-              const therapistNames = (b.therapistIds || [])
-                .map((tid) =>
-                  resources
-                    .find((r) => r.id === tid)
-                    ?.name.replace("Therapist: ", "")
-                )
-                .filter(Boolean)
-                .join(", ");
-              const isBusy = mutatingId === b.id;
-
-              return (
-                <div
-                  key={b.id}
-                  className="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-                >
-                  <div className="space-y-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-mono text-xs font-bold text-foreground">
-                        {b.id}
-                      </span>
-                      <span
-                        className={`px-2.5 py-0.5 rounded-full whitespace-nowrap shrink-0 text-[11px] font-semibold border ${getAmenityStatusBadgeClasses(
-                          b.status
-                        )}`}
-                      >
-                        {b.status}
-                      </span>
-                      <span className="text-xs font-semibold text-foreground">
-                        {b.guest}
-                      </span>
-                    </div>
-                    <div className="text-xs text-muted-foreground">
-                      <span className="font-medium text-foreground/90">
-                        {b.serviceName}
-                      </span>{" "}
-                      • {resObj ? resObj.name : b.resourceId}
-                      {therapistNames ? (
-                        <>
-                          {" "}
-                          • Staff:{" "}
-                          <span className="text-foreground/90 font-medium">
-                            {therapistNames}
-                          </span>
-                        </>
-                      ) : null}{" "}
-                      • {String(b.startHour).padStart(2, "0")}:00 (+
-                      {b.bufferMins}m buffer)
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-3 self-end sm:self-center">
-                    <span className="text-xs font-bold text-foreground">
-                      ₱{b.price.toLocaleString()}
-                    </span>
-
-                    <div className="flex items-center gap-1.5">
-                      {b.status === "Reserved" ? (
-                        <>
-                          <button
-                            type="button"
-                            disabled={
-                              isBusy ||
-                              !canActorTransition(activeRole, "Checked In")
-                            }
-                            onClick={() => onAdvanceStatus(b, "Checked In")}
-                            className="px-2.5 py-1 rounded-lg bg-[#1a68ff] hover:bg-[#1557d6] text-white text-[11px] font-semibold transition disabled:opacity-50"
-                          >
-                            Check In
-                          </button>
-                          <button
-                            type="button"
-                            disabled={isBusy}
-                            onClick={() => onAdvanceStatus(b, "Cancelled")}
-                            className="px-2.5 py-1 rounded-lg border border-border hover:bg-red-50 dark:hover:bg-red-950/50 hover:text-red-600 dark:hover:text-red-400 text-muted-foreground text-[11px] font-semibold transition disabled:opacity-50"
-                          >
-                            Cancel
-                          </button>
-                        </>
-                      ) : b.status === "Checked In" ? (
-                        <>
-                          <button
-                            type="button"
-                            disabled={
-                              isBusy ||
-                              !canActorTransition(activeRole, "In Session")
-                            }
-                            onClick={() => onAdvanceStatus(b, "In Session")}
-                            className="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-semibold transition disabled:opacity-50"
-                          >
-                            Start Session
-                          </button>
-                          <button
-                            type="button"
-                            disabled={isBusy}
-                            onClick={() => onAdvanceStatus(b, "No-Show")}
-                            className="px-2.5 py-1 rounded-lg border border-border hover:bg-amber-50 dark:hover:bg-amber-950/50 hover:text-amber-700 dark:hover:text-amber-300 text-muted-foreground text-[11px] font-semibold transition disabled:opacity-50"
-                          >
-                            No-Show
-                          </button>
-                        </>
-                      ) : b.status === "In Session" ? (
-                        <button
-                          type="button"
-                          disabled={
-                            isBusy ||
-                            !canActorTransition(activeRole, "Completed")
-                          }
-                          onClick={() => onAdvanceStatus(b, "Completed")}
-                          className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold transition disabled:opacity-50"
-                        >
-                          Complete &amp; Post Folio
-                        </button>
-                      ) : (
-                        <span className="text-[11px] text-muted-foreground italic">
-                          Closed State
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              );
-            })
-          )}
         </div>
       </div>
     </div>

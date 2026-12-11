@@ -1,9 +1,12 @@
 "use client";
 
-import type { RefObject } from "react";
+import { useEffect, useState, type RefObject } from "react";
+import { X } from "lucide-react";
 import {
   AMENITY_HOURS,
   AMENITY_PACKAGES,
+  getPackagesForResource,
+  getResourcesForPackage,
   validateSlotReservation,
 } from "../lib/slot-engine";
 import type {
@@ -32,6 +35,7 @@ interface QuickReservationPanelProps {
   therapist1Id: string;
   therapist2Id: string;
   submitting: boolean;
+  onClose: () => void;
   onBillingModeChange: (mode: GuestBillingMode) => void;
   onReservationSelect: (resId: string) => void;
   onGuestTextChange: (val: string) => void;
@@ -48,7 +52,7 @@ interface QuickReservationPanelProps {
 export function QuickReservationPanel({
   guestInputRef,
   dateFilter,
-  categoryFilter,
+  categoryFilter: _categoryFilter,
   isResourceLocked,
   resources,
   bookings,
@@ -63,6 +67,7 @@ export function QuickReservationPanel({
   therapist1Id,
   therapist2Id,
   submitting,
+  onClose,
   onBillingModeChange,
   onReservationSelect,
   onGuestTextChange,
@@ -77,14 +82,12 @@ export function QuickReservationPanel({
 }: QuickReservationPanelProps) {
   const pkg =
     AMENITY_PACKAGES.find((p) => p.id === packageId) || AMENITY_PACKAGES[0];
-  const physicalRooms = resources.filter(
-    (r) =>
-      r.category !== "Therapist" &&
-      r.active &&
-      (categoryFilter === "ALL" ||
-        categoryFilter === "Therapist" ||
-        r.category === categoryFilter)
-  );
+  const availablePackages = isResourceLocked
+    ? getPackagesForResource(resourceId)
+    : AMENITY_PACKAGES;
+  const physicalRooms = getResourcesForPackage(pkg, resources);
+  const canSwitchRoom = physicalRooms.length > 1;
+  const effectiveResourceLocked = isResourceLocked || !canSwitchRoom;
   const therapists = resources.filter(
     (r) => r.category === "Therapist" && r.active
   );
@@ -97,6 +100,17 @@ export function QuickReservationPanel({
     selectedTherapists.push(therapist2Id);
   }
 
+  const [nowMs, setNowMs] = useState(0);
+
+  useEffect(() => {
+    const init = setTimeout(() => setNowMs(Date.now()), 0);
+    const timer = setInterval(() => setNowMs(Date.now()), 15000);
+    return () => {
+      clearTimeout(init);
+      clearInterval(timer);
+    };
+  }, []);
+
   const validHours = AMENITY_HOURS.filter(
     (h) =>
       validateSlotReservation({
@@ -107,6 +121,7 @@ export function QuickReservationPanel({
         therapistIds: selectedTherapists,
         resources,
         bookings,
+        nowMs: nowMs || undefined,
       }).valid
   );
 
@@ -118,6 +133,7 @@ export function QuickReservationPanel({
     therapistIds: selectedTherapists,
     resources,
     bookings,
+    nowMs: nowMs || undefined,
   });
 
   const resObj = resources.find((r) => r.id === resourceId);
@@ -133,14 +149,38 @@ export function QuickReservationPanel({
 
   const isTherapistRole = activeRole === "Therapist";
 
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [onClose]);
+
   return (
-    <div className="bg-card text-card-foreground rounded-2xl border border-border shadow-xs p-6 sticky top-20 space-y-5">
-      <div className="flex items-center gap-2 pb-3 border-b border-border">
-        <span className="text-muted-foreground font-bold text-sm">→</span>
-        <h2 className="text-base font-bold text-foreground">
-          Quick Slot Reservation
-        </h2>
-      </div>
+    <div
+      className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <div className="bg-card text-card-foreground rounded-2xl border border-border shadow-xl max-w-lg w-full p-6 space-y-5 max-h-[90vh] overflow-y-auto">
+        <div className="flex items-center justify-between gap-2 pb-3 border-b border-border">
+          <div className="flex items-center gap-2">
+            <span className="text-muted-foreground font-bold text-sm">→</span>
+            <h2 className="text-base font-bold text-foreground">
+              Quick Slot Reservation
+            </h2>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close reservation modal"
+            className="p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition cursor-pointer"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
 
       <form onSubmit={onSubmit} className="space-y-3.5">
         <div className="grid grid-cols-2 gap-2 bg-muted p-1 rounded-xl">
@@ -209,7 +249,7 @@ export function QuickReservationPanel({
             onChange={(e) => onPackageChange(e.target.value)}
             className="w-full rounded-lg border border-border bg-background px-3 py-2 text-xs font-medium text-foreground focus:outline-none focus:border-[#1a68ff] dark:[&>option]:bg-card dark:[&>option]:text-foreground"
           >
-            {AMENITY_PACKAGES.map((p) => (
+            {availablePackages.map((p) => (
               <option key={p.id} value={p.id}>
                 {p.name}
                 {p.requiredTherapists === 2 ? " [2 Therapists]" : ""} (
@@ -226,7 +266,7 @@ export function QuickReservationPanel({
               <label className="block text-xs font-semibold text-foreground">
                 Physical Resource <span className="text-red-500">*</span>
               </label>
-              {isResourceLocked ? (
+              {isResourceLocked && canSwitchRoom ? (
                 <button
                   type="button"
                   onClick={onUnlockResource}
@@ -236,14 +276,14 @@ export function QuickReservationPanel({
                 </button>
               ) : null}
             </div>
-            {isResourceLocked ? (
+            {effectiveResourceLocked ? (
               <div
                 aria-readonly="true"
                 className="w-full rounded-lg border border-border bg-muted/60 px-3 py-2 text-xs font-semibold text-foreground flex items-center justify-between gap-2"
               >
                 <span>{resObj?.name || resourceId}</span>
                 <span className="text-[10px] font-medium text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 px-1.5 py-0.5 rounded shrink-0">
-                  Matrix Locked
+                  {isResourceLocked ? "Matrix Locked" : "Designated Area"}
                 </span>
               </div>
             ) : (
@@ -378,8 +418,12 @@ export function QuickReservationPanel({
         <div className="space-y-2 pt-1">
           <button
             type="submit"
-            disabled={submitting || isTherapistRole}
-            className="w-full bg-slate-950 hover:bg-slate-800 dark:bg-[#1a68ff] dark:hover:bg-[#1557d6] text-white font-semibold text-xs py-3 px-4 rounded-xl shadow-xs transition flex items-center justify-center gap-2 disabled:opacity-50"
+            disabled={submitting || isTherapistRole || !validation.valid}
+            className={`w-full font-semibold text-xs py-3 px-4 rounded-xl shadow-xs transition flex items-center justify-center gap-2 cursor-pointer disabled:cursor-not-allowed ${
+              validation.valid && !isTherapistRole
+                ? "bg-emerald-600 hover:bg-emerald-700 text-white"
+                : "bg-muted text-muted-foreground border border-border opacity-60"
+            }`}
           >
             <span>
               {submitting ? "Locking Slot..." : "Confirm & Lock Slot"}
@@ -389,7 +433,7 @@ export function QuickReservationPanel({
           <button
             type="button"
             onClick={onReset}
-            className="w-full bg-card hover:bg-muted text-foreground font-semibold text-xs py-2.5 px-4 rounded-xl border border-border transition flex items-center justify-center gap-1.5"
+            className="w-full bg-card hover:bg-muted text-foreground font-semibold text-xs py-2.5 px-4 rounded-xl border border-border transition flex items-center justify-center gap-1.5 cursor-pointer"
           >
             <span>↺ Clear Selection</span>
           </button>
@@ -400,6 +444,7 @@ export function QuickReservationPanel({
           automated guest folio billing.
         </p>
       </form>
+      </div>
     </div>
   );
 }

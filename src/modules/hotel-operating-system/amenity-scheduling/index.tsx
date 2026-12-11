@@ -4,11 +4,13 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   AlertCircle,
   Calendar,
+  CheckSquare,
   List,
   Loader2,
   Sparkles,
 } from "lucide-react";
 import { toast } from "sonner";
+import { AmenityCheckinBoard } from "./components/amenity-checkin-tab";
 import { AvailabilityGrid } from "./components/availability-grid";
 import { CatalogLedgerTab } from "./components/catalog-ledger-tab";
 import { OverrideModal } from "./components/override-modal";
@@ -17,6 +19,8 @@ import {
   AMENITY_PACKAGES,
   canActorManageCatalog,
   canActorTransition,
+  getPackagesForResource,
+  getResourcesForPackage,
   validateSlotReservation,
 } from "./lib/slot-engine";
 import type {
@@ -28,7 +32,7 @@ import type {
   ResourceCategory,
 } from "./types";
 
-type SubView = "grid" | "catalog";
+type SubView = "grid" | "checkin" | "catalog";
 
 export default function AmenitySchedulingModule() {
   const [data, setData] = useState<AmenitySchedulingPayload | null>(null);
@@ -58,6 +62,7 @@ export default function AmenitySchedulingModule() {
   const [therapist1Id, setTherapist1Id] = useState("STF-TH-01");
   const [therapist2Id, setTherapist2Id] = useState("STF-TH-02");
   const [submitting, setSubmitting] = useState(false);
+  const [bookingModalOpen, setBookingModalOpen] = useState(false);
 
   const [mutatingId, setMutatingId] = useState<string | null>(null);
   const [togglingId, setTogglingId] = useState<string | null>(null);
@@ -160,11 +165,12 @@ export default function AmenitySchedulingModule() {
     setPackageId(nextPkgId);
     const pkg = AMENITY_PACKAGES.find((p) => p.id === nextPkgId);
     if (pkg && data) {
-      const matchingRoom = data.resources.find(
-        (r) => r.category === pkg.resourceCategory && r.active
-      );
-      if (matchingRoom) {
-        setResourceId(matchingRoom.id);
+      const matchingRooms = getResourcesForPackage(pkg, data.resources);
+      if (
+        matchingRooms.length > 0 &&
+        !matchingRooms.some((r) => r.id === resourceId)
+      ) {
+        setResourceId(matchingRooms[0].id);
       }
     }
   };
@@ -196,13 +202,12 @@ export default function AmenitySchedulingModule() {
       setTherapist1Id(entityId);
     } else {
       setResourceId(entityId);
+      const validPkgs = getPackagesForResource(entityId);
+      if (validPkgs.length > 0 && !validPkgs.some((p) => p.id === packageId)) {
+        setPackageId(validPkgs[0].id);
+      }
     }
-    toast.info(
-      `Pre-filled ${String(hour).padStart(
-        2,
-        "0"
-      )}:00 slot in Quick Reservation panel.`
-    );
+    setBookingModalOpen(true);
   };
 
   const handleResetForm = () => {
@@ -284,6 +289,7 @@ export default function AmenitySchedulingModule() {
         `Confirmed ${json.data.id}: Locked room, staff & ${json.data.bufferMins}m buffer.`
       );
       setSelectedSlot(null);
+      setBookingModalOpen(false);
       await fetchAmenityData(false);
     } catch {
       toast.error("Network error creating slot reservation.");
@@ -475,7 +481,7 @@ export default function AmenitySchedulingModule() {
           <button
             type="button"
             onClick={() => setSubView("grid")}
-            className={`px-3.5 py-1.5 rounded-lg text-xs transition flex items-center gap-1.5 ${
+            className={`px-3.5 py-1.5 rounded-lg text-xs transition flex items-center gap-1.5 cursor-pointer ${
               subView === "grid"
                 ? "font-semibold bg-card text-foreground shadow-2xs"
                 : "font-medium text-muted-foreground hover:text-foreground"
@@ -490,8 +496,24 @@ export default function AmenitySchedulingModule() {
           </button>
           <button
             type="button"
+            onClick={() => setSubView("checkin")}
+            className={`px-3.5 py-1.5 rounded-lg text-xs transition flex items-center gap-1.5 cursor-pointer ${
+              subView === "checkin"
+                ? "font-semibold bg-card text-foreground shadow-2xs"
+                : "font-medium text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            <CheckSquare
+              className={`w-3.5 h-3.5 ${
+                subView === "checkin" ? "text-[#1a68ff] dark:text-blue-400" : ""
+              }`}
+            />
+            Amenity Check-In / Out ({data.bookings.length})
+          </button>
+          <button
+            type="button"
             onClick={() => setSubView("catalog")}
-            className={`px-3.5 py-1.5 rounded-lg text-xs transition flex items-center gap-1.5 ${
+            className={`px-3.5 py-1.5 rounded-lg text-xs transition flex items-center gap-1.5 cursor-pointer ${
               subView === "catalog"
                 ? "font-semibold bg-card text-foreground shadow-2xs"
                 : "font-medium text-muted-foreground hover:text-foreground"
@@ -507,77 +529,78 @@ export default function AmenitySchedulingModule() {
         </div>
       </div>
 
-      {/* Two-Column Workspace */}
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
-        <div className="xl:col-span-8 space-y-5">
-          {subView === "grid" ? (
-            <AvailabilityGrid
-              dateFilter={activeDate}
-              categoryFilter={categoryFilter}
-              statusFilter={statusFilter}
-              resources={data.resources}
-              bookings={data.bookings}
-              activeRole={activeRole}
-              mutatingId={mutatingId}
-              selectedSlot={selectedSlot}
-              onDateFilterChange={setDateFilter}
-              onCategoryFilterChange={handleCategoryFilterChange}
-              onStatusFilterChange={setStatusFilter}
-              onFocusQuickBooking={() => {
-                guestInputRef.current?.focus();
-                toast.info(
-                  "Configure guest, package, and slot in the Quick Reservation panel on the right."
-                );
-              }}
-              onSelectOpenSlot={handleSelectOpenSlot}
-              onAdvanceStatus={handleAdvanceStatus}
-            />
-          ) : (
-            <CatalogLedgerTab
-              resources={data.resources}
-              folioPostings={data.folioPostings}
-              activeRole={activeRole}
-              togglingId={togglingId}
-              onToggleResource={(id) => void handleToggleResource(id)}
-            />
-          )}
-        </div>
-
-        <div className="xl:col-span-4">
-          <QuickReservationPanel
-            guestInputRef={guestInputRef}
+      {/* Full-Width Workspace */}
+      <div className="space-y-5">
+        {subView === "grid" ? (
+          <AvailabilityGrid
             dateFilter={activeDate}
             categoryFilter={categoryFilter}
-            isResourceLocked={
-              Boolean(selectedSlot) && selectedSlot?.category !== "Therapist"
-            }
+            statusFilter={statusFilter}
             resources={data.resources}
             bookings={data.bookings}
-            reservations={data.reservations}
-            activeRole={activeRole}
-            billingMode={billingMode}
-            selectedReservationId={selectedReservationId}
-            guestText={guestText}
-            packageId={packageId}
-            resourceId={resourceId}
-            startHour={startHour}
-            therapist1Id={therapist1Id}
-            therapist2Id={therapist2Id}
-            submitting={submitting}
-            onBillingModeChange={handleBillingModeChange}
-            onReservationSelect={handleReservationSelect}
-            onGuestTextChange={setGuestText}
-            onPackageChange={handlePackageChange}
-            onResourceChange={setResourceId}
-            onUnlockResource={() => setSelectedSlot(null)}
-            onStartHourChange={setStartHour}
-            onTherapist1Change={setTherapist1Id}
-            onTherapist2Change={setTherapist2Id}
-            onReset={handleResetForm}
-            onSubmit={handleSubmitBooking}
+            selectedSlot={selectedSlot}
+            onDateFilterChange={setDateFilter}
+            onCategoryFilterChange={handleCategoryFilterChange}
+            onStatusFilterChange={setStatusFilter}
+            onFocusQuickBooking={() => setBookingModalOpen(true)}
+            onSelectOpenSlot={handleSelectOpenSlot}
           />
-        </div>
+        ) : subView === "checkin" ? (
+          <AmenityCheckinBoard
+            bookings={data.bookings}
+            resources={data.resources}
+            activeRole={activeRole}
+            mutatingId={mutatingId}
+            dateFilter={activeDate}
+            statusFilter={statusFilter}
+            onAdvanceStatus={handleAdvanceStatus}
+          />
+        ) : (
+          <CatalogLedgerTab
+            resources={data.resources}
+            folioPostings={data.folioPostings}
+            activeRole={activeRole}
+            togglingId={togglingId}
+            onToggleResource={(id) => void handleToggleResource(id)}
+          />
+        )}
       </div>
+
+      {bookingModalOpen ? (
+        <QuickReservationPanel
+          guestInputRef={guestInputRef}
+          dateFilter={activeDate}
+          categoryFilter={categoryFilter}
+          isResourceLocked={
+            Boolean(selectedSlot) && selectedSlot?.category !== "Therapist"
+          }
+          resources={data.resources}
+          bookings={data.bookings}
+          reservations={data.reservations}
+          activeRole={activeRole}
+          billingMode={billingMode}
+          selectedReservationId={selectedReservationId}
+          guestText={guestText}
+          packageId={packageId}
+          resourceId={resourceId}
+          startHour={startHour}
+          therapist1Id={therapist1Id}
+          therapist2Id={therapist2Id}
+          submitting={submitting}
+          onClose={() => setBookingModalOpen(false)}
+          onBillingModeChange={handleBillingModeChange}
+          onReservationSelect={handleReservationSelect}
+          onGuestTextChange={setGuestText}
+          onPackageChange={handlePackageChange}
+          onResourceChange={setResourceId}
+          onUnlockResource={() => setSelectedSlot(null)}
+          onStartHourChange={setStartHour}
+          onTherapist1Change={setTherapist1Id}
+          onTherapist2Change={setTherapist2Id}
+          onReset={handleResetForm}
+          onSubmit={handleSubmitBooking}
+        />
+      ) : null}
 
       {overrideTarget ? (
         <OverrideModal

@@ -33,6 +33,7 @@ export interface AmenityPackage {
   durationMins: number;
   bufferMins: number;
   resourceCategory: Exclude<ResourceCategory, "Therapist">;
+  allowedResourceIds?: string[];
   requiredTherapists: 0 | 1 | 2;
 }
 
