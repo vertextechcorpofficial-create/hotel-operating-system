@@ -1,5 +1,7 @@
 import { cookies } from "next/headers";
+import Link from "next/link";
 import { NavUser } from "@/components/shared/app-sidebar/nav-user";
+import { Button } from "@/components/ui/button";
 import {
     Breadcrumb,
     BreadcrumbItem,
@@ -35,12 +37,17 @@ export default async function Page() {
                         </BreadcrumbList>
                     </Breadcrumb>
                 </div>
-                <div className="max-w-[48vw] shrink-0 overflow-hidden sm:max-w-none">
-                    <NavUser user={user} />
+                <div className="flex shrink-0 items-center gap-2">
+                    <Button asChild size="sm" variant="outline">
+                        <Link href="/hos/room-management">Rooms</Link>
+                    </Button>
+                    <div className="max-w-[36vw] overflow-hidden sm:max-w-none">
+                        <NavUser user={user} />
+                    </div>
                 </div>
             </header>
             <main className="min-h-0 min-w-0 flex-1 overflow-hidden">
-                <RfidAccessControlModule />
+                <RfidAccessControlModule view="rfid" />
             </main>
         </div>
     );

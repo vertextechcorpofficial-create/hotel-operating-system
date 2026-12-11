@@ -481,4 +481,17 @@ window.addEventListener('hashchange',()=>{render();if($('panel').open&&selected)
 render();tick();setInterval(tick,1000);
 
 </script>
-</body></html>
+<script>/* Room Management and RFID are two HOS pages showing their own part of this screen */
+(()=>{
+  const view=new URLSearchParams(location.search).get('view');
+  if(!view)return;
+  const style=document.createElement('style');
+  style.textContent=view==='rooms'?'aside{display:none}':'aside a[href="#rooms"]{display:none}';
+  document.head.appendChild(style);
+  addEventListener('hashchange',()=>{
+    const onRooms=location.hash==='#rooms';
+    if(view==='rooms'&&!onRooms)parent.location.assign('/hos/room-management/rfid');
+    if(view==='rfid'&&onRooms)parent.location.assign('/hos/room-management');
+  });
+})();
+</script></body></html>
