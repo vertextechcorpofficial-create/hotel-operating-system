@@ -220,9 +220,20 @@ export function CheckInDialog({ open, onOpenChange, arrival, onSuccess }: CheckI
                                     type="number"
                                     placeholder="1000.00"
                                     min="0"
+                                    max="200000"
                                     step="0.01"
                                     value={depositAmount}
-                                    onChange={(e) => setDepositAmount(e.target.value)}
+                                    onChange={(e) => {
+                                        const val = e.target.value;
+                                        if (val === "") {
+                                            setDepositAmount("");
+                                            return;
+                                        }
+                                        const num = Number(val);
+                                        if (Number.isFinite(num) && val.replace(".", "").length <= 8) {
+                                            setDepositAmount(num > 200000 ? "200000" : val);
+                                        }
+                                    }}
                                     className="h-9 font-medium"
                                 />
                             </div>

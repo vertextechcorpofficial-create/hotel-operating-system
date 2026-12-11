@@ -23,7 +23,7 @@ async function requireStaffUserId(): Promise<number | null> {
 const checkInSchema = z.object({
     reservationId: z.coerce.number().int().positive(),
     roomId: z.coerce.number().int().positive(),
-    depositAmount: z.coerce.number().finite().positive().max(10_000_000),
+    depositAmount: z.coerce.number().finite().positive().max(200_000, "Deposit cannot exceed ₱200,000."),
     depositMethod: z.string().trim().min(1).max(80),
 });
 

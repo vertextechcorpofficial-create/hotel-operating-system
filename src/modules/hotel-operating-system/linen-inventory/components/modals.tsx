@@ -702,11 +702,13 @@ export function StockAuditModal({
               <input
                 type="number"
                 min={0}
+                max={10000}
                 required
                 value={clean}
-                onChange={(e) =>
-                  setClean(e.target.value === "" ? "" : Number(e.target.value))
-                }
+                onChange={(e) => {
+                  const raw = e.target.value.replace(/\D/g, "").slice(0, 5);
+                  setClean(raw === "" ? "" : Math.min(10000, Number(raw)));
+                }}
                 className="w-full rounded-lg border border-border bg-background text-foreground px-3 py-2 focus:outline-none focus:border-[#1a68ff]"
               />
             </div>
@@ -718,10 +720,12 @@ export function StockAuditModal({
                 <input
                   type="number"
                   min={0}
+                  max={10000}
                   value={soiled}
-                  onChange={(e) =>
-                    setSoiled(e.target.value === "" ? "" : Number(e.target.value))
-                  }
+                  onChange={(e) => {
+                    const raw = e.target.value.replace(/\D/g, "").slice(0, 5);
+                    setSoiled(raw === "" ? "" : Math.min(10000, Number(raw)));
+                  }}
                   className="w-full rounded-lg border border-border bg-background text-foreground px-3 py-2 focus:outline-none focus:border-[#1a68ff]"
                 />
               </div>

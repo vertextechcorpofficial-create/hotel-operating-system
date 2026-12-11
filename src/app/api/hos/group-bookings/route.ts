@@ -56,7 +56,7 @@ const createBlockSchema = z.object({
   depositPaid: z.coerce
     .number()
     .min(0, "Deposit cannot be negative.")
-    .max(10000000, "Deposit cannot exceed ₱10,000,000."),
+    .max(200000, "Deposit cannot exceed ₱200,000."),
   arrivalDate: z
     .string()
     .regex(/^\d{4}-\d{2}-\d{2}$/, "Arrival date must be YYYY-MM-DD."),

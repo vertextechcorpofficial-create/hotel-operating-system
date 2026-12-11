@@ -220,10 +220,12 @@ export function CatalogItemModal({
                 type="number"
                 required
                 min={1}
+                max={500000}
                 value={price}
-                onChange={(e) =>
-                  setPrice(e.target.value === "" ? "" : Number(e.target.value))
-                }
+                onChange={(e) => {
+                  const raw = e.target.value.replace(/\D/g, "").slice(0, 6);
+                  setPrice(raw === "" ? "" : Math.min(500000, Number(raw)));
+                }}
                 className="w-full rounded-lg border border-border bg-background text-foreground px-3 py-2 font-semibold focus:outline-none focus:border-[#1a68ff]"
               />
             </div>
@@ -248,10 +250,12 @@ export function CatalogItemModal({
                 <input
                   type="number"
                   min={0}
+                  max={10000}
                   value={stock}
-                  onChange={(e) =>
-                    setStock(e.target.value === "" ? "" : Number(e.target.value))
-                  }
+                  onChange={(e) => {
+                    const raw = e.target.value.replace(/\D/g, "").slice(0, 5);
+                    setStock(raw === "" ? "" : Math.min(10000, Number(raw)));
+                  }}
                   className="w-full rounded-lg border border-border bg-background text-foreground px-3 py-2 focus:outline-none focus:border-[#1a68ff]"
                 />
               </div>

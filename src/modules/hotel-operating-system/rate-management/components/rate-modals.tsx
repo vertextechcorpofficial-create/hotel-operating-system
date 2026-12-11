@@ -196,9 +196,21 @@ export function RateRuleModal({
               <input
                 id="rm-adj-val"
                 type="number"
+                min="0"
+                max="500000"
                 step="0.01"
                 value={adjValue}
-                onChange={(e) => setAdjValue(Number(e.target.value))}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  if (val === "") {
+                    setAdjValue(0);
+                    return;
+                  }
+                  const num = Number(val);
+                  if (Number.isFinite(num) && val.replace(".", "").length <= 8) {
+                    setAdjValue(Math.min(500000, Math.max(0, num)));
+                  }
+                }}
                 className="w-full rounded-lg border border-border bg-background px-3 py-2 font-mono text-foreground"
               />
             </div>
@@ -514,9 +526,14 @@ export function PromoCodeModal({
               <input
                 id="pm-disc-val"
                 type="number"
+                min="0"
+                max="500000"
                 step="1"
                 value={discValue}
-                onChange={(e) => setDiscValue(Number(e.target.value))}
+                onChange={(e) => {
+                  const raw = e.target.value.replace(/\D/g, "").slice(0, 6);
+                  setDiscValue(raw === "" ? 0 : Math.min(500000, Number(raw)));
+                }}
                 className="w-full rounded-lg border border-border bg-background px-3 py-2 font-mono text-foreground"
               />
             </div>
@@ -579,8 +596,12 @@ export function PromoCodeModal({
                 id="pm-min-n"
                 type="number"
                 min="1"
+                max="365"
                 value={minNights}
-                onChange={(e) => setMinNights(Number(e.target.value))}
+                onChange={(e) => {
+                  const raw = e.target.value.replace(/\D/g, "").slice(0, 3);
+                  setMinNights(raw === "" ? 1 : Math.min(365, Number(raw)));
+                }}
                 className="w-full rounded-lg border border-border bg-background px-3 py-2 font-mono text-foreground"
               />
             </div>
@@ -592,8 +613,12 @@ export function PromoCodeModal({
                 id="pm-min-s"
                 type="number"
                 min="0"
+                max="500000"
                 value={minSpend}
-                onChange={(e) => setMinSpend(Number(e.target.value))}
+                onChange={(e) => {
+                  const raw = e.target.value.replace(/\D/g, "").slice(0, 6);
+                  setMinSpend(raw === "" ? 0 : Math.min(500000, Number(raw)));
+                }}
                 className="w-full rounded-lg border border-border bg-background px-3 py-2 font-mono text-foreground"
               />
             </div>
@@ -605,8 +630,12 @@ export function PromoCodeModal({
                 id="pm-cap"
                 type="number"
                 min="1"
+                max="10000"
                 value={totalCap}
-                onChange={(e) => setTotalCap(Number(e.target.value))}
+                onChange={(e) => {
+                  const raw = e.target.value.replace(/\D/g, "").slice(0, 5);
+                  setTotalCap(raw === "" ? 1 : Math.min(10000, Number(raw)));
+                }}
                 className="w-full rounded-lg border border-border bg-background px-3 py-2 font-mono text-foreground"
               />
             </div>

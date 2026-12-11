@@ -272,8 +272,8 @@ export function NewGroupBlockModal({
     }
 
     const depositNum = depositPaid === "" ? 0 : Number(depositPaid);
-    if (!Number.isFinite(depositNum) || depositNum < 0 || depositNum > 10000000) {
-      nextErrors.depositPaid = "Deposit must be between ₱0 and ₱10,000,000.";
+    if (!Number.isFinite(depositNum) || depositNum < 0 || depositNum > 200000) {
+      nextErrors.depositPaid = "Deposit must be between ₱0 and ₱200,000.";
     }
 
     if (!arrivalDate) {
@@ -345,6 +345,7 @@ export function NewGroupBlockModal({
             <input
               type="text"
               required
+              maxLength={160}
               value={name}
               onChange={(e) => {
                 setName(e.target.value);
@@ -397,8 +398,9 @@ export function NewGroupBlockModal({
                 required
                 value={allottedRooms}
                 onChange={(e) => {
+                  const raw = e.target.value.replace(/\D/g, "").slice(0, 3);
                   setAllottedRooms(
-                    e.target.value === "" ? "" : Number(e.target.value)
+                    raw === "" ? "" : Math.min(500, Number(raw))
                   );
                   clearFieldError("allottedRooms");
                 }}
@@ -423,8 +425,9 @@ export function NewGroupBlockModal({
                 required
                 value={negotiatedRate}
                 onChange={(e) => {
+                  const raw = e.target.value.replace(/\D/g, "").slice(0, 6);
                   setNegotiatedRate(
-                    e.target.value === "" ? "" : Number(e.target.value)
+                    raw === "" ? "" : Math.min(500000, Number(raw))
                   );
                   clearFieldError("negotiatedRate");
                 }}
@@ -452,6 +455,7 @@ export function NewGroupBlockModal({
               <input
                 type="text"
                 required
+                maxLength={160}
                 value={roomTypeMix}
                 onChange={(e) => {
                   setRoomTypeMix(e.target.value);
@@ -474,12 +478,13 @@ export function NewGroupBlockModal({
               <input
                 type="number"
                 min={0}
-                max={10000000}
+                max={200000}
                 required
                 value={depositPaid}
                 onChange={(e) => {
+                  const raw = e.target.value.replace(/\D/g, "").slice(0, 6);
                   setDepositPaid(
-                    e.target.value === "" ? "" : Number(e.target.value)
+                    raw === "" ? "" : Math.min(200000, Number(raw))
                   );
                   clearFieldError("depositPaid");
                 }}
@@ -493,7 +498,7 @@ export function NewGroupBlockModal({
                 </p>
               ) : (
                 <p className="mt-1 text-[10px] text-muted-foreground">
-                  Max ₱10,000,000
+                  Max ₱200,000
                 </p>
               )}
             </div>
