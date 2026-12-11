@@ -246,6 +246,15 @@ export function getSlotOccupancy(
       (b.therapistIds && b.therapistIds.includes(entityId));
     if (!involvesEntity) continue;
 
+    if (
+      nowMs !== undefined &&
+      b.status === "Completed" &&
+      getBookingSessionWindow(b, nowMs).canComplete
+    ) {
+      // Completed sessions whose sanitization buffer has already elapsed no longer hold active/buffer slots
+      continue;
+    }
+
     if (hour >= b.startHour && hour < b.startHour + b.durationHours) {
       return {
         state: "booked",

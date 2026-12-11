@@ -456,6 +456,13 @@ export default function AmenitySchedulingModule() {
   if (!data) return null;
 
   const activeDate = dateFilter || data.meta.businessDate;
+  const activeDayBookings = data.bookings.filter((b) => b.date === activeDate);
+  const activeQueueCount = activeDayBookings.filter(
+    (b) =>
+      b.status === "Reserved" ||
+      b.status === "Checked In" ||
+      b.status === "In Session"
+  ).length;
 
   return (
     <div className="max-w-[1440px] w-full mx-auto px-2 sm:px-4 py-2 space-y-6">
@@ -508,7 +515,7 @@ export default function AmenitySchedulingModule() {
                 subView === "checkin" ? "text-[#1a68ff] dark:text-blue-400" : ""
               }`}
             />
-            Amenity Check-In / Out ({data.bookings.length})
+            Amenity Check-In / Out ({activeQueueCount})
           </button>
           <button
             type="button"
@@ -552,7 +559,6 @@ export default function AmenitySchedulingModule() {
             activeRole={activeRole}
             mutatingId={mutatingId}
             dateFilter={activeDate}
-            statusFilter={statusFilter}
             onAdvanceStatus={handleAdvanceStatus}
           />
         ) : (

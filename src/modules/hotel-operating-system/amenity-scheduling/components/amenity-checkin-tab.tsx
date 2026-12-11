@@ -48,7 +48,7 @@ export function AmenityCheckinBoard({
   activeRole,
   mutatingId,
   dateFilter,
-  statusFilter = "ALL",
+  statusFilter = "ACTIVE",
   onAdvanceStatus,
 }: AmenityCheckinBoardProps) {
   const [search, setSearch] = useState("");
@@ -64,9 +64,21 @@ export function AmenityCheckinBoard({
     };
   }, []);
 
-  const visibleBookings = bookings.filter((b) => {
-    if (dateFilter && b.date !== dateFilter) return false;
-    if (tabStatus !== "ALL" && b.status !== tabStatus) return false;
+  const dayBookings = bookings.filter(
+    (b) => !dateFilter || b.date === dateFilter
+  );
+
+  const isActiveStatus = (status: AmenityBookingStatus) =>
+    status === "Reserved" ||
+    status === "Checked In" ||
+    status === "In Session";
+
+  const visibleBookings = dayBookings.filter((b) => {
+    if (tabStatus === "ACTIVE") {
+      if (!isActiveStatus(b.status)) return false;
+    } else if (tabStatus !== "ALL" && b.status !== tabStatus) {
+      return false;
+    }
     const q = search.trim().toLowerCase();
     if (q) {
       const hay = `${b.id} ${b.guest} ${b.serviceName}`.toLowerCase();
@@ -75,17 +87,20 @@ export function AmenityCheckinBoard({
     return true;
   });
 
-  const reservedCount = bookings.filter(
-    (b) => (!dateFilter || b.date === dateFilter) && b.status === "Reserved"
+  const activeCount = dayBookings.filter((b) =>
+    isActiveStatus(b.status)
   ).length;
-  const checkedInCount = bookings.filter(
-    (b) => (!dateFilter || b.date === dateFilter) && b.status === "Checked In"
+  const reservedCount = dayBookings.filter(
+    (b) => b.status === "Reserved"
   ).length;
-  const inSessionCount = bookings.filter(
-    (b) => (!dateFilter || b.date === dateFilter) && b.status === "In Session"
+  const checkedInCount = dayBookings.filter(
+    (b) => b.status === "Checked In"
   ).length;
-  const completedCount = bookings.filter(
-    (b) => (!dateFilter || b.date === dateFilter) && b.status === "Completed"
+  const inSessionCount = dayBookings.filter(
+    (b) => b.status === "In Session"
+  ).length;
+  const completedCount = dayBookings.filter(
+    (b) => b.status === "Completed"
   ).length;
 
   return (
@@ -110,11 +125,12 @@ export function AmenityCheckinBoard({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-1.5">
           {[
-            { key: "ALL", label: "All" },
+            { key: "ACTIVE", label: `Active (${activeCount})` },
             { key: "Reserved", label: `Arrivals (${reservedCount})` },
             { key: "Checked In", label: `Checked In (${checkedInCount})` },
             { key: "In Session", label: `In Session (${inSessionCount})` },
             { key: "Completed", label: `Checked Out (${completedCount})` },
+            { key: "ALL", label: `All (${dayBookings.length})` },
           ].map((item) => (
             <button
               key={item.key}
