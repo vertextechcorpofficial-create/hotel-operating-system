@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import {
   AlertCircle,
   ArrowLeftRight,
@@ -36,13 +37,19 @@ import type {
 
 type ActiveTab = "dispatch" | "timeline" | "folios";
 
-export default function TransportConciergeModule() {
+export default function TransportConciergeModule({
+  mode = "all",
+}: {
+  mode?: "concierge" | "dispatch" | "all";
+} = {}) {
   const [data, setData] = useState<TransportDispatchPayload | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   const [currentRole, setCurrentRole] = useState<TransportRole>("Admin");
-  const [activeTab, setActiveTab] = useState<ActiveTab>("dispatch");
+  const [activeTab, setActiveTab] = useState<ActiveTab>(
+    mode === "dispatch" ? "timeline" : "dispatch"
+  );
   const [selectedBookingId, setSelectedBookingId] = useState<string | null>(
     null
   );
@@ -413,16 +420,22 @@ export default function TransportConciergeModule() {
               <Car className="w-4 h-4" />
             </span>
             <h1 className="text-2xl font-extrabold tracking-tight text-foreground">
-              Concierge &amp; Transport Dispatch
+              {mode === "concierge"
+                ? "Concierge"
+                : mode === "dispatch"
+                ? "Transport Dispatch"
+                : "Concierge & Transport Dispatch"}
             </h1>
             <span className="px-2 py-0.5 text-[11px] font-semibold rounded-full bg-blue-50 dark:bg-blue-950/50 text-[#1a68ff] dark:text-blue-300 border border-blue-200 dark:border-blue-800">
               Business Date: {activeDate} • {data.meta.turnaroundBufferMins}-min Buffer
             </span>
           </div>
           <p className="text-xs sm:text-sm text-muted-foreground mt-1">
-            Coordinate airport pickups, chauffeur charters, and guest tours with
-            turnaround buffer locks, fleet/driver dispatch, and automated folio
-            billing.
+            {mode === "concierge"
+              ? "Manage guest transport requests, airport pickups, pickup manifests, and automated folio billing."
+              : mode === "dispatch"
+              ? "Assign chauffeurs and fleet vehicles, monitor turnaround buffers, and track availability schedules."
+              : "Coordinate airport pickups, chauffeur charters, and guest tours with turnaround buffer locks, fleet/driver dispatch, and automated folio billing."}
           </p>
         </div>
 
@@ -436,6 +449,26 @@ export default function TransportConciergeModule() {
             Refresh
           </button>
 
+          {mode === "concierge" ? (
+            <Link
+              href="/hos/transport-dispatch"
+              className="inline-flex items-center gap-1.5 bg-card hover:bg-muted text-foreground border border-border text-xs font-semibold px-3.5 py-2.5 rounded-xl shadow-2xs transition"
+            >
+              <Car className="w-3.5 h-3.5 text-muted-foreground" />
+              Transport Dispatch
+            </Link>
+          ) : null}
+
+          {mode === "dispatch" ? (
+            <Link
+              href="/hos/concierge"
+              className="inline-flex items-center gap-1.5 bg-card hover:bg-muted text-foreground border border-border text-xs font-semibold px-3.5 py-2.5 rounded-xl shadow-2xs transition"
+            >
+              <FileSpreadsheet className="w-3.5 h-3.5 text-muted-foreground" />
+              Concierge
+            </Link>
+          ) : null}
+
           <button
             type="button"
             onClick={() => setManifestOpen(true)}
@@ -445,25 +478,29 @@ export default function TransportConciergeModule() {
             Pickup Manifest
           </button>
 
-          <button
-            type="button"
-            onClick={() => setFleetOpen(true)}
-            className="inline-flex items-center gap-1.5 bg-card hover:bg-muted text-foreground border border-border text-xs font-semibold px-3.5 py-2.5 rounded-xl shadow-2xs transition"
-          >
-            <ArrowLeftRight className="w-3.5 h-3.5 text-muted-foreground" />
-            Fleet &amp; Roster
-          </button>
+          {mode !== "concierge" ? (
+            <button
+              type="button"
+              onClick={() => setFleetOpen(true)}
+              className="inline-flex items-center gap-1.5 bg-card hover:bg-muted text-foreground border border-border text-xs font-semibold px-3.5 py-2.5 rounded-xl shadow-2xs transition"
+            >
+              <ArrowLeftRight className="w-3.5 h-3.5 text-muted-foreground" />
+              Fleet &amp; Roster
+            </button>
+          ) : null}
 
-          <button
-            type="button"
-            onClick={handleOpenNewBooking}
-            className={`inline-flex items-center gap-1.5 bg-slate-950 hover:bg-slate-800 dark:bg-[#1a68ff] dark:hover:bg-[#1557d6] text-white text-xs font-semibold px-4 py-2.5 rounded-xl shadow-2xs transition ${
-              !canCreate ? "opacity-50 cursor-not-allowed" : ""
-            }`}
-          >
-            <Plus className="w-3.5 h-3.5" />
-            New Transport Booking
-          </button>
+          {mode !== "dispatch" ? (
+            <button
+              type="button"
+              onClick={handleOpenNewBooking}
+              className={`inline-flex items-center gap-1.5 bg-slate-950 hover:bg-slate-800 dark:bg-[#1a68ff] dark:hover:bg-[#1557d6] text-white text-xs font-semibold px-4 py-2.5 rounded-xl shadow-2xs transition ${
+                !canCreate ? "opacity-50 cursor-not-allowed" : ""
+              }`}
+            >
+              <Plus className="w-3.5 h-3.5" />
+              New Transport Booking
+            </button>
+          ) : null}
         </div>
       </div>
 
@@ -471,10 +508,12 @@ export default function TransportConciergeModule() {
       <div className="bg-[#fffbeb] dark:bg-amber-950/30 border border-[#fde68a] dark:border-amber-800/60 rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-3 no-print">
         <div className="flex flex-wrap items-center gap-3 text-xs">
           <span className="px-2.5 py-0.5 rounded-full whitespace-nowrap shrink-0 bg-amber-100 dark:bg-amber-900/60 text-amber-800 dark:text-amber-200 font-semibold border border-amber-300 dark:border-amber-700">
-            Dispatch Active
+            {mode === "dispatch" ? "Fleet & Dispatch Active" : "Concierge Active"}
           </span>
           <span className="text-foreground/90">
-            Live concierge dispatch &amp; guest folio billing active.
+            {mode === "dispatch"
+              ? "Vehicle & chauffeur assignment, turnaround buffers, and live trip execution active."
+              : "Live concierge guest requests & automated folio billing active."}
             {delayedFlights.length > 0 ? (
               <>
                 {" "}
@@ -488,12 +527,31 @@ export default function TransportConciergeModule() {
       </div>
 
       {/* 3-Column KPI Cards */}
-      <KpiCards dayBookings={dayBookings} />
+      <KpiCards
+        dayBookings={dayBookings}
+        vehicles={data.vehicles}
+        drivers={data.drivers}
+        mode={mode}
+      />
 
       {/* Sub-view Navigation Tabs */}
       <div className="bg-card text-card-foreground rounded-xl border border-border shadow-2xs overflow-hidden no-print">
         <div className="px-5 pt-3 border-b border-border flex items-center justify-between flex-wrap gap-4">
           <nav className="flex space-x-6" aria-label="Tabs">
+            {mode === "dispatch" ? (
+              <button
+                type="button"
+                onClick={() => setActiveTab("timeline")}
+                className={`border-b-2 pb-3 text-xs flex items-center gap-2 transition ${
+                  activeTab === "timeline"
+                    ? "border-[#1a73e8] dark:border-blue-400 font-semibold text-[#1a73e8] dark:text-blue-400"
+                    : "border-transparent font-medium text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                <span>Vehicle &amp; Driver Availability Calendar</span>
+              </button>
+            ) : null}
+
             <button
               type="button"
               onClick={() => setActiveTab("dispatch")}
@@ -503,7 +561,13 @@ export default function TransportConciergeModule() {
                   : "border-transparent font-medium text-muted-foreground hover:text-foreground"
               }`}
             >
-              <span>Transport Dispatch Ledger</span>
+              <span>
+                {mode === "concierge"
+                  ? "Concierge Requests & Bookings"
+                  : mode === "dispatch"
+                  ? "Active Trip Execution"
+                  : "Transport Dispatch Ledger"}
+              </span>
               <span
                 className={`text-[11px] px-2 py-0.5 rounded-full font-semibold ${
                   activeTab === "dispatch"
@@ -515,38 +579,42 @@ export default function TransportConciergeModule() {
               </span>
             </button>
 
-            <button
-              type="button"
-              onClick={() => setActiveTab("timeline")}
-              className={`border-b-2 pb-3 text-xs flex items-center gap-2 transition ${
-                activeTab === "timeline"
-                  ? "border-[#1a73e8] dark:border-blue-400 font-semibold text-[#1a73e8] dark:text-blue-400"
-                  : "border-transparent font-medium text-muted-foreground hover:text-foreground"
-              }`}
-            >
-              <span>Vehicle &amp; Driver Availability Calendar</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setActiveTab("folios")}
-              className={`border-b-2 pb-3 text-xs flex items-center gap-2 transition ${
-                activeTab === "folios"
-                  ? "border-[#1a73e8] dark:border-blue-400 font-semibold text-[#1a73e8] dark:text-blue-400"
-                  : "border-transparent font-medium text-muted-foreground hover:text-foreground"
-              }`}
-            >
-              <span>Posted Folio Charges</span>
-              <span
-                className={`text-[11px] px-2 py-0.5 rounded-full font-semibold ${
-                  activeTab === "folios"
-                    ? "bg-blue-50 dark:bg-blue-950/60 text-[#1a73e8] dark:text-blue-300"
-                    : "bg-muted text-muted-foreground"
+            {mode === "all" ? (
+              <button
+                type="button"
+                onClick={() => setActiveTab("timeline")}
+                className={`border-b-2 pb-3 text-xs flex items-center gap-2 transition ${
+                  activeTab === "timeline"
+                    ? "border-[#1a73e8] dark:border-blue-400 font-semibold text-[#1a73e8] dark:text-blue-400"
+                    : "border-transparent font-medium text-muted-foreground hover:text-foreground"
                 }`}
               >
-                {data.folioPostings.length}
-              </span>
-            </button>
+                <span>Vehicle &amp; Driver Availability Calendar</span>
+              </button>
+            ) : null}
+
+            {mode !== "dispatch" ? (
+              <button
+                type="button"
+                onClick={() => setActiveTab("folios")}
+                className={`border-b-2 pb-3 text-xs flex items-center gap-2 transition ${
+                  activeTab === "folios"
+                    ? "border-[#1a73e8] dark:border-blue-400 font-semibold text-[#1a73e8] dark:text-blue-400"
+                    : "border-transparent font-medium text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                <span>Posted Folio Charges</span>
+                <span
+                  className={`text-[11px] px-2 py-0.5 rounded-full font-semibold ${
+                    activeTab === "folios"
+                      ? "bg-blue-50 dark:bg-blue-950/60 text-[#1a73e8] dark:text-blue-300"
+                      : "bg-muted text-muted-foreground"
+                  }`}
+                >
+                  {data.folioPostings.length}
+                </span>
+              </button>
+            ) : null}
           </nav>
         </div>
 
@@ -643,4 +711,12 @@ export default function TransportConciergeModule() {
       />
     </div>
   );
+}
+
+export function ConciergeModule() {
+  return <TransportConciergeModule mode="concierge" />;
+}
+
+export function TransportDispatchModule() {
+  return <TransportConciergeModule mode="dispatch" />;
 }
