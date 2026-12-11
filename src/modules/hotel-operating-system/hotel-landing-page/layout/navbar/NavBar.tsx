@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, type FormEvent } from "react";
-import { Search, Globe, Menu, X } from "lucide-react";
+import { Search, Globe, Menu, X, LogOut, User } from "lucide-react";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
@@ -10,6 +10,12 @@ export function NavBar() {
   const [isOpen, setIsOpen] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
+  const [guest, setGuest] = useState<{
+    id: number;
+    email: string;
+    name: string;
+  } | null>(null);
+  const [signingOut, setSigningOut] = useState(false);
   const pathname = usePathname(); // Reads the active route location to handle focus styles
   const router = useRouter();
 
@@ -42,6 +48,34 @@ export function NavBar() {
     window.addEventListener("scroll", handleScroll, { passive: true });
     return () => window.removeEventListener("scroll", handleScroll);
   }, []);
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/hotel-landing-page/auth/me", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json: { authenticated?: boolean; guest?: { id: number; email: string; name: string } | null } | null) => {
+        if (!active) return;
+        setGuest(json?.authenticated && json.guest ? json.guest : null);
+      })
+      .catch(() => {
+        if (active) setGuest(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [pathname]);
+
+  const handleSignOut = async () => {
+    setSigningOut(true);
+    try {
+      await fetch("/api/hotel-landing-page/auth/logout", { method: "POST" });
+      setGuest(null);
+      setIsOpen(false);
+      router.refresh();
+    } finally {
+      setSigningOut(false);
+    }
+  };
 
   return (
     <>
@@ -128,12 +162,31 @@ export function NavBar() {
             </form>
 
             <div className="hidden sm:flex items-center gap-3">
-              <Link
-                href="/hotel-landing-page/login"
-                className="text-xs uppercase tracking-[0.14em] font-semibold text-[#1C1A17]/75 hover:text-[#1C1A17] transition-colors whitespace-nowrap px-2"
-              >
-                Sign In
-              </Link>
+              {guest ? (
+                <div className="inline-flex items-center gap-2.5">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#1C1A17] px-2.5 py-1 rounded-full bg-[#FAF8F5] border border-[#D4AF37]/30 max-w-[160px] truncate">
+                    <User size={13} className="text-[#C59B27] shrink-0" />
+                    <span className="truncate">{guest.name}</span>
+                  </span>
+                  <button
+                    type="button"
+                    disabled={signingOut}
+                    onClick={() => void handleSignOut()}
+                    aria-label="Sign Out"
+                    className="inline-flex items-center gap-1 text-xs uppercase tracking-[0.12em] font-semibold text-[#1C1A17]/75 hover:text-[#1C1A17] transition-colors whitespace-nowrap px-1.5 cursor-pointer disabled:opacity-50"
+                  >
+                    <LogOut size={13} />
+                    <span>Sign Out</span>
+                  </button>
+                </div>
+              ) : (
+                <Link
+                  href="/hotel-landing-page/login"
+                  className="text-xs uppercase tracking-[0.14em] font-semibold text-[#1C1A17]/75 hover:text-[#1C1A17] transition-colors whitespace-nowrap px-2"
+                >
+                  Sign In
+                </Link>
+              )}
               <Link
                 href="/hotel-landing-page/availability"
                 className="rounded-xl px-4 py-2 text-xs uppercase tracking-[0.14em] font-semibold whitespace-nowrap bg-[#1C1A17] text-white border border-[#C59B27]/40 hover:bg-[#C59B27] hover:text-white transition-colors"
@@ -210,22 +263,39 @@ export function NavBar() {
               <span className="text-base font-semibold text-white">EN</span>
             </div>
 
-            <div className="grid grid-cols-2 gap-3 mt-2">
-              <Link
-                href="/hotel-landing-page/login"
-                onClick={() => setIsOpen(false)}
-                className="w-full border border-white/20 text-white rounded-[10px] py-3 text-sm font-medium hover:bg-white/5 transition-colors text-center"
-              >
-                Log In
-              </Link>
-              <Link
-                href="/hotel-landing-page/signup"
-                onClick={() => setIsOpen(false)}
-                className="w-full bg-white text-[#111111] rounded-[10px] py-3 text-sm font-semibold hover:bg-white/90 transition-colors text-center"
-              >
-                Sign Up
-              </Link>
-            </div>
+            {guest ? (
+              <div className="flex flex-col gap-2.5 mt-2">
+                <div className="w-full border border-white/20 text-white rounded-[10px] py-2.5 px-3 text-sm font-medium flex items-center justify-center gap-2">
+                  <User size={15} className="text-[#D4AF37]" />
+                  <span className="truncate">{guest.name}</span>
+                </div>
+                <button
+                  type="button"
+                  disabled={signingOut}
+                  onClick={() => void handleSignOut()}
+                  className="w-full bg-white text-[#111111] rounded-[10px] py-3 text-sm font-semibold hover:bg-white/90 transition-colors text-center cursor-pointer disabled:opacity-50"
+                >
+                  {signingOut ? "Signing Out..." : "Sign Out"}
+                </button>
+              </div>
+            ) : (
+              <div className="grid grid-cols-2 gap-3 mt-2">
+                <Link
+                  href="/hotel-landing-page/login"
+                  onClick={() => setIsOpen(false)}
+                  className="w-full border border-white/20 text-white rounded-[10px] py-3 text-sm font-medium hover:bg-white/5 transition-colors text-center"
+                >
+                  Log In
+                </Link>
+                <Link
+                  href="/hotel-landing-page/signup"
+                  onClick={() => setIsOpen(false)}
+                  className="w-full bg-white text-[#111111] rounded-[10px] py-3 text-sm font-semibold hover:bg-white/90 transition-colors text-center"
+                >
+                  Sign Up
+                </Link>
+              </div>
+            )}
           </div>
         </div>
       </div>

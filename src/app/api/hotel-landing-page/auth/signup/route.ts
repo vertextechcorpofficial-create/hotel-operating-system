@@ -22,7 +22,10 @@ const signupBodySchema = z
     phone: z
       .string()
       .trim()
-      .regex(/^[+\d\s\-().]{7,20}$/, "Enter a valid contact number."),
+      .regex(
+        /^(?:\+63)?\d{10,11}$/,
+        "Contact number must be 10–11 digits (e.g. +63 9084505932)."
+      ),
     password: z
       .string()
       .min(8, "At least 8 characters required.")
@@ -180,7 +183,7 @@ export async function POST(request: Request) {
             contact_number: phone,
           }),
           signal: AbortSignal.timeout(4000),
-        }).catch(() => {});
+        }).catch(() => { });
       } else {
         await fetch(`${API_BASE_URL}/items/guests_hos`, {
           method: "POST",
@@ -193,7 +196,7 @@ export async function POST(request: Request) {
             contact_number: phone,
           }),
           signal: AbortSignal.timeout(4000),
-        }).catch(() => {});
+        }).catch(() => { });
       }
     }
 

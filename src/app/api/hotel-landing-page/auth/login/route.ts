@@ -1,10 +1,16 @@
+import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import {
   GUEST_COOKIE_NAME,
+  GUEST_TRUSTED_COOKIE_NAME,
   containsUnsafeMarkup,
+  createGuestOtpChallenge,
+  sendGuestOtpEmail,
   signGuestSession,
   verifyGuestPassword,
+  verifyTrustedDeviceToken,
+  type GuestOtpPurpose,
 } from "@/modules/hotel-operating-system/hotel-landing-page/lib/guest-auth";
 
 export const runtime = "nodejs";
@@ -16,6 +22,7 @@ const API_BASE_URL =
 const loginSchema = z.object({
   email: z.string().trim().email("Enter a valid email address.").max(160),
   password: z.string().min(1, "Password is required.").max(128),
+  rememberMe: z.boolean().optional().default(false),
 });
 
 function getDirectusHeaders(): Record<string, string> {
@@ -50,7 +57,7 @@ export async function POST(request: Request) {
   }
 
   const email = parsed.data.email.toLowerCase();
-  const { password } = parsed.data;
+  const { password, rememberMe } = parsed.data;
   if (containsUnsafeMarkup(email)) {
     return NextResponse.json(
       { error: "Invalid characters detected." },
@@ -64,7 +71,7 @@ export async function POST(request: Request) {
     const res = await fetch(
       `${API_BASE_URL}/items/guest_accounts_hos?filter=${encodeURIComponent(
         JSON.stringify({ email: { _eq: email } })
-      )}&fields=id,username,email,password&limit=1`,
+      )}&fields=id,username,email,password,is_email_verified&limit=1`,
       { headers, cache: "no-store", signal: AbortSignal.timeout(5000) }
     );
     if (!res.ok) {
@@ -80,10 +87,15 @@ export async function POST(request: Request) {
         username?: string;
         email?: string;
         password?: string;
+        is_email_verified?: number | boolean | null;
       }>;
     };
     const account = json.data?.[0];
-    if (!account || !account.password || !verifyGuestPassword(password, account.password)) {
+    if (
+      !account ||
+      !account.password ||
+      !verifyGuestPassword(password, account.password)
+    ) {
       return NextResponse.json(
         { error: "Invalid email or password." },
         { status: 401 }
@@ -91,30 +103,60 @@ export async function POST(request: Request) {
     }
 
     const name = account.username || account.email || "Guest";
-    const sessionToken = signGuestSession({
+    const isVerified =
+      account.is_email_verified === 1 || account.is_email_verified === true;
+
+    const cookieStore = await cookies();
+    const trustedCookie = cookieStore.get(GUEST_TRUSTED_COOKIE_NAME)?.value || "";
+    const isTrustedDevice =
+      isVerified && verifyTrustedDeviceToken(trustedCookie, account.id, email);
+
+    if (isTrustedDevice) {
+      const sessionToken = signGuestSession({
+        accountId: account.id,
+        email,
+        name,
+      });
+      const response = NextResponse.json({
+        success: true,
+        requires2fa: false,
+        guest: { id: account.id, email, name },
+      });
+      response.cookies.set(GUEST_COOKIE_NAME, sessionToken, {
+        httpOnly: true,
+        sameSite: "lax",
+        secure: process.env.NODE_ENV === "production",
+        path: "/",
+        maxAge: 7 * 24 * 60 * 60,
+      });
+      return response;
+    }
+
+    const purpose: GuestOtpPurpose = isVerified ? "login_2fa" : "signup_verify";
+
+    const { code, challengeToken } = createGuestOtpChallenge({
       accountId: account.id,
       email,
       name,
+      purpose,
+      rememberMe,
     });
 
-    const response = NextResponse.json({
+    const emailRes = await sendGuestOtpEmail({
+      toEmail: email,
+      guestName: name,
+      code,
+      purpose,
+    });
+
+    return NextResponse.json({
       success: true,
-      guest: {
-        id: account.id,
-        email,
-        name,
-      },
+      requires2fa: true,
+      purpose,
+      challengeToken,
+      email,
+      emailSent: emailRes.sent,
     });
-
-    response.cookies.set(GUEST_COOKIE_NAME, sessionToken, {
-      httpOnly: true,
-      sameSite: "lax",
-      secure: process.env.NODE_ENV === "production",
-      path: "/",
-      maxAge: 7 * 24 * 60 * 60,
-    });
-
-    return response;
   } catch (err) {
     console.error("[Guest Login] Error:", err);
     return NextResponse.json(

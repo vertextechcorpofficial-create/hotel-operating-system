@@ -1,12 +1,13 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, ArrowRight, CheckCircle2, Eye, EyeOff, Lock, Mail } from "lucide-react";
 import { z } from "zod";
 import { toast } from "sonner";
 import { GuestAuthOAuthRow, GuestAuthShell } from "./GuestAuthShell";
+import { GuestOtpChallengeCard } from "./GuestOtpChallengeCard";
 
 const loginSchema = z.object({
   email: z.string().trim().email("Enter a valid email address."),
@@ -40,7 +41,13 @@ const LOGIN_HIGHLIGHTS = [
 
 export function GuestLoginView() {
   const router = useRouter();
-  const [mode, setMode] = useState<"signin" | "forgot">("signin");
+  const [mode, setMode] = useState<"signin" | "forgot" | "otp">("signin");
+  const [otpChallenge, setOtpChallenge] = useState<{
+    challengeToken: string;
+    email: string;
+    purpose: "signup_verify" | "login_2fa";
+    emailSent: boolean;
+  } | null>(null);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -51,6 +58,21 @@ export function GuestLoginView() {
     email?: string;
     password?: string;
   }>({});
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/hotel-landing-page/auth/me", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json: { authenticated?: boolean } | null) => {
+        if (active && json?.authenticated) {
+          router.replace("/hotel-landing-page/home");
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [router]);
 
   const handleSignIn = async (e: FormEvent) => {
     e.preventDefault();
@@ -71,18 +93,38 @@ export function GuestLoginView() {
       const res = await fetch("/api/hotel-landing-page/auth/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(parsed.data),
+        body: JSON.stringify({ ...parsed.data, rememberMe }),
       });
       const json = (await res.json()) as {
         success?: boolean;
+        requires2fa?: boolean;
+        purpose?: "signup_verify" | "login_2fa";
+        challengeToken?: string;
+        email?: string;
+        emailSent?: boolean;
         error?: string;
       };
       if (!res.ok || !json.success) {
         toast.error(json.error || "Invalid email or password.");
         return;
       }
-      toast.success("Signed in! Welcome back.");
-      router.push("/hotel-landing-page/home");
+      if (json.requires2fa === false || !json.challengeToken) {
+        toast.success("Signed in! Welcome back.");
+        router.push("/hotel-landing-page/home");
+        return;
+      }
+      toast.success(
+        json.emailSent
+          ? "6-digit 2FA code sent to your email."
+          : "Enter your 6-digit verification code to continue."
+      );
+      setOtpChallenge({
+        challengeToken: json.challengeToken,
+        email: json.email || parsed.data.email,
+        purpose: json.purpose || "login_2fa",
+        emailSent: Boolean(json.emailSent),
+      });
+      setMode("otp");
     } catch {
       toast.error("Network error while signing in. Please retry.");
     } finally {
@@ -118,7 +160,24 @@ export function GuestLoginView() {
       highlights={LOGIN_HIGHLIGHTS}
       footerNote="24/7 Personal Concierge"
     >
-      {mode === "forgot" ? (
+      {mode === "otp" && otpChallenge ? (
+        <GuestOtpChallengeCard
+          email={otpChallenge.email}
+          purpose={otpChallenge.purpose}
+          challengeToken={otpChallenge.challengeToken}
+          emailSent={otpChallenge.emailSent}
+          onBack={() => {
+            setMode("signin");
+            setOtpChallenge(null);
+          }}
+          onTokenUpdate={(nextToken) =>
+            setOtpChallenge((prev) =>
+              prev ? { ...prev, challengeToken: nextToken } : null
+            )
+          }
+          onVerified={() => router.push("/hotel-landing-page/home")}
+        />
+      ) : mode === "forgot" ? (
         <form onSubmit={handleReset} noValidate className="space-y-5">
           <button
             type="button"
@@ -165,11 +224,10 @@ export function GuestLoginView() {
                   if (fieldErrors.email) setFieldErrors({});
                 }}
                 placeholder="guest@example.com"
-                className={`w-full h-11 rounded-lg border pl-10 pr-3.5 text-sm text-zinc-950 placeholder:text-zinc-400 outline-none transition-colors ${
-                  fieldErrors.email
-                    ? "border-red-500 bg-red-50/40"
-                    : "border-zinc-200 bg-white focus:border-zinc-900"
-                }`}
+                className={`w-full h-11 rounded-lg border pl-10 pr-3.5 text-sm text-zinc-950 placeholder:text-zinc-400 outline-none transition-colors ${fieldErrors.email
+                  ? "border-red-500 bg-red-50/40"
+                  : "border-zinc-200 bg-white focus:border-zinc-900"
+                  }`}
               />
             </div>
             {fieldErrors.email ? (
@@ -233,11 +291,10 @@ export function GuestLoginView() {
                     }
                   }}
                   placeholder="guest@example.com"
-                  className={`w-full h-11 rounded-lg border pl-10 pr-3.5 text-sm text-zinc-950 placeholder:text-zinc-400 outline-none transition-colors ${
-                    fieldErrors.email
-                      ? "border-red-500 bg-red-50/40 focus:border-red-600"
-                      : "border-zinc-200 bg-white focus:border-zinc-900"
-                  }`}
+                  className={`w-full h-11 rounded-lg border pl-10 pr-3.5 text-sm text-zinc-950 placeholder:text-zinc-400 outline-none transition-colors ${fieldErrors.email
+                    ? "border-red-500 bg-red-50/40 focus:border-red-600"
+                    : "border-zinc-200 bg-white focus:border-zinc-900"
+                    }`}
                 />
               </div>
               {fieldErrors.email ? (
@@ -287,11 +344,10 @@ export function GuestLoginView() {
                     }
                   }}
                   placeholder="Enter your password"
-                  className={`w-full h-11 rounded-lg border pl-10 pr-11 text-sm text-zinc-950 placeholder:text-zinc-400 outline-none transition-colors ${
-                    fieldErrors.password
-                      ? "border-red-500 bg-red-50/40 focus:border-red-600"
-                      : "border-zinc-200 bg-white focus:border-zinc-900"
-                  }`}
+                  className={`w-full h-11 rounded-lg border pl-10 pr-11 text-sm text-zinc-950 placeholder:text-zinc-400 outline-none transition-colors ${fieldErrors.password
+                    ? "border-red-500 bg-red-50/40 focus:border-red-600"
+                    : "border-zinc-200 bg-white focus:border-zinc-900"
+                    }`}
                 />
                 <button
                   type="button"

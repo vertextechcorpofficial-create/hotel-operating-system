@@ -1,12 +1,13 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowRight, CheckCircle2, Circle, Eye, EyeOff } from "lucide-react";
 import { z } from "zod";
 import { toast } from "sonner";
 import { GuestAuthOAuthRow, GuestAuthShell } from "./GuestAuthShell";
+import { GuestOtpChallengeCard } from "./GuestOtpChallengeCard";
 
 const signupSchema = z
   .object({
@@ -16,8 +17,10 @@ const signupSchema = z
     phone: z
       .string()
       .trim()
-      .min(7, "Enter a valid contact number.")
-      .max(20),
+      .regex(
+        /^\d{10,11}$/,
+        "Enter a 10–11 digit contact number (e.g. 9084505932)."
+      ),
     password: z
       .string()
       .min(8, "At least 8 characters required.")
@@ -69,6 +72,26 @@ export function GuestSignUpView() {
   const [showConfirmPw, setShowConfirmPw] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [errors, setErrors] = useState<Record<string, string | undefined>>({});
+  const [otpChallenge, setOtpChallenge] = useState<{
+    challengeToken: string;
+    email: string;
+    emailSent: boolean;
+  } | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/hotel-landing-page/auth/me", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json: { authenticated?: boolean } | null) => {
+        if (active && json?.authenticated) {
+          router.replace("/hotel-landing-page/home");
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [router]);
 
   const passwordRules = [
     { label: "8+ characters", ok: password.length >= 8 },
@@ -128,15 +151,22 @@ export function GuestSignUpView() {
       const res = await fetch("/api/hotel-landing-page/auth/signup", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(parsed.data),
+        body: JSON.stringify({
+          ...parsed.data,
+          phone: `+63${parsed.data.phone.replace(/^0/, "")}`,
+        }),
       });
       const json = (await res.json()) as {
         success?: boolean;
+        requiresVerification?: boolean;
+        challengeToken?: string;
+        email?: string;
+        emailSent?: boolean;
         error?: string;
         fieldErrors?: Record<string, string[] | undefined>;
       };
 
-      if (!res.ok || !json.success) {
+      if (!res.ok || !json.success || !json.challengeToken) {
         if (json.fieldErrors) {
           setErrors({
             firstName: json.fieldErrors.firstName?.[0],
@@ -152,8 +182,16 @@ export function GuestSignUpView() {
         return;
       }
 
-      toast.success("Account created! Welcome to Manila Bayfront Hotel.");
-      router.push("/hotel-landing-page/home");
+      toast.success(
+        json.emailSent
+          ? "Verification code sent to your email."
+          : "Account created! Enter the verification code to activate."
+      );
+      setOtpChallenge({
+        challengeToken: json.challengeToken,
+        email: json.email || parsed.data.email,
+        emailSent: Boolean(json.emailSent),
+      });
     } catch {
       toast.error("Network error while creating your account. Please retry.");
     } finally {
@@ -171,6 +209,21 @@ export function GuestSignUpView() {
       highlights={SIGNUP_HIGHLIGHTS}
       footerNote="Instant Booking Confirmation"
     >
+      {otpChallenge ? (
+        <GuestOtpChallengeCard
+          email={otpChallenge.email}
+          purpose="signup_verify"
+          challengeToken={otpChallenge.challengeToken}
+          emailSent={otpChallenge.emailSent}
+          onBack={() => setOtpChallenge(null)}
+          onTokenUpdate={(nextToken) =>
+            setOtpChallenge((prev) =>
+              prev ? { ...prev, challengeToken: nextToken } : null
+            )
+          }
+          onVerified={() => router.push("/hotel-landing-page/home")}
+        />
+      ) : (
       <form onSubmit={handleSubmit} noValidate className="space-y-4">
         <div className="space-y-1">
           <h2 className="text-3xl font-serif font-normal tracking-tight text-zinc-950">
@@ -199,11 +252,10 @@ export function GuestSignUpView() {
                 clearFieldError("firstName");
               }}
               placeholder="Clara"
-              className={`w-full h-10 rounded-lg border px-3 text-sm text-zinc-950 placeholder:text-zinc-400 outline-none transition-colors ${
-                errors.firstName
-                  ? "border-red-500 bg-red-50/40"
-                  : "border-zinc-200 bg-white focus:border-zinc-900"
-              }`}
+              className={`w-full h-10 rounded-lg border px-3 text-sm text-zinc-950 placeholder:text-zinc-400 outline-none transition-colors ${errors.firstName
+                ? "border-red-500 bg-red-50/40"
+                : "border-zinc-200 bg-white focus:border-zinc-900"
+                }`}
             />
             {errors.firstName ? (
               <p className="mt-1 text-[11px] font-medium text-red-600">
@@ -229,11 +281,10 @@ export function GuestSignUpView() {
                 clearFieldError("lastName");
               }}
               placeholder="Mendoza"
-              className={`w-full h-10 rounded-lg border px-3 text-sm text-zinc-950 placeholder:text-zinc-400 outline-none transition-colors ${
-                errors.lastName
-                  ? "border-red-500 bg-red-50/40"
-                  : "border-zinc-200 bg-white focus:border-zinc-900"
-              }`}
+              className={`w-full h-10 rounded-lg border px-3 text-sm text-zinc-950 placeholder:text-zinc-400 outline-none transition-colors ${errors.lastName
+                ? "border-red-500 bg-red-50/40"
+                : "border-zinc-200 bg-white focus:border-zinc-900"
+                }`}
             />
             {errors.lastName ? (
               <p className="mt-1 text-[11px] font-medium text-red-600">
@@ -261,11 +312,10 @@ export function GuestSignUpView() {
                 clearFieldError("email");
               }}
               placeholder="guest@example.com"
-              className={`w-full h-10 rounded-lg border px-3 text-sm text-zinc-950 placeholder:text-zinc-400 outline-none transition-colors ${
-                errors.email
-                  ? "border-red-500 bg-red-50/40"
-                  : "border-zinc-200 bg-white focus:border-zinc-900"
-              }`}
+              className={`w-full h-10 rounded-lg border px-3 text-sm text-zinc-950 placeholder:text-zinc-400 outline-none transition-colors ${errors.email
+                ? "border-red-500 bg-red-50/40"
+                : "border-zinc-200 bg-white focus:border-zinc-900"
+                }`}
             />
             {errors.email ? (
               <p className="mt-1 text-[11px] font-medium text-red-600">
@@ -282,11 +332,10 @@ export function GuestSignUpView() {
               Contact Number *
             </label>
             <div
-              className={`flex items-center h-10 rounded-lg border overflow-hidden transition-colors ${
-                errors.phone
-                  ? "border-red-500 bg-red-50/40"
-                  : "border-zinc-200 bg-white focus-within:border-zinc-900"
-              }`}
+              className={`flex items-center h-10 rounded-lg border overflow-hidden transition-colors ${errors.phone
+                ? "border-red-500 bg-red-50/40"
+                : "border-zinc-200 bg-white focus-within:border-zinc-900"
+                }`}
             >
               <span className="px-2.5 text-xs font-semibold text-zinc-600 bg-zinc-50 border-r border-zinc-200 h-full flex items-center shrink-0">
                 +63
@@ -294,13 +343,18 @@ export function GuestSignUpView() {
               <input
                 id="guest-signup-phone"
                 type="tel"
-                maxLength={20}
+                inputMode="numeric"
+                maxLength={11}
                 value={phone}
                 onChange={(e) => {
-                  setPhone(e.target.value);
+                  const digits = e.target.value
+                    .replace(/^\+?63/, "")
+                    .replace(/\D/g, "")
+                    .slice(0, 11);
+                  setPhone(digits);
                   clearFieldError("phone");
                 }}
-                placeholder="917 000 0000"
+                placeholder="9084505932"
                 className="w-full h-full px-2.5 text-sm text-zinc-950 placeholder:text-zinc-400 bg-transparent outline-none"
               />
             </div>
@@ -331,11 +385,10 @@ export function GuestSignUpView() {
                   clearFieldError("password");
                 }}
                 placeholder="Create password"
-                className={`w-full h-10 rounded-lg border pl-3 pr-9 text-sm text-zinc-950 placeholder:text-zinc-400 outline-none transition-colors ${
-                  errors.password
-                    ? "border-red-500 bg-red-50/40"
-                    : "border-zinc-200 bg-white focus:border-zinc-900"
-                }`}
+                className={`w-full h-10 rounded-lg border pl-3 pr-9 text-sm text-zinc-950 placeholder:text-zinc-400 outline-none transition-colors ${errors.password
+                  ? "border-red-500 bg-red-50/40"
+                  : "border-zinc-200 bg-white focus:border-zinc-900"
+                  }`}
               />
               <button
                 type="button"
@@ -371,11 +424,10 @@ export function GuestSignUpView() {
                   clearFieldError("confirmPassword");
                 }}
                 placeholder="Repeat password"
-                className={`w-full h-10 rounded-lg border pl-3 pr-9 text-sm text-zinc-950 placeholder:text-zinc-400 outline-none transition-colors ${
-                  errors.confirmPassword
-                    ? "border-red-500 bg-red-50/40"
-                    : "border-zinc-200 bg-white focus:border-zinc-900"
-                }`}
+                className={`w-full h-10 rounded-lg border pl-3 pr-9 text-sm text-zinc-950 placeholder:text-zinc-400 outline-none transition-colors ${errors.confirmPassword
+                  ? "border-red-500 bg-red-50/40"
+                  : "border-zinc-200 bg-white focus:border-zinc-900"
+                  }`}
               />
               <button
                 type="button"
@@ -404,13 +456,12 @@ export function GuestSignUpView() {
             </span>
             {strengthLabel ? (
               <span
-                className={`text-[10px] font-bold uppercase tracking-wider ${
-                  passedCount === 4
-                    ? "text-emerald-600"
-                    : passedCount >= 2
-                      ? "text-amber-600"
-                      : "text-red-600"
-                }`}
+                className={`text-[10px] font-bold uppercase tracking-wider ${passedCount === 4
+                  ? "text-emerald-600"
+                  : passedCount >= 2
+                    ? "text-amber-600"
+                    : "text-red-600"
+                  }`}
               >
                 {strengthLabel}
               </span>
@@ -421,15 +472,14 @@ export function GuestSignUpView() {
             {[1, 2, 3, 4].map((seg) => (
               <div
                 key={seg}
-                className={`h-1 rounded-full transition-colors ${
-                  passedCount >= seg
-                    ? passedCount === 4
-                      ? "bg-emerald-500"
-                      : passedCount >= 2
-                        ? "bg-amber-500"
-                        : "bg-red-500"
-                    : "bg-zinc-200"
-                }`}
+                className={`h-1 rounded-full transition-colors ${passedCount >= seg
+                  ? passedCount === 4
+                    ? "bg-emerald-500"
+                    : passedCount >= 2
+                      ? "bg-amber-500"
+                      : "bg-red-500"
+                  : "bg-zinc-200"
+                  }`}
               />
             ))}
           </div>
@@ -438,9 +488,8 @@ export function GuestSignUpView() {
             {passwordRules.map((rule) => (
               <span
                 key={rule.label}
-                className={`inline-flex items-center gap-1.5 text-[11px] font-medium ${
-                  rule.ok ? "text-emerald-600" : "text-zinc-500"
-                }`}
+                className={`inline-flex items-center gap-1.5 text-[11px] font-medium ${rule.ok ? "text-emerald-600" : "text-zinc-500"
+                  }`}
               >
                 {rule.ok ? <CheckCircle2 size={12} /> : <Circle size={12} />}
                 {rule.label}
@@ -506,6 +555,7 @@ export function GuestSignUpView() {
           </Link>
         </p>
       </form>
+      )}
     </GuestAuthShell>
   );
 }
