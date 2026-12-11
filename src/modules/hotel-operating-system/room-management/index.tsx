@@ -239,7 +239,7 @@ export default function RoomManagementModule() {
             Refresh Telemetry
           </button>
           <Link
-            href="/hos/rfid-power"
+            href="/hos/room-management/rfid"
             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#244ddc] hover:bg-[#1d3eb8] text-white text-xs font-semibold shadow-xs"
           >
             RFID &amp; Power Control

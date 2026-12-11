@@ -28,15 +28,13 @@ aside nav a.active,button.primary,.tabs .active{color:#fff}dialog::backdrop{back
 try{const top=parent.document.documentElement,sync=()=>document.documentElement.classList.toggle('dark',top.classList.contains('dark'));if(parent!==window){sync();new MutationObserver(sync).observe(top,{attributes:true,attributeFilter:['class']});}}catch(e){}
 </script></head><body>
 <aside><a class="brand" href="#rooms"><b>H</b><div>HOS Operations<small>Hotel operating system</small></div></a><nav id="nav"></nav><div class="sidefoot"><span class="dot"></span> Simulation, no real hardware</div></aside>
-<main><header><div>Hotel Operations <span class="muted">/</span> <strong id="crumb"></strong></div><div class="hctl"><label>Acting as<select id="role"></select></label><label>Demo speed<select id="speed"><option value="1">1x (real time)</option><option value="10">10x</option><option value="60">60x</option></select></label><span class="timezone">Asia/Manila · UTC+8</span></div></header><div class="content" id="content"></div></main>
+<main><header><div>Hotel Operations <span class="muted">/</span> <strong id="crumb"></strong></div><div class="hctl"><label>Demo speed<select id="speed"><option value="1">1x (real time)</option><option value="10">10x</option><option value="60">60x</option></select></label><span class="timezone">Asia/Manila · UTC+8</span></div></header><div class="content" id="content"></div></main>
 <dialog id="panel"><div class="dialog-top"><div id="panel-title"></div><button id="close" aria-label="Close details">✕</button></div><div id="panel-body"></div></dialog><div id="toast" role="status"></div>
 <script>
 const $=id=>document.getElementById(id);
 const KEY='hos-operations-v3';
 const CFG={grace:60,cutoff:300,offline:300,pre:900,guestMax:4,masterMax:3,ooo:172800,slotHours:3,loadKw:1.2,ecoKw:0.2,ecoTemp:26};
-const ROLES=['Front Desk Agent','Duty Manager','Engineering','Security Lead','Hotel Manager','System Admin','Auditor'];
-const PERM={guest:['Front Desk Agent','Duty Manager','System Admin'],staff:['Hotel Manager','Security Lead','System Admin'],override:['Front Desk Agent','Engineering']};
-const PAGES={rooms:'Room Management',issuance:'Keycard Issuance & Encoder',registry:'Active Card Registry',blacklist:'Lost/Revoked Blacklist','staff-cards':'Staff Master Cards',logs:'Access & Power Logs',alerts:'Alerts',controllers:'Power Controllers',reports:'Reports',hardware:'Hardware & Energy Policies'};
+const PAGES={rooms:'Room Controls',issuance:'Keycard Issuance & Encoder',registry:'Active Card Registry',blacklist:'Lost/Revoked Blacklist','staff-cards':'Staff Master Cards',logs:'Access & Power Logs',alerts:'Alerts',controllers:'Power Controllers',reports:'Reports',hardware:'Hardware & Energy Policies'};
 const HERO={rooms:'Room readiness, stays, holds, and card and power summaries.',issuance:'Encode guest, housekeeping, maintenance and master cards (simulated USB encoder).',registry:'Every active card with validity and actions.',blacklist:'Revoked, lost and expired cards. Records are kept, never deleted.','staff-cards':'Housekeeping, maintenance and master cards.',logs:'Read-only access and power history in Asia/Manila time.',alerts:'Live front desk, engineering and security alerts.',controllers:'Room power controllers, relay state and heartbeat.',reports:'Card audit register, energy and savings, housekeeping turnaround and security exceptions. Export any report to CSV.',hardware:'Encoder setup, room power device registry, grace and eco rules, circuit policies and gateway health (System Administration).'};
 const fmt=new Intl.DateTimeFormat('en-PH',{timeZone:'Asia/Manila',dateStyle:'medium',timeStyle:'medium'});
 const date=t=>t?fmt.format(t):'—';
@@ -54,7 +52,7 @@ const seed=()=>{
   const cards=rooms.filter(r=>r.stay).map(r=>mkCard({id:'RF-'+r.id+'-1',room:r.id,stay:r.stay.id,name:r.stay.guest,until:r.stay.until+18e5,by:'Front Desk Agent'}));
   cards.push(mkCard({id:'HK-1',type:'housekeeping',name:'Maria Santos',until:now+432e5}),mkCard({id:'MT-1',type:'maintenance',name:'R. Dela Cruz',ticket:'WO-1042',until:now+864e5}),mkCard({id:'MS-1',type:'master',name:'Duty Manager',until:now+2592e6}));
   rooms[0].slot=['RF-201-1'];
-  return{rooms,cards,logs:[],cleans:seedCleans(),cfg:{},next:2,role:ROLES[0],speed:1};
+  return{rooms,cards,logs:[],cleans:seedCleans(),cfg:{},next:2,speed:1};
 };
 let state;try{state=JSON.parse(localStorage.getItem(KEY))||seed();}catch{state=seed();}
 let selected,toastTimer,query='',floor='',filter='',lf={room:'',event:''};
@@ -63,7 +61,6 @@ state.rooms.forEach(r=>{if(r.lp===undefined)r.lp=powerState(r);});
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(state));}catch{}};
 const R=id=>state.rooms.find(r=>r.id===Number(id));
 const C=id=>state.cards.find(c=>c.id===id);
-const can=p=>PERM[p].includes(state.role);
 const ms=s=>s*1000/state.speed;
 const page=()=>PAGES[location.hash.slice(1)]?location.hash.slice(1):'rooms';
 
@@ -98,18 +95,17 @@ const wl=r=>r.online?state.cards:(r.cache||[]);
 const isLeft=c=>c&&c.type==='guest'&&['checkout','room_transfer'].includes(c.reason);
 
 /* ===== Logging (append only) ===== */
-function lg(r,event,o={}){state.logs.unshift({t:Date.now(),room:r?r.id:'—',event,card:o.card?o.card.id:'',uid:o.uid||(o.card?o.card.uid:''),detail:o.detail||'',actor:o.actor||state.role});}
+function lg(r,event,o={}){state.logs.unshift({t:Date.now(),room:r?r.id:'—',event,card:o.card?o.card.id:'',uid:o.uid||(o.card?o.card.uid:''),detail:o.detail||'',actor:o.actor||'Staff'});}
 const TR={on:'power_on',off:'power_off',grace:'grace_started',eco_setback:'eco_setback'};
 const trans=r=>{const a=powerState(r);if(a!==r.lp){if(TR[a])lg(r,TR[a],{actor:'System/Auto'});r.lp=a;}};
 
 /* ===== Card operations ===== */
 function issueCard(o){
   const now=Date.now(),t=o.type,staff=t!=='guest';
-  if(!can(staff?'staff':'guest'))return'Not permitted: '+state.role+' cannot issue '+t+' cards.';
   const u=(o.uid||'').trim().toUpperCase();
   if(!/^[0-9A-F]{8}$/.test(u))return'Tap a blank card on the encoder first.';
   if(state.cards.some(c=>c.uid===u))return'That card UID is already registered.';
-  const c=mkCard({uid:u,type:t,from:now,by:state.role});
+  const c=mkCard({uid:u,type:t,from:now,by:'Staff'});
   let r=null;
   if(t==='guest'){
     r=R(o.room);if(!r)return'Choose a room.';
@@ -126,7 +122,7 @@ function issueCard(o){
   lg(r,'card_issued',{card:c,detail:t+(c.ticket?' · '+c.ticket:'')+' · valid until '+date(c.until)});
   return null;
 }
-function revokeCard(c,reason){c.status=reason==='lost_card'?'lost':'revoked';c.reason=reason;c.revokedAt=Date.now();c.revokedBy=state.role;}
+function revokeCard(c,reason){c.status=reason==='lost_card'?'lost':'revoked';c.reason=reason;c.revokedAt=Date.now();c.revokedBy='Staff';}
 function afterRevoke(r){
   const now=Date.now();
   if(r.online&&!r.cutoffEnd&&r.slot.some(id=>{const c=C(id);return isLeft(c)&&!checkCard(c,r,now).ok;})){
@@ -196,7 +192,6 @@ function checkout(r){
   afterRevoke(r);trans(r,b);
 }
 function override(r,mode,reason){
-  if(!can('override'))return'Not permitted: '+state.role+' cannot override power.';
   if(!reason)return'Select a reason for the override.';
   if(!r.online)return'Controller is offline.';
   const b=powerState(r);
@@ -252,13 +247,12 @@ function table(f,rows,fb){return rows.length?'<div class="box table"><table><the
 const holder=c=>esc(c.name)+(c.stay?' · '+esc(c.stay):'')+(c.ticket?' · '+esc(c.ticket):'');
 const cardCols=['Card','UID','Type','Room','Holder','Valid until (Manila)','Status'];
 const cardRow=c=>[esc(c.id),'<code>'+c.uid+'</code>',tag(c.type),c.room||'—',holder(c),date(c.until),cardTag(c)];
-const revokeOk=c=>can(c.type==='guest'?'guest':'staff');
 const views={
   rooms:()=>'<h2>Floor directory</h2><div class="bar"><input id="search" aria-label="Search rooms" placeholder="Search room, type, or guest" value="'+esc(query)+'"><select id="floor" aria-label="Floor">'+options([2,3,4],floor,'All floors')+'</select><select id="filter" aria-label="Room status">'+options(['Ready','Occupied','Turnaround','Out of order'],filter,'All statuses')+'</select></div><div id="floors"></div>',
-  issuance:()=>'<form data-form="issue" class="box"><h3 style="width:100%">Encoder (simulated USB reader/writer)</h3><label>Card type<select name="type" id="ctype">'+['guest','housekeeping','maintenance','master'].map(t=>'<option>'+t+'</option>').join('')+'</select></label><label data-for="guest">Room<select name="room">'+options(state.rooms.map(r=>r.id),'','Choose room')+'</select></label><label data-for="staff">Staff name<input name="name" maxlength="60"></label><label data-for="maintenance">Ticket / approval<input name="ticket" maxlength="30" placeholder="WO-1234"></label><label>Card UID<input name="uid" id="uid" maxlength="8" placeholder="Tap blank card" autocomplete="off"></label><button type="button" data-fill="1">Tap blank card</button><button class="primary">Issue and encode</button></form><p class="muted">Guest cards bind to the room reservation and key generation, up to '+CFG.guestMax+' per room. Staff cards are limited by role permission.</p>'+table(['Room','Guest','Clean','Out of order','Controller','Guest cards','Can issue'],state.rooms.map(r=>[r.id,esc(r.stay?r.stay.guest:'—'),r.clean,r.hold?esc(r.hold):'No',r.online?'Online':'Offline',guestCards(r).length+'/'+CFG.guestMax,guestBlock(r)?tag(guestBlock(r),'warn'):tag('Yes','good')]),''),
-  registry:()=>table(cardCols.concat(['']),state.cards.filter(c=>c.status==='active').map(c=>cardRow(c).concat(['<div class="actions">'+(c.room?cbtn('Room','room',c.id):'')+cbtn('Revoke','revoke',c.id,!revokeOk(c))+(c.type==='guest'?cbtn('Lost','lost',c.id,!can('guest')):'')+cbtn('Expire now (demo)','expire',c.id)+'</div>'])),'No active cards.'),
+  issuance:()=>'<form data-form="issue" class="box"><h3 style="width:100%">Encoder (simulated USB reader/writer)</h3><label>Card type<select name="type" id="ctype">'+['guest','housekeeping','maintenance','master'].map(t=>'<option>'+t+'</option>').join('')+'</select></label><label data-for="guest">Room<select name="room">'+options(state.rooms.map(r=>r.id),'','Choose room')+'</select></label><label data-for="staff">Staff name<input name="name" maxlength="60"></label><label data-for="maintenance">Ticket / approval<input name="ticket" maxlength="30" placeholder="WO-1234"></label><label>Card UID<input name="uid" id="uid" maxlength="8" placeholder="Tap blank card" autocomplete="off"></label><button type="button" data-fill="1">Tap blank card</button><button class="primary">Issue and encode</button></form><p class="muted">Guest cards bind to the room reservation and key generation, up to '+CFG.guestMax+' per room.</p>'+table(['Room','Guest','Clean','Out of order','Controller','Guest cards','Can issue'],state.rooms.map(r=>[r.id,esc(r.stay?r.stay.guest:'—'),r.clean,r.hold?esc(r.hold):'No',r.online?'Online':'Offline',guestCards(r).length+'/'+CFG.guestMax,guestBlock(r)?tag(guestBlock(r),'warn'):tag('Yes','good')]),''),
+  registry:()=>table(cardCols.concat(['']),state.cards.filter(c=>c.status==='active').map(c=>cardRow(c).concat(['<div class="actions">'+(c.room?cbtn('Room','room',c.id):'')+cbtn('Revoke','revoke',c.id)+(c.type==='guest'?cbtn('Lost','lost',c.id):'')+cbtn('Expire now (demo)','expire',c.id)+'</div>'])),'No active cards.'),
   blacklist:()=>table(['Card','UID','Type','Room','Holder','Status','Reason','When (Manila)','By'],state.cards.filter(c=>c.status!=='active').map(c=>[esc(c.id),'<code>'+c.uid+'</code>',tag(c.type),c.room||'—',holder(c),cardTag(c),esc(c.reason||''),date(c.revokedAt),esc(c.revokedBy||'System')]),'No revoked, lost or expired cards yet.'),
-  'staff-cards':()=>'<p class="muted">Master cards active: '+state.cards.filter(c=>c.type==='master'&&c.status==='active').length+' of '+CFG.masterMax+'. Issuing staff cards needs Hotel Manager, Security Lead or System Admin. Use Keycard Issuance & Encoder.</p>'+table(cardCols.concat(['']),state.cards.filter(c=>c.type!=='guest').map(c=>cardRow(c).concat([c.status==='active'?cbtn('Revoke','revoke',c.id,!can('staff')):''])),'No staff cards.'),
+  'staff-cards':()=>'<p class="muted">Master cards active: '+state.cards.filter(c=>c.type==='master'&&c.status==='active').length+' of '+CFG.masterMax+'. Use Keycard Issuance & Encoder.</p>'+table(cardCols.concat(['']),state.cards.filter(c=>c.type!=='guest').map(c=>cardRow(c).concat([c.status==='active'?cbtn('Revoke','revoke',c.id):''])),'No staff cards.'),
   logs:()=>{
     const ev=[...new Set(state.logs.map(l=>l.event))].sort(),rows=state.logs.filter(l=>(!lf.room||String(l.room)===lf.room)&&(!lf.event||l.event===lf.event));
     return '<div class="bar"><select id="lroom" aria-label="Room">'+options(state.rooms.map(r=>r.id),lf.room,'All rooms')+'</select><select id="levent" aria-label="Event">'+options(ev,lf.event,'All events')+'</select><span class="muted">Read-only. Logs cannot be deleted or edited. Showing '+Math.min(rows.length,300)+' of '+rows.length+'.</span></div>'+table(['Time (Manila)','Room','Event','Card','UID','Detail','Actor'],rows.slice(0,300).map(l=>[date(l.t),l.room,esc(l.event),esc(l.card),esc(l.uid),esc(l.detail),esc(l.actor)]),'No events yet.');
@@ -314,7 +308,7 @@ function hardwareView(){
   let b='';
   if(hw==='encoder')b=table(['Setting','Value'],[['Reader/writer','USB 13.56 MHz RFID reader/writer (simulated in this demo)'],['Card technology','MIFARE DESFire EV2/EV3 (recommended)'],['Bridge','WebHID / WebSerial, or local WebSocket agent ws://localhost:9120'],['Adapter layer','RfidHardwareAdapter (src/lib/rfid/adapter.ts): Phase 1 manual/USB-HID, Phase 2 ESP32/MQTT or Tuya Zigbee, Phase 3 SALTO/VingCard/Onity'],['Status in this demo',tag('Simulated: use Tap blank card on Keycard Issuance','warn')]],'');
   if(hw==='devices')b=table(['Room','Device serial','Vendor type','Firmware','Grace (s)','Checkout cutoff (s)','Remote override','Online','Last heartbeat (Manila)'],state.rooms.map(r=>[r.id,'MOCK-'+(100000+r.id*37).toString(16).toUpperCase(),'mock','1.0.0',CFG.grace,CFG.cutoff,'Enabled',r.online?tag('Yes','good'):tag('No','bad'),r.online?date(Date.now()):date(r.offlineSince)]),'');
-  if(hw==='rules')b='<form data-form="rules" class="box"><h3 style="width:100%">Grace period and eco setback</h3><label>Grace period (s)<input name="grace" type="number" min="5" max="600" value="'+CFG.grace+'"></label><label>Checkout cutoff (s)<input name="cutoff" type="number" min="30" max="1800" value="'+CFG.cutoff+'"></label><label>Eco setback (°C)<input name="eco" type="number" min="22" max="30" value="'+CFG.ecoTemp+'"></label><label>OOO alert after (hours)<input name="ooo" type="number" min="1" max="720" value="'+CFG.ooo/3600+'"></label><label>Card in slot alert (hours)<input name="slot" type="number" min="1" max="24" value="'+CFG.slotHours+'"></label><button class="primary">Save rules</button></form><p class="muted">Lighting and outlets hard-cut after the grace period. HVAC goes to Eco Setback ('+CFG.ecoTemp+'°C, low fan) while a guest is staying and Full Off after checkout. Changes apply to new timers. Only System Admin may save.</p>';
+  if(hw==='rules')b='<form data-form="rules" class="box"><h3 style="width:100%">Grace period and eco setback</h3><label>Grace period (s)<input name="grace" type="number" min="5" max="600" value="'+CFG.grace+'"></label><label>Checkout cutoff (s)<input name="cutoff" type="number" min="30" max="1800" value="'+CFG.cutoff+'"></label><label>Eco setback (°C)<input name="eco" type="number" min="22" max="30" value="'+CFG.ecoTemp+'"></label><label>OOO alert after (hours)<input name="ooo" type="number" min="1" max="720" value="'+CFG.ooo/3600+'"></label><label>Card in slot alert (hours)<input name="slot" type="number" min="1" max="24" value="'+CFG.slotHours+'"></label><button class="primary">Save rules</button></form><p class="muted">Lighting and outlets hard-cut after the grace period. HVAC goes to Eco Setback ('+CFG.ecoTemp+'°C, low fan) while a guest is staying and Full Off after checkout. Changes apply to new timers.</p>';
   if(hw==='circuits')b=table(['Circuit bus','Connected loads','Controlled by RFID slot?','Behavior when card removed or room vacant'],[['Always-On Critical Bus','Fire/smoke/CO detectors, emergency and exit lights, minibar/refrigerator, in-room Wi-Fi AP, IP phone, RFID lock backup, IoT Power Controller','No (bypasses contactor)','Energized 24/7 unless breaker tripped or fire-panel master shutoff'],['Switched Comfort Bus','Main lighting, bedside/desk outlets, TV, bathroom exhaust fan (delayed off)','Yes (switched relay)','Grace delay ('+CFG.grace+' s) then power off'],['HVAC / Climate Bus (two-tier)','Split-type AC / FCU / thermostat','Yes (smart eco control)','Eco Setback ('+CFG.ecoTemp+'°C, low fan) while occupied-away; Full Off after check-out']].map(r=>r.map(esc)),'');
   if(hw==='gateway'){const off=state.rooms.filter(r=>!r.online);b='<div class="stats"><div class="stat"><span>Controllers online</span><strong>'+(state.rooms.length-off.length)+'/'+state.rooms.length+'</strong></div><div class="stat"><span>Offline</span><strong>'+off.length+'</strong></div><div class="stat"><span>Sync pending</span><strong>'+state.rooms.filter(r=>r.syncPending).length+'</strong></div><div class="stat"><span>Relay faults</span><strong>'+state.rooms.filter(r=>r.fault).length+'</strong></div></div>'+table(['Floor gateway','Rooms','Online','Status'],[2,3,4].map(f=>{const rs=state.rooms.filter(r=>r.floor===f),o=rs.filter(r=>r.online).length;return['GW-F'+f+' (simulated MQTT)',rs.length,o+'/'+rs.length,o===rs.length?tag('Healthy','good'):tag('Degraded','bad')];}),'');}
   return '<div class="tabs">'+tabs.map(t=>'<button data-hw="'+t[0]+'" class="'+(t[0]===hw?'active':'')+'">'+t[1]+'</button>').join('')+'</div>'+b;
@@ -322,8 +316,8 @@ function hardwareView(){
 function render(){
   const p=page(),rooms=state.rooms;
   $('crumb').textContent=PAGES[p];
-  $('nav').innerHTML='<div class="nav-label">ROOM MANAGEMENT</div>'+navLink('rooms')+'<div class="nav-label nl2">RFID &amp; ACCESS CONTROL</div>'+Object.keys(PAGES).slice(1).filter(k=>k!=='hardware').map(navLink).join('')+'<div class="nav-label nl2">SYSTEM ADMINISTRATION</div>'+navLink('hardware');
-  $('role').value=state.role;$('speed').value=state.speed;
+  $('nav').innerHTML='<div class="nav-label">ROOMS</div>'+navLink('rooms')+'<div class="nav-label nl2">RFID &amp; ACCESS CONTROL</div>'+Object.keys(PAGES).slice(1).filter(k=>k!=='hardware').map(navLink).join('')+'<div class="nav-label nl2">SYSTEM ADMINISTRATION</div>'+navLink('hardware');
+  $('speed').value=state.speed;
   const open=alerts().length;
   const stats=p==='rooms'?[['Total rooms',rooms.length],['Ready to assign',rooms.filter(r=>status(r)==='Ready').length],['Occupied',rooms.filter(r=>r.stay).length],['Out of order',rooms.filter(r=>r.hold).length]]:[['Active cards',state.cards.filter(c=>c.status==='active').length],['Rooms with relay on',rooms.filter(relayOn).length],['Offline controllers',rooms.filter(r=>!r.online).length],['Open alerts',open]];
   $('content').innerHTML='<section class="hero"><div><h1>'+esc(PAGES[p])+'</h1><p>'+HERO[p]+'</p></div>'+tag('Simulation: no real hardware')+'</section><section class="stats">'+stats.map(([l,v])=>'<div class="stat"><span>'+l+'</span><strong>'+v+'</strong></div>').join('')+'</section>'+views[p]();
@@ -350,16 +344,16 @@ function details(r){
   $('panel-title').innerHTML='<h2>Room '+r.id+'</h2><small>'+r.type+' · Floor '+r.floor+'</small>';
   const ov='<div class="actions">'+roomStatus(r)+' '+tag(r.clean,r.clean==='Dirty'?'warn':'good')+' '+powerTag(r)+(r.dnd?' '+tag('DND','warn'):'')+'</div>';
   if(page()==='rooms'){
-    const stay=r.stay?'<p><strong>'+esc(r.stay.guest)+'</strong> · '+esc(r.stay.id)+'<br><small>Checkout '+date(r.stay.until)+'</small></p><div class="actions">'+btn('Extend one day','extend')+btn('Check out','checkout')+btn(r.dnd?'Clear DND':'Set DND','dnd')+'</div><form data-form="transfer"><label>Transfer to ready room<select required name="target">'+options(state.rooms.filter(o=>status(o)==='Ready'&&o.online).map(o=>o.id),'','Choose room')+'</select></label><button>Transfer</button></form>':'<form data-form="checkin"><label>Guest name<input name="guest" required maxlength="60" value="'+esc(r.arrival?r.arrival.guest:'')+'"></label><label>Cards<select name="n"><option>1</option><option>2</option><option>3</option><option>4</option></select></label><button class="primary" '+(status(r)!=='Ready'||!r.online?'disabled':'')+'>Check in and issue cards</button></form>'+(r.arrival?'<div class="actions" style="margin-top:10px">'+btn('Pre-Cool Room (15 min)','precool',false,!r.online||!can('override'))+'<small>Expected arrival: '+esc(r.arrival.guest)+'</small></div>':'');
+    const stay=r.stay?'<p><strong>'+esc(r.stay.guest)+'</strong> · '+esc(r.stay.id)+'<br><small>Checkout '+date(r.stay.until)+'</small></p><div class="actions">'+btn('Extend one day','extend')+btn('Check out','checkout')+btn(r.dnd?'Clear DND':'Set DND','dnd')+'</div><form data-form="transfer"><label>Transfer to ready room<select required name="target">'+options(state.rooms.filter(o=>status(o)==='Ready'&&o.online).map(o=>o.id),'','Choose room')+'</select></label><button>Transfer</button></form>':'<form data-form="checkin"><label>Guest name<input name="guest" required maxlength="60" value="'+esc(r.arrival?r.arrival.guest:'')+'"></label><label>Cards<select name="n"><option>1</option><option>2</option><option>3</option><option>4</option></select></label><button class="primary" '+(status(r)!=='Ready'||!r.online?'disabled':'')+'>Check in and issue cards</button></form>'+(r.arrival?'<div class="actions" style="margin-top:10px">'+btn('Pre-Cool Room (15 min)','precool',false,!r.online)+'<small>Expected arrival: '+esc(r.arrival.guest)+'</small></div>':'');
     $('panel-body').innerHTML=ov+box('Front Desk',stay)+box('Housekeeping',btn(r.clean==='Clean'?'Mark dirty':'Mark clean','clean')+(r.task?' '+tag('Task: '+r.task,'good'):''))+box('Out-of-order hold',r.hold?'<p>'+esc(r.hold)+'</p>'+btn('Release hold','release'):'<form data-form="hold"><label>Reason<input name="reason" required maxlength="90" placeholder="e.g. HVAC inspection"></label><button '+(r.stay?'disabled':'')+'>Place hold</button></form>')+box('RFID & Room Power','<p>'+guestCards(r).length+'/'+CFG.guestMax+' guest card(s) · '+PW[powerState(r)][0]+'</p>'+guestCards(r).map(c=>'<p><small>'+esc(c.id)+' · valid until '+date(c.until)+'</small></p>').join('')+btn('Open Active Card Registry','open-rfid'));
     return;
   }
   const now=Date.now(),cards=guestCards(r),blk=guestBlock(r);
-  $('panel-body').innerHTML=ov+box('Guest cards ('+cards.length+'/'+CFG.guestMax+')',(cards.length?cards.map(c=>'<div class="box"><strong>'+esc(c.id)+'</strong> <small>gen '+c.gen+' · expires '+date(c.until)+'</small><div class="actions">'+cbtn('Report lost','lost',c.id,!can('guest'))+cbtn('Revoke','revoke',c.id,!can('guest'))+'</div></div>').join(''):'<p>No active guest cards.</p>')+'<p><small>Key generation '+r.gen+(blk?' · Issue blocked: '+blk:'')+'</small></p>'+btn('Issue guest card','issue',true,!!blk))
+  $('panel-body').innerHTML=ov+box('Guest cards ('+cards.length+'/'+CFG.guestMax+')',(cards.length?cards.map(c=>'<div class="box"><strong>'+esc(c.id)+'</strong> <small>gen '+c.gen+' · expires '+date(c.until)+'</small><div class="actions">'+cbtn('Report lost','lost',c.id)+cbtn('Revoke','revoke',c.id)+'</div></div>').join(''):'<p>No active guest cards.</p>')+'<p><small>Key generation '+r.gen+(blk?' · Issue blocked: '+blk:'')+'</small></p>'+btn('Issue guest card','issue',true,!!blk))
   +box('Power slot','<form data-form="insert"><label>Card<select name="card" required><option value="">Choose a card</option>'+state.cards.map(c=>'<option value="'+esc(c.id)+'">'+esc(c.id)+' · '+c.type+' · '+(c.room?'Rm '+c.room:'staff')+' · '+cardStatus(c,now)+'</option>').join('')+'<option value="__dummy">Unregistered / dummy card</option></select></label><button class="primary">Insert card</button></form><p>'+(r.slot.length?r.slot.map(id=>esc(id)+' '+btn('Remove','remove/'+id)).join(' '):'<small>Slot is empty</small>')+'</p><p><small id="cd">'+countdown(r)+'</small></p>')
   +box('Controller','<p>'+tag(r.online?'Online':'Offline',r.online?'good':'bad')+' '+tag(relayOn(r)?'Switched relay closed':'Switched relay open')+(r.syncPending?' '+tag('Sync pending','bad'):'')+'<br><small>Always-on circuits stay energized.</small></p><div class="actions">'+btn(r.online?'Simulate outage':'Reconnect','connection')+btn(r.fault?'Clear relay fault':'Simulate relay fault','fault')+'</div>')
-  +box('Remote override','<p><small>'+esc(state.role)+(can('override')?' may override.':' cannot override power.')+(r.override?' Active: '+r.override.mode+' ('+esc(r.override.reason)+')':'')+'</small></p><div class="actions"><select id="ovr" aria-label="Override reason"><option value="">Reason</option><option>Pre-arrival cool</option><option>Emergency</option><option>Maintenance test</option><option>Guest request</option></select>'+['ON','OFF','PRE_COOL'].map(m=>btn(m,'override/'+m,false,!r.online||!can('override'))).join('')+btn('Cancel','cancelov',false,!r.override)+'</div>')
-  +box('Room operations',btn('Open Room Management','open-rooms'));
+  +box('Remote override','<p><small>'+(r.override?'Active: '+r.override.mode+' ('+esc(r.override.reason)+')':'')+'</small></p><div class="actions"><select id="ovr" aria-label="Override reason"><option value="">Reason</option><option>Pre-arrival cool</option><option>Emergency</option><option>Maintenance test</option><option>Guest request</option></select>'+['ON','OFF','PRE_COOL'].map(m=>btn(m,'override/'+m,false,!r.online)).join('')+btn('Cancel','cancelov',false,!r.override)+'</div>')
+  +box('Room operations',btn('Open Room Controls','open-rooms'));
 }
 function openRoom(id){selected=R(id);if(!selected)return;details(selected);if(!$('panel').open)$('panel').showModal();}
 function notice(m){$('toast').textContent=m;$('toast').classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').classList.remove('show'),3600);}
@@ -368,7 +362,6 @@ function cardDo(kind,id){
   const c=C(id);if(!c)return;
   if(kind==='room')return openRoom(c.room);
   if(kind==='expire'){c.until=Date.now()-1000;return commit('Card '+id+' set to expire (demo).');}
-  if(!can(c.type==='guest'?'guest':'staff'))return notice('Not permitted for '+state.role+'.');
   if(c.status!=='active')return;
   if(kind==='lost'){if(c.type!=='guest')return;lostCard(c);return commit('Card lost. Key generation increased; re-issue other cards for room '+c.room+'.');}
   revokeCard(c,'manual');lg(R(c.room),'card_revoked',{card:c,detail:'manual'});afterAny(c);commit('Card '+id+' revoked.');
@@ -378,7 +371,6 @@ function action(v){
   const [k,a]=v.split('/'),b=powerState(r);let msg='Room '+r.id+' updated.';
   if(k==='open-rfid'){$('panel').close();location.hash='registry';return;}
   if(k==='open-rooms'){location.hash='rooms';return;}
-  if(['extend','checkout'].includes(k)&&!can('guest'))return notice('Not permitted for '+state.role+'.');
   if(k==='clean'){r.clean=r.clean==='Clean'?'Dirty':'Clean';lg(r,'housekeeping_updated',{detail:r.clean});}
   else if(k==='release'){r.hold='';r.holdSince=0;lg(r,'ooo_released');}
   else if(k==='dnd'){r.dnd=!r.dnd;lg(r,'dnd_'+(r.dnd?'set':'cleared'));}
@@ -394,7 +386,7 @@ function action(v){
   else if(k==='fault'){r.fault=!r.fault;r.faultSince=Date.now();lg(r,r.fault?'relay_fault':'relay_fault_cleared',{detail:'Current draw detected while relay is open (simulated)',actor:'Controller'});msg=r.fault?(relayOn(r)?'Fault set. It raises an alert only while the relay is open.':'Relay fault raised: see Alerts.'):'Relay fault cleared.';}
   else if(k==='precool'){const e=override(r,'PRE_COOL','Pre-arrival cool');if(e)return notice(e);msg='Pre-cool started. Reverts to standby if no check-in within '+CFG.pre/60+' min (demo scaled).';}
   else if(k==='override'){const e=override(r,a,$('ovr').value);if(e)return notice(e);}
-  else if(k==='cancelov'){if(!can('override'))return notice('Not permitted for '+state.role+'.');r.override=null;lg(r,'remote_override_off',{detail:'cancelled'});if(!r.slot.length)r.graceEnd=0;}
+  else if(k==='cancelov'){r.override=null;lg(r,'remote_override_off',{detail:'cancelled'});if(!r.slot.length)r.graceEnd=0;}
   else return;
   trans(r,b);commit(msg);
 }
@@ -403,7 +395,6 @@ function formAction(e){
   e.preventDefault();
   const d=new FormData(f),r=selected,k=f.dataset.form;let b;
   if(k==='rules'){
-    if(state.role!=='System Admin')return notice('Not permitted: only System Admin can change rules.');
     const n=x=>Number(d.get(x));
     state.cfg={grace:n('grace'),cutoff:n('cutoff'),ecoTemp:n('eco'),ooo:n('ooo')*3600,slotHours:n('slot')};
     Object.assign(CFG,state.cfg);lg(null,'rules_changed',{detail:JSON.stringify(state.cfg)});return commit('Rules saved. They apply to new timers.');
@@ -412,14 +403,12 @@ function formAction(e){
   b=powerState(r);
   if(k==='checkin'){
     const guest=d.get('guest').trim();
-    if(!can('guest'))return notice('Not permitted for '+state.role+'.');
     if(!guest||status(r)!=='Ready'||!r.online)return notice('Needs a clean, vacant, online room and a guest name.');
     r.stay={guest,id:'RES-'+r.id+'-'+state.next++,until:noon()};r.arrival=null;if(r.override&&r.override.mode==='PRE_COOL')r.override=null;
     lg(r,'checkin',{detail:r.stay.id});
     for(let i=0;i<Number(d.get('n'));i++){const err=issueCard({type:'guest',room:r.id,uid:hex()});if(err)return commit(err);}
   }else if(k==='transfer'){
     const nx=R(d.get('target'));
-    if(!can('guest'))return notice('Not permitted for '+state.role+'.');
     if(!r.stay||!nx||status(nx)!=='Ready'||!nx.online)return notice('Choose a ready, online room.');
     const n=guestCards(r).length||1;
     nx.stay=r.stay;revokeGuest(r,'room_transfer');r.stay=null;r.clean='Dirty';r.dnd=false;
@@ -473,8 +462,6 @@ $('content').addEventListener('change',e=>{
   if(id==='lroom'){lf.room=value;render();}
   if(id==='levent'){lf.event=value;render();}
 });
-$('role').innerHTML=ROLES.map(x=>'<option>'+x+'</option>').join('');
-$('role').onchange=e=>{state.role=e.target.value;commit();};
 $('speed').onchange=e=>{state.speed=Number(e.target.value);commit('Demo speed applies to new timers.');};
 $('close').onclick=()=>$('panel').close();
 window.addEventListener('hashchange',()=>{render();if($('panel').open&&selected)details(selected);});

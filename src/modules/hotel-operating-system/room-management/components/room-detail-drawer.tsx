@@ -415,7 +415,7 @@ export function RoomDetailDrawer({
                   </p>
                 </div>
                 <Link
-                  href={`/hos/rfid-power?room=${room.id}`}
+                  href="/hos/room-management/rfid"
                   className="px-3 py-1.5 rounded-lg bg-[#244ddc] hover:bg-[#1d3eb8] text-white font-semibold shrink-0"
                 >
                   Open RFID &amp; Power
