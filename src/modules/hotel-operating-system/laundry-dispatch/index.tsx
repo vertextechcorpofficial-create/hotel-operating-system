@@ -4,7 +4,8 @@ import { useCallback, useEffect, useState } from "react";
 import {
   AlertCircle,
   AlertTriangle,
-  Bell,
+  CheckCircle2,
+  Clock,
   Loader2,
   Plus,
   Receipt,
@@ -28,7 +29,7 @@ import {
 } from "./lib/laundry-engine";
 import type { LaundryDispatchPayload, LaundryRole } from "./types";
 
-type LaundrySubView = "tickets" | "batches";
+type LaundrySubView = "tickets" | "vendors" | "linen";
 
 interface OverrideRequest {
   type: "reopen" | "damage_credit";
@@ -53,6 +54,7 @@ export default function LaundryDispatchModule() {
 
   const [newModalOpen, setNewModalOpen] = useState(false);
   const [foliosOpen, setFoliosOpen] = useState(false);
+  const [drawerOpen, setDrawerOpen] = useState(false);
   const [overrideReq, setOverrideReq] = useState<OverrideRequest | null>(null);
   const [mutating, setMutating] = useState(false);
 
@@ -307,68 +309,76 @@ export default function LaundryDispatchModule() {
   const selectedOrder =
     data.orders.find((o) => o.id === selectedOrderId) || data.orders[0] || null;
 
+  const activeTicketsCount = data.orders.filter(
+    (o) => !["Delivered", "Cancelled"].includes(o.status)
+  ).length;
+  const readyTicketsCount = data.orders.filter(
+    (o) => o.status === "Quality Check / Ready"
+  ).length;
+
   return (
-    <div className="max-w-[1440px] w-full mx-auto px-2 sm:px-4 py-2 space-y-6">
-      {/* Page Title & Metadata Header (Aligned 1-to-1 with HOS Modules) */}
-      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
-        <div>
-          <div className="flex flex-wrap items-center gap-2.5">
-            <span className="w-8 h-8 rounded-lg bg-blue-50 dark:bg-blue-950/50 border border-blue-100 dark:border-blue-900 text-[#1a68ff] dark:text-blue-400 flex items-center justify-center">
+    <div className="max-w-[1600px] w-full mx-auto px-2 sm:px-4 py-2 space-y-6">
+      {/* Page Title & Action Toolbar */}
+      <div className="flex flex-col xl:flex-row xl:items-start xl:justify-between gap-4">
+        <div className="max-w-xl">
+          <div className="flex items-center gap-2.5">
+            <span className="w-8 h-8 rounded-xl bg-blue-50 dark:bg-blue-950/50 border border-blue-100 dark:border-blue-900 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
               <Shirt className="w-4 h-4" />
             </span>
-            <h1 className="text-2xl font-extrabold tracking-tight text-foreground">
+            <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-foreground">
               Laundry &amp; Valet Dry-Cleaning Tracker
             </h1>
           </div>
-          <p className="text-xs sm:text-sm text-muted-foreground mt-1">
+          <p className="text-xs text-muted-foreground mt-1.5 leading-relaxed">
             Track billable guest valet garments, Express/Standard SLA timers,
             outsourced vendor batches, and bulk hotel linen processing.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5 self-start lg:self-center shrink-0 whitespace-nowrap">
-          <div className="inline-flex items-center bg-muted p-1 rounded-xl border border-border">
+        <div className="flex flex-wrap items-center gap-2.5 self-start xl:self-center shrink-0">
+          <div className="inline-flex items-center bg-muted/90 border border-border p-1 rounded-xl">
             <button
               type="button"
               onClick={() => setSubView("tickets")}
-              className={`px-3.5 py-1.5 rounded-lg text-xs transition ${
+              className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
                 subView === "tickets"
-                  ? "font-semibold bg-card text-foreground shadow-2xs"
-                  : "font-medium text-muted-foreground hover:text-foreground"
+                  ? "bg-card text-foreground shadow-2xs"
+                  : "text-muted-foreground hover:text-foreground"
               }`}
             >
-              Tickets &amp; SLA Queue ({data.orders.length})
+              Valet Queue ({data.orders.length})
             </button>
             <button
               type="button"
-              onClick={() => setSubView("batches")}
-              className={`px-3.5 py-1.5 rounded-lg text-xs transition ${
-                subView === "batches"
-                  ? "font-semibold bg-card text-foreground shadow-2xs"
-                  : "font-medium text-muted-foreground hover:text-foreground"
+              onClick={() => setSubView("vendors")}
+              className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
+                subView === "vendors"
+                  ? "bg-card text-foreground shadow-2xs"
+                  : "text-muted-foreground hover:text-foreground"
               }`}
             >
-              Vendor Batches &amp; Linen
+              Vendor Batches
+            </button>
+            <button
+              type="button"
+              onClick={() => setSubView("linen")}
+              className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
+                subView === "linen"
+                  ? "bg-card text-foreground shadow-2xs"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              Linen Sync
             </button>
           </div>
 
           <button
             type="button"
             onClick={() => setFoliosOpen(true)}
-            className="inline-flex items-center gap-1.5 bg-card hover:bg-muted text-foreground border border-border text-xs font-semibold px-3.5 py-2.5 rounded-xl shadow-2xs transition"
+            className="inline-flex items-center gap-1.5 bg-card hover:bg-muted text-foreground border border-border text-xs font-semibold px-3.5 py-2 rounded-xl shadow-2xs transition cursor-pointer"
           >
             <Receipt className="w-3.5 h-3.5 text-muted-foreground" />
             <span>Folios ({data.folios.length})</span>
-          </button>
-
-          <button
-            type="button"
-            disabled={mutating}
-            onClick={() => void postBatchOrAlertAction("trigger_checkout_alert")}
-            className="inline-flex items-center gap-1.5 bg-amber-50 dark:bg-amber-950/40 hover:bg-amber-100 dark:hover:bg-amber-900/50 text-amber-900 dark:text-amber-300 border border-amber-200 dark:border-amber-800 text-xs font-semibold px-3.5 py-2.5 rounded-xl shadow-2xs transition disabled:opacity-50"
-          >
-            <Bell className="w-3.5 h-3.5" />
-            <span>Test Early Checkout Alert</span>
           </button>
 
           <button
@@ -382,62 +392,123 @@ export default function LaundryDispatchModule() {
               }
               setNewModalOpen(true);
             }}
-            className="inline-flex items-center gap-1.5 bg-slate-950 hover:bg-slate-800 dark:bg-[#1a68ff] dark:hover:bg-[#1557d6] text-white text-xs font-semibold px-4 py-2.5 rounded-xl shadow-2xs transition"
+            className="inline-flex items-center gap-1.5 bg-slate-950 hover:bg-slate-800 dark:bg-blue-600 dark:hover:bg-blue-700 text-white text-xs font-semibold px-4 py-2 rounded-xl shadow-xs transition cursor-pointer"
           >
             <Plus className="w-3.5 h-3.5" />
-            <span>New Laundry Ticket</span>
+            <span>New Ticket</span>
           </button>
         </div>
       </div>
 
-      {/* Urgent Early-Checkout Guest Banner */}
-      {data.checkoutAlert ? (
-        <div className="rounded-2xl border border-red-200 dark:border-red-900 bg-red-50/90 dark:bg-red-950/40 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex items-start gap-3">
-            <div className="w-8 h-8 rounded-xl bg-red-100 dark:bg-red-900/60 text-red-700 dark:text-red-300 flex items-center justify-center shrink-0 mt-0.5">
-              <AlertTriangle className="w-4 h-4" />
-            </div>
-            <div>
-              <div className="text-xs font-bold text-red-900 dark:text-red-200">
-                Urgent Front Desk Checkout Alert: Unreturned Guest Garments!
+      {/* Focused Single-Column Workspace */}
+      <div className="space-y-6">
+        {subView === "tickets" ? (
+          <div className="space-y-4">
+            {/* 3-Card Summary Strip */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div className="bg-card rounded-2xl border border-border p-4 flex items-center justify-between shadow-2xs">
+                <div>
+                  <div className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
+                    Active Tickets
+                  </div>
+                  <div className="text-2xl font-extrabold text-foreground mt-1 tabular-nums">
+                    {activeTicketsCount}
+                  </div>
+                </div>
+                <div className="w-9 h-9 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 flex items-center justify-center">
+                  <Shirt className="w-4 h-4" />
+                </div>
               </div>
-              <p className="text-xs text-red-800 dark:text-red-300 mt-0.5">
-                {data.checkoutAlert.message}
-              </p>
+
+              <div className="bg-card rounded-2xl border border-border p-4 flex items-center justify-between shadow-2xs">
+                <div>
+                  <div className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
+                    Ready for Delivery
+                  </div>
+                  <div className="text-2xl font-extrabold text-blue-600 dark:text-blue-400 mt-1 tabular-nums">
+                    {readyTicketsCount}
+                  </div>
+                </div>
+                <div className="w-9 h-9 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+                  <CheckCircle2 className="w-4 h-4" />
+                </div>
+              </div>
+
+              <div className="bg-card rounded-2xl border border-border p-4 flex items-center justify-between shadow-2xs">
+                <div>
+                  <div className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
+                    Early Checkout
+                  </div>
+                  <button
+                    type="button"
+                    disabled={mutating}
+                    onClick={() => void postBatchOrAlertAction("trigger_checkout_alert")}
+                    className="mt-1.5 inline-flex items-center gap-1.5 text-xs font-bold text-amber-700 dark:text-amber-400 hover:underline cursor-pointer disabled:opacity-50"
+                  >
+                    <span>Check Priority Room</span>
+                  </button>
+                </div>
+                <div className="w-9 h-9 rounded-xl bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 flex items-center justify-center">
+                  <Clock className="w-4 h-4" />
+                </div>
+              </div>
             </div>
-          </div>
 
-          <div className="flex items-center gap-2 shrink-0">
-            <button
-              type="button"
-              disabled={mutating}
-              onClick={() =>
-                void patchOrder(data.checkoutAlert!.ticketId, {
-                  action: "expedite",
-                })
-              }
-              className="px-3 py-1.5 rounded-lg bg-red-700 hover:bg-red-800 text-white text-xs font-semibold transition"
-            >
-              Expedite &amp; Notify Runner
-            </button>
-            <button
-              type="button"
-              disabled={mutating}
-              onClick={() =>
-                void postBatchOrAlertAction("dismiss_checkout_alert")
-              }
-              className="px-2.5 py-1.5 rounded-lg border border-red-200 dark:border-red-800 bg-card text-red-700 dark:text-red-300 text-xs font-semibold disabled:opacity-50"
-            >
-              Dismiss
-            </button>
-          </div>
-        </div>
-      ) : null}
+            {/* Early Checkout Alert Strip */}
+            {data.checkoutAlert ? (
+              <div className="rounded-2xl border border-amber-300 dark:border-amber-800 bg-amber-50/90 dark:bg-amber-950/40 px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs">
+                <div className="flex items-start sm:items-center gap-3">
+                  <div className="w-8 h-8 rounded-xl bg-amber-500 text-white flex items-center justify-center shrink-0">
+                    <AlertTriangle className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <div className="text-xs font-bold text-amber-950 dark:text-amber-200">
+                      Urgent Front Desk Checkout Alert: Unreturned Guest Garments!
+                    </div>
+                    <p className="text-[11px] text-amber-800 dark:text-amber-300 mt-0.5">
+                      {data.checkoutAlert.message}
+                    </p>
+                  </div>
+                </div>
 
-      {/* 2-Column Workspace */}
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
-        <div className="xl:col-span-8">
-          {subView === "tickets" ? (
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    disabled={mutating}
+                    onClick={() => {
+                      setSelectedOrderId(data.checkoutAlert!.ticketId);
+                      setDrawerOpen(true);
+                    }}
+                    className="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold transition cursor-pointer"
+                  >
+                    Open Ticket
+                  </button>
+                  <button
+                    type="button"
+                    disabled={mutating}
+                    onClick={() =>
+                      void patchOrder(data.checkoutAlert!.ticketId, {
+                        action: "expedite",
+                      })
+                    }
+                    className="px-3 py-1.5 rounded-lg bg-red-700 hover:bg-red-800 text-white text-xs font-semibold transition cursor-pointer"
+                  >
+                    Expedite
+                  </button>
+                  <button
+                    type="button"
+                    disabled={mutating}
+                    onClick={() =>
+                      void postBatchOrAlertAction("dismiss_checkout_alert")
+                    }
+                    className="px-2.5 py-1.5 rounded-lg border border-amber-300 dark:border-amber-700 bg-card text-amber-900 dark:text-amber-200 text-xs font-semibold cursor-pointer disabled:opacity-50"
+                  >
+                    Dismiss
+                  </button>
+                </div>
+              </div>
+            ) : null}
+
             <TicketsWorkspace
               orders={data.orders}
               selectedOrderId={selectedOrder?.id || ""}
@@ -447,45 +518,55 @@ export default function LaundryDispatchModule() {
               onTypeFilterChange={setTypeFilter}
               onStatusFilterChange={setStatusFilter}
               onExpressOnlyChange={setExpressOnly}
-              onSelectOrder={setSelectedOrderId}
+              onSelectOrder={(id) => {
+                setSelectedOrderId(id);
+                setDrawerOpen(true);
+              }}
             />
-          ) : (
-            <BatchesTab
-              vendorBatches={data.vendorBatches}
-              linenStock={data.linenStock}
-              mutating={mutating}
-              onDispatchVendorBatch={() =>
-                void postBatchOrAlertAction("dispatch_vendor_batch")
-              }
-            />
-          )}
-        </div>
-
-        <TicketSummaryCard
-          order={selectedOrder}
-          mutating={mutating}
-          onAdvanceStatus={(id) => {
-            if (!canRoleTransitionLaundryStatus(activeRole)) {
-              toast.error(
-                `Role "${activeRole}" cannot transition laundry order states.`
-              );
-              return;
+          </div>
+        ) : (
+          <BatchesTab
+            view={subView}
+            vendorBatches={data.vendorBatches}
+            linenStock={data.linenStock}
+            mutating={mutating}
+            onDispatchVendorBatch={() =>
+              void postBatchOrAlertAction("dispatch_vendor_batch")
             }
-            void patchOrder(id, { action: "advance" });
-          }}
-          onPostToFolio={(id) => {
-            if (!canRoleTransitionLaundryStatus(activeRole)) {
-              toast.error(
-                `Role "${activeRole}" cannot post valet charges.`
-              );
-              return;
-            }
-            void patchOrder(id, { action: "post_folio" });
-          }}
-          onRequestOverride={handleRequestOverride}
-          onDeleteTicket={(id) => void handleDeleteTicket(id)}
-        />
+            onSyncCounts={() => void fetchLaundryData()}
+          />
+        )}
       </div>
+
+      <TicketSummaryCard
+        open={drawerOpen}
+        order={selectedOrder}
+        mutating={mutating}
+        onClose={() => setDrawerOpen(false)}
+        onAdvanceStatus={(id) => {
+          if (!canRoleTransitionLaundryStatus(activeRole)) {
+            toast.error(
+              `Role "${activeRole}" cannot transition laundry order states.`
+            );
+            return;
+          }
+          void patchOrder(id, { action: "advance" });
+        }}
+        onPostToFolio={(id) => {
+          if (!canRoleTransitionLaundryStatus(activeRole)) {
+            toast.error(
+              `Role "${activeRole}" cannot post valet charges.`
+            );
+            return;
+          }
+          void patchOrder(id, { action: "post_folio" });
+        }}
+        onRequestOverride={handleRequestOverride}
+        onDeleteTicket={(id) => {
+          void handleDeleteTicket(id);
+          setDrawerOpen(false);
+        }}
+      />
 
       {newModalOpen ? (
         <NewLaundryModal
