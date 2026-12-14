@@ -74,17 +74,42 @@ export function getManilaTimestamp(): string {
   });
 }
 
-export const TODAY_KEY = "2026-12-09";
+function getManilaTodayKey(): string {
+  return new Date(Date.now() + 8 * 3600_000).toISOString().split("T")[0];
+}
 
-const INITIAL_DAYS: ForecastDay[] = [
-  { key: "2026-12-07", label: "Mon", dateShort: "Dec 7", occupancy: 72, recStaff: 6 },
-  { key: "2026-12-08", label: "Tue", dateShort: "Dec 8", occupancy: 78, recStaff: 6 },
-  { key: "2026-12-09", label: "Wed", dateShort: "Dec 9", occupancy: 84, recStaff: 7, isToday: true },
-  { key: "2026-12-10", label: "Thu", dateShort: "Dec 10", occupancy: 88, recStaff: 7 },
-  { key: "2026-12-11", label: "Fri", dateShort: "Dec 11", occupancy: 95, recStaff: 8 },
-  { key: "2026-12-12", label: "Sat", dateShort: "Dec 12", occupancy: 98, recStaff: 8 },
-  { key: "2026-12-13", label: "Sun", dateShort: "Dec 13", occupancy: 82, recStaff: 7 },
-];
+export const TODAY_KEY = getManilaTodayKey();
+
+const DAY_LABELS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] as const;
+const MONTH_NAMES = [
+  "Jan", "Feb", "Mar", "Apr", "May", "Jun",
+  "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+] as const;
+const DAY_OCCUPANCY = [72, 78, 84, 88, 95, 98, 82] as const;
+const DAY_REC_STAFF = [6, 6, 7, 7, 8, 8, 7] as const;
+
+function buildCurrentWeekDays(todayKey: string = getManilaTodayKey()): ForecastDay[] {
+  const [y, m, d] = todayKey.split("-").map(Number);
+  const todayUtc = new Date(Date.UTC(y, m - 1, d));
+  const monOffset = (todayUtc.getUTCDay() + 6) % 7;
+  const mondayMs = todayUtc.getTime() - monOffset * 86_400_000;
+
+  return DAY_LABELS.map((label, idx) => {
+    const dt = new Date(mondayMs + idx * 86_400_000);
+    const key = dt.toISOString().split("T")[0];
+    const dateShort = `${MONTH_NAMES[dt.getUTCMonth()]} ${dt.getUTCDate()}`;
+    return {
+      key,
+      label,
+      dateShort,
+      occupancy: DAY_OCCUPANCY[idx],
+      recStaff: DAY_REC_STAFF[idx],
+      ...(key === todayKey ? { isToday: true } : {}),
+    };
+  });
+}
+
+const INITIAL_DAYS: ForecastDay[] = buildCurrentWeekDays();
 
 const INITIAL_STAFF: StaffMember[] = [
   { id: "EMP-101", name: "Camille Bautista", dept: "Front Desk", roleTitle: "Lead Cashier", active: true },
@@ -98,17 +123,31 @@ const INITIAL_STAFF: StaffMember[] = [
   { id: "EMP-109", name: "Kevin Tan", dept: "Front Desk", roleTitle: "Former Agent", active: false },
 ];
 
-const INITIAL_SCHEDULES: ScheduleMatrix = {
-  "EMP-101": { "2026-12-07": "Morning", "2026-12-08": "Morning", "2026-12-09": "Morning", "2026-12-10": "Morning", "2026-12-11": "Morning", "2026-12-12": "", "2026-12-13": "Morning" },
-  "EMP-102": { "2026-12-07": "Swing", "2026-12-08": "Swing", "2026-12-09": "Swing", "2026-12-10": "Swing", "2026-12-11": "Swing", "2026-12-12": "Morning", "2026-12-13": "Swing" },
-  "EMP-103": { "2026-12-07": "Graveyard", "2026-12-08": "Graveyard", "2026-12-09": "Graveyard", "2026-12-10": "Graveyard", "2026-12-11": "", "2026-12-12": "Graveyard", "2026-12-13": "Graveyard" },
-  "EMP-104": { "2026-12-07": "Morning", "2026-12-08": "Morning", "2026-12-09": "Morning", "2026-12-10": "", "2026-12-11": "Morning", "2026-12-12": "Morning", "2026-12-13": "Morning" },
-  "EMP-105": { "2026-12-07": "Morning", "2026-12-08": "Swing", "2026-12-09": "Swing", "2026-12-10": "Swing", "2026-12-11": "Swing", "2026-12-12": "Swing", "2026-12-13": "" },
-  "EMP-106": { "2026-12-07": "Graveyard", "2026-12-08": "Graveyard", "2026-12-09": "Graveyard", "2026-12-10": "Graveyard", "2026-12-11": "Graveyard", "2026-12-12": "Graveyard", "2026-12-13": "Graveyard" },
-  "EMP-107": { "2026-12-07": "Morning", "2026-12-08": "Morning", "2026-12-09": "Morning", "2026-12-10": "Morning", "2026-12-11": "Morning", "2026-12-12": "", "2026-12-13": "" },
-  "EMP-108": { "2026-12-07": "Swing", "2026-12-08": "Swing", "2026-12-09": "Swing", "2026-12-10": "Swing", "2026-12-11": "Swing", "2026-12-12": "Swing", "2026-12-13": "Morning" },
-  "EMP-109": { "2026-12-07": "Morning", "2026-12-08": "", "2026-12-09": "", "2026-12-10": "", "2026-12-11": "", "2026-12-12": "", "2026-12-13": "" },
+// Mon..Sun recurring shift templates per employee
+const WEEKLY_SHIFT_PATTERNS: Record<string, Array<ShiftTemplate | "">> = {
+  "EMP-101": ["Morning", "Morning", "Morning", "Morning", "Morning", "", "Morning"],
+  "EMP-102": ["Swing", "Swing", "Swing", "Swing", "Swing", "Morning", "Swing"],
+  "EMP-103": ["Graveyard", "Graveyard", "Graveyard", "Graveyard", "", "Graveyard", "Graveyard"],
+  "EMP-104": ["Morning", "Morning", "Morning", "", "Morning", "Morning", "Morning"],
+  "EMP-105": ["Morning", "Swing", "Swing", "Swing", "Swing", "Swing", ""],
+  "EMP-106": ["Graveyard", "Graveyard", "Graveyard", "Graveyard", "Graveyard", "Graveyard", "Graveyard"],
+  "EMP-107": ["Morning", "Morning", "Morning", "Morning", "Morning", "", ""],
+  "EMP-108": ["Swing", "Swing", "Swing", "Swing", "Swing", "Swing", "Morning"],
+  "EMP-109": ["Morning", "", "", "", "", "", ""],
 };
+
+function buildInitialSchedules(days: ForecastDay[]): ScheduleMatrix {
+  const matrix: ScheduleMatrix = {};
+  for (const [empId, pattern] of Object.entries(WEEKLY_SHIFT_PATTERNS)) {
+    matrix[empId] = {};
+    days.forEach((day, idx) => {
+      matrix[empId][day.key] = pattern[idx] ?? "";
+    });
+  }
+  return matrix;
+}
+
+const INITIAL_SCHEDULES: ScheduleMatrix = buildInitialSchedules(INITIAL_DAYS);
 
 const INITIAL_ATTENDANCE: AttendanceLog[] = [
   {
@@ -547,16 +586,28 @@ export async function getClockedInCashiersSummary(): Promise<{
 
 export async function getDeptScheduleAvailability(
   dept: RosterDepartment,
-  dateKey: string = TODAY_KEY
+  dateKey: string = getManilaTodayKey()
 ): Promise<Array<{ id: string; name: string; shift: ShiftTemplate | "" }>> {
   const ws = await getRosterWorkspace();
+  const [y, m, d] = dateKey.split("-").map(Number);
+  const dowIdx =
+    Number.isInteger(y) && Number.isInteger(m) && Number.isInteger(d)
+      ? (new Date(Date.UTC(y, m - 1, d)).getUTCDay() + 6) % 7
+      : 0;
   return ws.staffList
     .filter((s) => s.active && s.dept === dept)
-    .map((s) => ({
-      id: s.id,
-      name: s.name,
-      shift: ws.staffSchedules[s.id]?.[dateKey] || "",
-    }));
+    .map((s) => {
+      const explicit = ws.staffSchedules[s.id]?.[dateKey];
+      const shift =
+        explicit !== undefined
+          ? explicit
+          : (WEEKLY_SHIFT_PATTERNS[s.id]?.[dowIdx] ?? "");
+      return {
+        id: s.id,
+        name: s.name,
+        shift,
+      };
+    });
 }
 
 export function getRosterStoreRef(): RosterStoreInternal {
