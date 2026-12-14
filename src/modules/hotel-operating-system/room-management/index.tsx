@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { AlertCircle, BedDouble, Loader2, RefreshCw } from "lucide-react";
+import { AlertCircle, BedDouble, Building2, CheckCircle2, ChevronRight, Loader2, RefreshCw, Search, Users, Wrench } from "lucide-react";
 import { toast } from "sonner";
 import { RoomDetailDrawer } from "./components/room-detail-drawer";
 import { getRoomDisplayStatus } from "./lib/room-ops-engine";
@@ -20,6 +20,8 @@ function getBadgeStyle(status: string): string {
     case "Out of Order":
     case "DEVICE_OFFLINE":
       return "bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/50 dark:text-rose-300 dark:border-rose-800";
+    case "Occupied":
+      return "bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/50 dark:text-blue-300 dark:border-blue-800";
     default:
       return "bg-muted text-muted-foreground border-border";
   }
@@ -248,73 +250,113 @@ export default function RoomManagementModule() {
       </div>
 
       {/* 4 KPI Summary Cards */}
-      <section className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-        <div className="bg-card text-card-foreground rounded-xl border border-border p-4 shadow-xs">
-          <span className="text-xs font-medium text-muted-foreground">
-            Total Rooms
-          </span>
-          <strong className="block text-2xl font-extrabold text-foreground mt-1 tabular-nums">
+      <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="rounded-2xl border border-border bg-gradient-to-br from-card via-card to-muted/60 p-5 shadow-xs hover:shadow-md transition">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold text-muted-foreground">
+              Total Rooms
+            </span>
+            <div className="w-8 h-8 rounded-xl bg-slate-900 dark:bg-slate-800 text-white flex items-center justify-center shadow-2xs">
+              <Building2 className="w-4 h-4" />
+            </div>
+          </div>
+          <strong className="block text-3xl font-extrabold text-foreground mt-2 tabular-nums">
             {workspace.rooms.length}
           </strong>
+          <div className="text-[11px] font-medium text-muted-foreground mt-1">
+            Across {floors.length} active {floors.length === 1 ? "floor" : "floors"}
+          </div>
         </div>
-        <div className="bg-card text-card-foreground rounded-xl border border-border p-4 shadow-xs">
-          <span className="text-xs font-medium text-muted-foreground">
-            Ready to Assign
-          </span>
-          <strong className="block text-2xl font-extrabold text-emerald-600 dark:text-emerald-400 mt-1 tabular-nums">
+
+        <div className="rounded-2xl border border-emerald-200/80 dark:border-emerald-900/60 bg-gradient-to-br from-card via-emerald-50/60 to-emerald-100/70 dark:via-emerald-950/25 dark:to-emerald-950/45 p-5 shadow-xs hover:shadow-md transition">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-300">
+              Ready to Assign
+            </span>
+            <div className="w-8 h-8 rounded-xl bg-emerald-600 text-white flex items-center justify-center shadow-2xs">
+              <CheckCircle2 className="w-4 h-4" />
+            </div>
+          </div>
+          <strong className="block text-3xl font-extrabold text-emerald-700 dark:text-emerald-300 mt-2 tabular-nums">
             {readyCount}
           </strong>
+          <div className="text-[11px] font-medium text-emerald-700/80 dark:text-emerald-300/80 mt-1">
+            Clean &amp; inspected
+          </div>
         </div>
-        <div className="bg-card text-card-foreground rounded-xl border border-border p-4 shadow-xs">
-          <span className="text-xs font-medium text-muted-foreground">
-            Occupied
-          </span>
-          <strong className="block text-2xl font-extrabold text-foreground mt-1 tabular-nums">
+
+        <div className="rounded-2xl border border-blue-200/80 dark:border-blue-900/60 bg-gradient-to-br from-card via-blue-50/60 to-blue-100/70 dark:via-blue-950/25 dark:to-blue-950/45 p-5 shadow-xs hover:shadow-md transition">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold text-blue-700 dark:text-blue-300">
+              Occupied
+            </span>
+            <div className="w-8 h-8 rounded-xl bg-blue-600 text-white flex items-center justify-center shadow-2xs">
+              <Users className="w-4 h-4" />
+            </div>
+          </div>
+          <strong className="block text-3xl font-extrabold text-blue-950 dark:text-blue-200 mt-2 tabular-nums">
             {occupiedCount}
           </strong>
+          <div className="text-[11px] font-medium text-blue-700/80 dark:text-blue-300/80 mt-1">
+            Active in-house guests
+          </div>
         </div>
-        <div className="bg-card text-card-foreground rounded-xl border border-border p-4 shadow-xs">
-          <span className="text-xs font-medium text-muted-foreground">
-            Out of Order
-          </span>
-          <strong className="block text-2xl font-extrabold text-rose-600 dark:text-rose-400 mt-1 tabular-nums">
+
+        <div className="rounded-2xl border border-rose-200/80 dark:border-rose-900/60 bg-gradient-to-br from-card via-rose-50/60 to-rose-100/70 dark:via-rose-950/25 dark:to-rose-950/45 p-5 shadow-xs hover:shadow-md transition">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold text-rose-700 dark:text-rose-300">
+              Out of Order
+            </span>
+            <div className="w-8 h-8 rounded-xl bg-rose-600 text-white flex items-center justify-center shadow-2xs">
+              <Wrench className="w-4 h-4" />
+            </div>
+          </div>
+          <strong className="block text-3xl font-extrabold text-rose-600 dark:text-rose-400 mt-2 tabular-nums">
             {oooCount}
           </strong>
+          <div className="text-[11px] font-medium text-rose-700/80 dark:text-rose-300/80 mt-1">
+            Maintenance holds
+          </div>
         </div>
       </section>
 
       {/* Filters */}
-      <div className="flex flex-wrap items-center gap-2.5">
-        <input
-          type="text"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder="Search room, type, or guest..."
-          className="flex-1 min-w-[200px] rounded-lg border border-border bg-card px-3 py-2 text-xs text-foreground focus:outline-none focus:border-[#244ddc]"
-        />
-        <select
-          value={floorFilter}
-          onChange={(e) => setFloorFilter(e.target.value)}
-          className="rounded-lg border border-border bg-card px-3 py-2 text-xs font-medium text-foreground dark:[&>option]:bg-card dark:[&>option]:text-foreground"
-        >
-          <option value="">All Floors</option>
-          {floors.map((f) => (
-            <option key={f} value={String(f)}>
-              Floor {f}
-            </option>
-          ))}
-        </select>
-        <select
-          value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value)}
-          className="rounded-lg border border-border bg-card px-3 py-2 text-xs font-medium text-foreground dark:[&>option]:bg-card dark:[&>option]:text-foreground"
-        >
-          <option value="">All Statuses</option>
-          <option value="Ready">Ready</option>
-          <option value="Occupied">Occupied</option>
-          <option value="Turnaround">Turnaround</option>
-          <option value="Out of Order">Out of Order</option>
-        </select>
+      <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+        <div className="relative flex-1">
+          <Search className="w-4 h-4 text-muted-foreground absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search room, type, or guest..."
+            className="w-full rounded-xl border border-border bg-card pl-10 pr-4 py-2 text-xs sm:text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-blue-500 transition"
+          />
+        </div>
+        <div className="flex items-center gap-2.5">
+          <select
+            value={floorFilter}
+            onChange={(e) => setFloorFilter(e.target.value)}
+            className="rounded-xl border border-border bg-card px-3.5 py-2 text-xs font-semibold text-foreground dark:[&>option]:bg-card dark:[&>option]:text-foreground cursor-pointer"
+          >
+            <option value="">All Floors</option>
+            {floors.map((f) => (
+              <option key={f} value={String(f)}>
+                Floor {f}
+              </option>
+            ))}
+          </select>
+          <select
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+            className="rounded-xl border border-border bg-card px-3.5 py-2 text-xs font-semibold text-foreground dark:[&>option]:bg-card dark:[&>option]:text-foreground cursor-pointer"
+          >
+            <option value="">All Statuses</option>
+            <option value="Ready">Ready</option>
+            <option value="Occupied">Occupied</option>
+            <option value="Turnaround">Turnaround</option>
+            <option value="Out of Order">Out of Order</option>
+          </select>
+        </div>
       </div>
 
       {/* Floor Matrix */}
@@ -325,39 +367,67 @@ export default function RoomManagementModule() {
           return (
             <section key={f} className="space-y-3">
               <div className="flex items-center gap-2.5">
-                <h2 className="text-base font-bold text-foreground">
+                <h2 className="text-xs sm:text-sm font-bold text-foreground">
                   Floor {f}
                 </h2>
-                <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-muted text-muted-foreground border border-border">
-                  {floorRooms.length} rooms
+                <span className="px-2 py-0.5 rounded-full text-[11px] font-medium bg-muted text-muted-foreground border border-border">
+                  {floorRooms.length} {floorRooms.length === 1 ? "room" : "rooms"}
                 </span>
               </div>
-              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-3.5">
                 {floorRooms.map((rm) => {
                   const st = getRoomDisplayStatus(rm);
+                  const accentBarClass =
+                    st === "Ready"
+                      ? "bg-emerald-500"
+                      : st === "Turnaround"
+                      ? "bg-amber-400"
+                      : st === "Out of Order"
+                      ? "bg-rose-500"
+                      : st === "Occupied"
+                      ? "bg-blue-600"
+                      : "bg-slate-300 dark:bg-slate-600";
+
                   return (
                     <button
                       key={rm.id}
                       type="button"
                       onClick={() => setSelectedRoomId(rm.id)}
-                      className="bg-card text-card-foreground rounded-xl border border-border hover:border-[#244ddc] p-3.5 text-left flex flex-col items-start gap-2 min-h-[108px] shadow-xs transition cursor-pointer"
+                      className="group relative overflow-hidden bg-card text-card-foreground rounded-2xl border border-border hover:border-blue-400 p-4 text-left flex flex-col justify-between min-h-[124px] shadow-2xs hover:shadow-md hover:-translate-y-0.5 transition-all cursor-pointer"
                     >
-                      <strong className="text-lg font-extrabold text-foreground">
-                        {rm.roomNumber}
-                      </strong>
-                      <span className="text-xs text-muted-foreground font-medium truncate w-full">
-                        {rm.roomType}
-                      </span>
-                      <div className="flex flex-wrap gap-1.5 mt-auto">
+                      <div className={`absolute top-0 left-0 right-0 h-1 ${accentBarClass}`} />
+                      <div className="w-full">
+                        <div className="flex items-center justify-between gap-1">
+                          <strong className="text-base font-extrabold text-foreground tracking-tight group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
+                            {rm.roomNumber}
+                          </strong>
+                          <ChevronRight className="w-3.5 h-3.5 text-muted-foreground/50 group-hover:text-blue-500 transition-colors shrink-0" />
+                        </div>
+                        <span className="block text-xs text-muted-foreground font-medium mt-0.5 truncate w-full">
+                          {rm.roomType}
+                        </span>
+                        {rm.stay?.guestName ? (
+                          <div className="text-[11px] font-semibold text-foreground/85 mt-1.5 truncate flex items-center gap-1.5">
+                            <span className="w-1.5 h-1.5 rounded-full bg-blue-500 shrink-0" />
+                            <span className="truncate">{rm.stay.guestName}</span>
+                          </div>
+                        ) : (
+                          <div className="text-[11px] text-muted-foreground/70 mt-1.5 truncate">
+                            No active guest
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-1.5 mt-3">
                         <span
-                          className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${getBadgeStyle(
+                          className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold border ${getBadgeStyle(
                             st
                           )}`}
                         >
                           {st}
                         </span>
                         <span
-                          className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${getBadgeStyle(
+                          className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium border ${getBadgeStyle(
                             rm.powerStatus
                           )}`}
                         >

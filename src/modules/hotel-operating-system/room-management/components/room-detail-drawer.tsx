@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { X } from "lucide-react";
+import { CalendarClock, CalendarPlus, X } from "lucide-react";
 import {
   formatManilaDateTime,
   getActiveCardsForRoom,
@@ -68,6 +68,8 @@ export function RoomDetailDrawer({
   const [oooReason, setOooReason] = useState("");
   const [oooUntil, setOooUntil] = useState("");
   const [selectedCardId, setSelectedCardId] = useState("");
+  const [extendOpen, setExtendOpen] = useState(false);
+  const [customExtendDate, setCustomExtendDate] = useState("");
   const [localError, setLocalError] = useState<string | null>(null);
 
   if (!room) return null;
@@ -141,10 +143,33 @@ export function RoomDetailDrawer({
     });
   };
 
+  const isCenteredModal = mode === "rooms";
+
   return (
-    <div className="fixed inset-0 bg-black/50 backdrop-blur-2xs z-50 flex justify-end">
-      <div className="bg-card text-card-foreground border-l border-border w-full max-w-[520px] h-full flex flex-col shadow-2xl">
-        <div className="px-5 py-4 bg-muted/40 border-b border-border flex items-center justify-between">
+    <div
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+      className={
+        isCenteredModal
+          ? "fixed inset-0 bg-slate-900/40 dark:bg-black/60 backdrop-blur-xs z-50 flex items-center justify-center p-4 overflow-y-auto"
+          : "fixed inset-0 bg-black/50 backdrop-blur-2xs z-50 flex justify-end"
+      }
+    >
+      <div
+        className={
+          isCenteredModal
+            ? "bg-card text-card-foreground border border-border rounded-2xl w-full max-w-lg max-h-[90vh] my-auto flex flex-col shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-200"
+            : "bg-card text-card-foreground border-l border-border w-full max-w-[520px] h-full flex flex-col shadow-2xl"
+        }
+      >
+        <div
+          className={
+            isCenteredModal
+              ? "px-6 py-4 bg-card border-b border-border/80 flex items-start justify-between shrink-0"
+              : "px-5 py-4 bg-muted/40 border-b border-border flex items-center justify-between shrink-0"
+          }
+        >
           <div>
             <h2 className="text-base font-bold text-foreground">
               Room {room.roomNumber}
@@ -206,49 +231,123 @@ export function RoomDetailDrawer({
                 <h3 className="text-sm font-bold text-foreground">Front Desk</h3>
                 {displayStatus === "Occupied" || room.stay ? (
                   <div className="space-y-3">
-                    <div>
-                      <div className="font-bold text-foreground">
-                        {room.stay?.guestName || "In-House Guest"}{" "}
-                        <span className="font-mono text-muted-foreground font-normal">
-                          • {room.stay?.reservationId || `ROOM-${room.roomNumber}`}
-                        </span>
+                    <div className="flex flex-wrap items-center justify-between gap-2.5 p-3.5 rounded-xl bg-muted/50 border border-border">
+                      <div>
+                        <div className="text-muted-foreground text-[11px] font-medium">
+                          Current In-House Guest
+                        </div>
+                        <div className="font-bold text-foreground text-sm mt-0.5">
+                          {room.stay?.guestName || "In-House Guest"}{" "}
+                          <span className="font-mono text-xs text-muted-foreground font-normal">
+                            • {room.stay?.reservationId || `ROOM-${room.roomNumber}`}
+                          </span>
+                        </div>
+                        <div className="text-[11px] text-muted-foreground mt-0.5 flex items-center gap-1.5">
+                          <CalendarClock className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                          <span>
+                            {room.stay?.checkOutAt
+                              ? `Check-Out: ${formatManilaDateTime(room.stay.checkOutAt)}`
+                              : "Active Stay"}
+                          </span>
+                        </div>
                       </div>
-                      <div className="text-muted-foreground mt-0.5">
-                        {room.stay?.checkOutAt
-                          ? `Checkout ${formatManilaDateTime(
-                              room.stay.checkOutAt
-                            )}`
-                          : "Active Stay"}
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          disabled={submitting}
+                          onClick={() => {
+                            if (!extendOpen && room.stay?.checkOutAt && !customExtendDate) {
+                              setCustomExtendDate(
+                                new Date(room.stay.checkOutAt + 8 * 60 * 60 * 1000)
+                                  .toISOString()
+                                  .split("T")[0]
+                              );
+                            }
+                            setExtendOpen((prev) => !prev);
+                          }}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-xs font-semibold shadow-2xs transition cursor-pointer"
+                        >
+                          <CalendarPlus className="w-3.5 h-3.5" />
+                          <span>Extend</span>
+                        </button>
+                        <button
+                          type="button"
+                          disabled={submitting}
+                          onClick={() =>
+                            void onRoomAction({
+                              action: "checkout",
+                              roomId: room.id,
+                            })
+                          }
+                          className="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white text-xs font-semibold shadow-2xs transition cursor-pointer"
+                        >
+                          Check Out
+                        </button>
                       </div>
                     </div>
-                    <div className="flex flex-wrap gap-2">
-                      <button
-                        type="button"
-                        disabled={submitting}
-                        onClick={() =>
-                          void onRoomAction({
-                            action: "extend",
-                            roomId: room.id,
-                          })
-                        }
-                        className="px-3 py-1.5 rounded-lg border border-border bg-card hover:bg-muted font-semibold text-foreground cursor-pointer"
-                      >
-                        Extend 1 Day
-                      </button>
-                      <button
-                        type="button"
-                        disabled={submitting}
-                        onClick={() =>
-                          void onRoomAction({
-                            action: "checkout",
-                            roomId: room.id,
-                          })
-                        }
-                        className="px-3 py-1.5 rounded-lg border border-rose-200 dark:border-rose-900 bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 text-rose-700 dark:text-rose-300 font-semibold cursor-pointer"
-                      >
-                        Check Out
-                      </button>
-                    </div>
+
+                    {extendOpen ? (
+                      <div className="rounded-xl border border-blue-200 dark:border-blue-800 bg-blue-50/60 dark:bg-blue-950/30 p-3.5 space-y-2.5">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="text-xs font-bold text-blue-900 dark:text-blue-200 flex items-center gap-1.5">
+                            <CalendarPlus className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                            Extend Guest Stay
+                          </span>
+                          {room.stay?.checkOutAt ? (
+                            <span className="text-[11px] font-semibold text-blue-700 dark:text-blue-300 bg-background px-2 py-0.5 rounded-full border border-blue-200 dark:border-blue-800">
+                              Current: {formatManilaDateTime(room.stay.checkOutAt)}
+                            </span>
+                          ) : null}
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          {[1, 2, 3].map((n) => (
+                            <button
+                              key={n}
+                              type="button"
+                              disabled={submitting}
+                              onClick={() => {
+                                setLocalError(null);
+                                void onRoomAction({
+                                  action: "extend",
+                                  roomId: room.id,
+                                  nights: n,
+                                });
+                              }}
+                              className="px-2.5 py-1.5 rounded-lg bg-background hover:bg-blue-600 hover:text-white border border-blue-200 dark:border-blue-800 text-xs font-semibold text-blue-700 dark:text-blue-300 transition cursor-pointer disabled:opacity-50"
+                            >
+                              +{n} {n === 1 ? "Night" : "Nights"}
+                            </button>
+                          ))}
+                          <div className="flex items-center gap-1.5 ml-auto">
+                            <input
+                              type="date"
+                              value={customExtendDate}
+                              onChange={(e) => setCustomExtendDate(e.target.value)}
+                              className="px-2.5 py-1 text-xs bg-background border border-blue-200 dark:border-blue-800 rounded-lg text-foreground focus:outline-none focus:border-blue-500"
+                            />
+                            <button
+                              type="button"
+                              disabled={submitting || !customExtendDate}
+                              onClick={() => {
+                                if (!customExtendDate) {
+                                  setLocalError("Please select a valid new check-out date.");
+                                  return;
+                                }
+                                setLocalError(null);
+                                void onRoomAction({
+                                  action: "extend",
+                                  roomId: room.id,
+                                  newCheckOutDate: customExtendDate,
+                                });
+                              }}
+                              className="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-xs font-semibold transition cursor-pointer"
+                            >
+                              Apply
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    ) : null}
 
                     <form
                       onSubmit={handleTransferSubmit}

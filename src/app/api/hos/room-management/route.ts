@@ -24,6 +24,8 @@ const postSchema = z.discriminatedUnion("action", [
   z.object({
     action: z.literal("extend"),
     roomId: z.coerce.number().int().positive(),
+    nights: z.coerce.number().int().min(1).max(30).optional(),
+    newCheckOutDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   }),
   z.object({
     action: z.literal("transfer"),
@@ -130,7 +132,19 @@ export async function POST(request: Request) {
         { status: 409 }
       );
     }
-    room.stay.checkOutAt += 86_400_000;
+    if (input.newCheckOutDate) {
+      const targetMs = Date.parse(`${input.newCheckOutDate}T12:00:00+08:00`);
+      if (isNaN(targetMs) || targetMs <= room.stay.checkOutAt) {
+        return NextResponse.json(
+          { error: "New check-out date must be after current check-out date." },
+          { status: 400 }
+        );
+      }
+      room.stay.checkOutAt = targetMs;
+    } else {
+      const nightsToAdd = input.nights ?? 1;
+      room.stay.checkOutAt += nightsToAdd * 86_400_000;
+    }
     store.roomOverrides[room.id] = {
       ...store.roomOverrides[room.id],
       stay: { ...room.stay },
