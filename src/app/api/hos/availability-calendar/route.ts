@@ -64,11 +64,16 @@ export async function GET(request: Request) {
             fetch(`${API_BASE_URL}/items/rooms_hos?limit=-1&sort=room_number&fields=id,room_number,floor_number,type_id,operational_status_id.id,operational_status_id.status_name,operational_status_id.ui_color_code`, { headers }),
             // 3. Operational Statuses
             fetch(`${API_BASE_URL}/items/operational_statuses?limit=-1`, { headers }),
-            // 4. Reservation Items (within date range) with Joins
+            // 4. Reservation Items (within date range OR currently Checked-In stayovers) with Joins
             fetch(`${API_BASE_URL}/items/reservation_items_hos?limit=-1&fields=id,night_date,room_id,reservation_id.id,reservation_id.status,reservation_id.check_in,reservation_id.check_out,reservation_id.total_amount,reservation_id.guest_id.first_name,reservation_id.guest_id.last_name&filter=${encodeURIComponent(JSON.stringify({
-                _and: [
-                    { reservation_id: { check_in: { _lte: end } } },
-                    { reservation_id: { check_out: { _gte: start } } }
+                _or: [
+                    {
+                        _and: [
+                            { reservation_id: { check_in: { _lte: end } } },
+                            { reservation_id: { check_out: { _gte: start } } }
+                        ]
+                    },
+                    { reservation_id: { status: { _eq: 'Checked-In' } } }
                 ]
             }))}`, { headers }),
             // 5. Blocking Maintenance Tasks
