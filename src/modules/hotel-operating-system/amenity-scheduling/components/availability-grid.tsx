@@ -276,7 +276,7 @@ export function AvailabilityGrid({
                                   : "bg-emerald-50/80 dark:bg-emerald-950/40 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300"
                               }`}
                             >
-                              {isSelected ? "Selected" : "Open"}
+                              {isSelected ? "✓ Selected" : "+"}
                             </button>
                           </td>
                         );

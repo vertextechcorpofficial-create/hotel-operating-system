@@ -7,6 +7,7 @@ import {
   AMENITY_PACKAGES,
   getPackagesForResource,
   getResourcesForPackage,
+  getSlotOccupancy,
   validateSlotReservation,
 } from "../lib/slot-engine";
 import type {
@@ -85,21 +86,6 @@ export function QuickReservationPanel({
   const availablePackages = isResourceLocked
     ? getPackagesForResource(resourceId)
     : AMENITY_PACKAGES;
-  const physicalRooms = getResourcesForPackage(pkg, resources);
-  const canSwitchRoom = physicalRooms.length > 1;
-  const effectiveResourceLocked = isResourceLocked || !canSwitchRoom;
-  const therapists = resources.filter(
-    (r) => r.category === "Therapist" && r.active
-  );
-
-  const selectedTherapists: string[] = [];
-  if (pkg.requiredTherapists >= 1 && therapist1Id) {
-    selectedTherapists.push(therapist1Id);
-  }
-  if (pkg.requiredTherapists === 2 && therapist2Id) {
-    selectedTherapists.push(therapist2Id);
-  }
-
   const [nowMs, setNowMs] = useState(0);
 
   useEffect(() => {
@@ -110,6 +96,47 @@ export function QuickReservationPanel({
       clearInterval(timer);
     };
   }, []);
+
+  const isEntityAvailableForPackage = (entityId: string, hour: number) => {
+    const durationHours = Math.ceil(pkg.durationMins / 60);
+    const bufferHours = pkg.bufferMins > 0 ? 1 : 0;
+    const totalHours = durationHours + bufferHours;
+    for (let offset = 0; offset < totalHours; offset++) {
+      const occ = getSlotOccupancy(
+        entityId,
+        dateFilter,
+        hour + offset,
+        resources,
+        bookings,
+        nowMs || undefined
+      );
+      if (occ.state !== "open") return false;
+    }
+    return true;
+  };
+
+  const physicalRooms = getResourcesForPackage(pkg, resources).filter((r) =>
+    isEntityAvailableForPackage(r.id, startHour)
+  );
+  const canSwitchRoom = physicalRooms.length > 1;
+  const effectiveResourceLocked = isResourceLocked || !canSwitchRoom;
+  const availableTherapists = resources.filter(
+    (r) =>
+      r.category === "Therapist" &&
+      r.active &&
+      isEntityAvailableForPackage(r.id, startHour)
+  );
+  const availableSecondTherapists = availableTherapists.filter(
+    (t) => t.id !== therapist1Id
+  );
+
+  const selectedTherapists: string[] = [];
+  if (pkg.requiredTherapists >= 1 && therapist1Id) {
+    selectedTherapists.push(therapist1Id);
+  }
+  if (pkg.requiredTherapists === 2 && therapist2Id) {
+    selectedTherapists.push(therapist2Id);
+  }
 
   const validHours = AMENITY_HOURS.filter(
     (h) =>
@@ -309,11 +336,6 @@ export function QuickReservationPanel({
               onChange={(e) => onStartHourChange(Number(e.target.value))}
               className="w-full rounded-lg border border-border bg-background px-3 py-2 text-xs font-medium text-foreground focus:outline-none focus:border-[#1a68ff] dark:[&>option]:bg-card dark:[&>option]:text-foreground"
             >
-              {!validHours.some((h) => h === startHour) ? (
-                <option value={startHour} disabled>
-                  {String(startHour).padStart(2, "0")}:00 (Unavailable)
-                </option>
-              ) : null}
               {validHours.length === 0 ? (
                 <option value="" disabled>
                   No open hours available
@@ -340,8 +362,12 @@ export function QuickReservationPanel({
                 onChange={(e) => onTherapist1Change(e.target.value)}
                 className="w-full rounded-lg border border-border bg-background px-3 py-2 text-xs font-medium text-foreground focus:outline-none focus:border-[#1a68ff] dark:[&>option]:bg-card dark:[&>option]:text-foreground"
               >
-                <option value="">None / Select Therapist</option>
-                {therapists.map((t) => (
+                <option value="">
+                  {availableTherapists.length === 0
+                    ? "No available therapists for this slot"
+                    : "Select Available Therapist"}
+                </option>
+                {availableTherapists.map((t) => (
                   <option key={t.id} value={t.id}>
                     {t.name}
                   </option>
@@ -360,8 +386,12 @@ export function QuickReservationPanel({
                   onChange={(e) => onTherapist2Change(e.target.value)}
                   className="w-full rounded-lg border border-border bg-background px-3 py-2 text-xs font-medium text-foreground focus:outline-none focus:border-[#1a68ff] dark:[&>option]:bg-card dark:[&>option]:text-foreground"
                 >
-                  <option value="">Select Second Therapist</option>
-                  {therapists.map((t) => (
+                  <option value="">
+                    {availableSecondTherapists.length === 0
+                      ? "No second therapist available"
+                      : "Select Second Therapist"}
+                  </option>
+                  {availableSecondTherapists.map((t) => (
                     <option key={t.id} value={t.id}>
                       {t.name}
                     </option>
