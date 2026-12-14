@@ -146,31 +146,37 @@ export default function FrontDeskDashboardModule() {
         weekday: "long",
         month: "long",
         day: "numeric",
+        year: "numeric",
     });
 
     return (
-        <div className="p-4 space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
+        <div className="max-w-[1600px] w-full mx-auto p-2 sm:p-4 lg:p-6 space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
             {/* Header Section */}
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+            <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
                 <div>
-                    <h1 className="text-3xl font-bold tracking-tight">Today&apos;s Activity</h1>
-                    <div className="flex items-center gap-2 mt-1.5 text-muted-foreground">
-                        <CalendarDays className="h-4 w-4" />
-                        <span className="text-sm">{dateStr}</span>
+                    <h1 className="text-2xl sm:text-[26px] font-bold tracking-tight text-foreground">
+                        Today&apos;s Activity
+                    </h1>
+                    <div className="flex items-center gap-2 mt-1 text-xs sm:text-sm text-muted-foreground font-medium">
+                        <CalendarDays className="h-4 w-4 text-muted-foreground" />
+                        <span>{dateStr}</span>
                     </div>
                 </div>
-                <div className="flex items-center gap-3">
-                    <div className="relative">
-                        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <div className="flex flex-wrap items-center gap-3">
+                    <div className="relative flex-1 sm:flex-initial">
+                        <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                         <Input
                             placeholder="Search guest or room..."
                             value={searchQuery}
                             onChange={(e) => setSearchQuery(e.target.value)}
-                            className="pl-9 w-[220px]"
+                            className="pl-10 pr-4 py-2 h-10 w-full sm:w-64 rounded-xl bg-card border-border shadow-2xs"
                         />
                     </div>
-                    <Button onClick={() => router.push("/hos/room-booking?mode=walk-in")}>
-                        <Plus className="h-4 w-4 mr-2" />
+                    <Button
+                        onClick={() => router.push("/hos/room-booking?mode=walk-in")}
+                        className="h-10 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold shadow-sm shadow-blue-600/20 cursor-pointer"
+                    >
+                        <Plus className="h-4 w-4 mr-1.5" />
                         Register Walk-In
                     </Button>
                 </div>
@@ -189,11 +195,13 @@ export default function FrontDeskDashboardModule() {
             <StatCards stats={stats} isLoading={loading} />
 
             {/* Arrivals & Departures Side-by-Side */}
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                 <ArrivalsTable
                     arrivals={filteredArrivals}
                     isLoading={loading}
                     onCheckIn={handleCheckIn}
+                    onAddArrival={() => router.push("/hos/room-booking")}
+                    onRefresh={fetchDashboard}
                 />
                 <DeparturesTable
                     departures={filteredDepartures}
@@ -201,6 +209,7 @@ export default function FrontDeskDashboardModule() {
                     onExtendStay={handleExtendStay}
                     onOpenFolio={handleOpenFolio}
                     checkingOutId={null}
+                    onRefresh={fetchDashboard}
                 />
             </div>
 
