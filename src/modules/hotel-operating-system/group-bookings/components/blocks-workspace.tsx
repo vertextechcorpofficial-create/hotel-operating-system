@@ -1,5 +1,6 @@
 "use client";
 
+import { Receipt } from "lucide-react";
 import {
   ALL_GROUP_STATES,
   isCutoffExpiredForBlock,
@@ -19,6 +20,7 @@ interface BlocksWorkspaceProps {
   onStatusFilterChange: (val: string) => void;
   onResetFilters: () => void;
   onSelectGroup: (groupId: string) => void;
+  onOpenFolioDrawer?: (groupId: string) => void;
   onTransitionState: (group: GroupBlock, nextState: GroupBlockStatus) => void;
   onToggleRoutingRule: (groupId: string) => void;
   onOpenCsvModal: () => void;
@@ -42,6 +44,7 @@ export function BlocksWorkspace({
   onStatusFilterChange,
   onResetFilters,
   onSelectGroup,
+  onOpenFolioDrawer,
   onTransitionState,
   onToggleRoutingRule,
   onOpenCsvModal,
@@ -78,7 +81,7 @@ export function BlocksWorkspace({
     : false;
 
   return (
-    <div className="xl:col-span-8 space-y-5">
+    <div className="w-full space-y-5">
       {/* Group Block Search, Arrival Date & Status Filter Card */}
       <div className="bg-card text-card-foreground rounded-2xl border border-border shadow-xs p-5 space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -129,7 +132,7 @@ export function BlocksWorkspace({
           </div>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5">
           {filtered.length === 0 ? (
             <div className="col-span-2 py-8 text-center text-xs text-muted-foreground">
               No group blocks match your search, arrival date, or status filter.
@@ -231,6 +234,16 @@ export function BlocksWorkspace({
                 <span className="font-mono text-[11px] text-muted-foreground">
                   ({selectedGroup.id})
                 </span>
+                {onOpenFolioDrawer ? (
+                  <button
+                    type="button"
+                    onClick={() => onOpenFolioDrawer(selectedGroup.id)}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 dark:bg-blue-950/50 dark:hover:bg-blue-900/50 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800 text-[11px] font-semibold transition cursor-pointer"
+                  >
+                    <Receipt className="w-3 h-3" />
+                    <span>View Group Folio</span>
+                  </button>
+                ) : null}
               </div>
               <p className="text-xs text-muted-foreground">
                 Stay:{" "}

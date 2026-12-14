@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { AlertCircle, Loader2, Users } from "lucide-react";
+import { AlertCircle, BedDouble, Loader2, Plus, Receipt, Users } from "lucide-react";
 import { toast } from "sonner";
 import { BlocksWorkspace } from "./components/blocks-workspace";
 import { FolioLedgerTab } from "./components/folio-ledger-tab";
@@ -49,6 +49,7 @@ export default function GroupBookingsModule() {
 
   const [csvModalOpen, setCsvModalOpen] = useState(false);
   const [newBlockOpen, setNewBlockOpen] = useState(false);
+  const [folioDrawerOpen, setFolioDrawerOpen] = useState(false);
   const [overrideReq, setOverrideReq] = useState<OverrideRequest | null>(null);
   const [mutating, setMutating] = useState(false);
 
@@ -329,46 +330,66 @@ export default function GroupBookingsModule() {
     data.groupBlocks[0] ||
     null;
 
+  const activeBlocksCount = data.groupBlocks.filter(
+    (g) => !["Released", "Cancelled", "Checked Out"].includes(g.status)
+  ).length;
+  const totalAssignedRooms = data.groupBlocks.reduce(
+    (sum, g) => sum + g.roomingList.length,
+    0
+  );
+  const totalAllottedRooms = data.groupBlocks.reduce(
+    (sum, g) => sum + g.allottedRooms,
+    0
+  );
+  const totalBalanceDue = data.groupBlocks.reduce((sum, g) => {
+    const isAllMaster = g.routingRule.startsWith("All Charges");
+    const incidentals = g.roomingList.reduce((acc, r) => acc + r.incidentals, 0);
+    const grandTotal = isAllMaster
+      ? g.masterFolioTotal + incidentals
+      : g.masterFolioTotal;
+    return sum + Math.max(0, grandTotal - (g.depositPaid || 0));
+  }, 0);
+
   return (
-    <div className="max-w-[1440px] w-full mx-auto px-2 sm:px-4 py-2 space-y-6">
-      {/* Page Title & Metadata Header (1-to-1 Canvas layout) */}
-      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
-        <div>
+    <div className="max-w-[1600px] w-full mx-auto px-2 sm:px-4 py-2 space-y-6">
+      {/* Page Title & Action Toolbar */}
+      <div className="flex flex-col xl:flex-row xl:items-start xl:justify-between gap-4">
+        <div className="max-w-2xl">
           <div className="flex flex-wrap items-center gap-2.5">
-            <span className="w-8 h-8 rounded-lg bg-blue-50 dark:bg-blue-950/50 border border-blue-100 dark:border-blue-900 text-[#1a68ff] dark:text-blue-400 flex items-center justify-center">
+            <span className="w-8 h-8 rounded-xl bg-blue-50 dark:bg-blue-950/50 border border-blue-100 dark:border-blue-900 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
               <Users className="w-4 h-4" />
             </span>
-            <h1 className="text-2xl font-extrabold tracking-tight text-foreground">
+            <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-foreground">
               Group Blocks &amp; Rooming List Manager
             </h1>
           </div>
-          <p className="text-xs sm:text-sm text-muted-foreground mt-1">
+          <p className="text-xs text-muted-foreground mt-1.5 leading-relaxed">
             Manage high-volume room allotments (5–50+ rooms), enforce inventory
             cutoff dates, validate CSV rooming list imports, execute batch
             check-ins, and split Master vs. Incidental folios.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5 self-start lg:self-center shrink-0 whitespace-nowrap">
-          <div className="inline-flex items-center bg-muted p-1 rounded-xl border border-border">
+        <div className="flex flex-wrap items-center gap-2.5 self-start xl:self-center shrink-0">
+          <div className="inline-flex items-center bg-muted/90 p-1 rounded-xl border border-border">
             <button
               type="button"
               onClick={() => setSubView("blocks")}
-              className={`px-3.5 py-1.5 rounded-lg text-xs transition ${
+              className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
                 subView === "blocks"
-                  ? "font-semibold bg-card text-foreground shadow-2xs"
-                  : "font-medium text-muted-foreground hover:text-foreground"
+                  ? "bg-card text-foreground shadow-2xs"
+                  : "text-muted-foreground hover:text-foreground"
               }`}
             >
-              Blocks &amp; Rooming List
+              Group Allotments ({data.groupBlocks.length})
             </button>
             <button
               type="button"
               onClick={() => setSubView("folios")}
-              className={`px-3.5 py-1.5 rounded-lg text-xs transition ${
+              className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
                 subView === "folios"
-                  ? "font-semibold bg-card text-foreground shadow-2xs"
-                  : "font-medium text-muted-foreground hover:text-foreground"
+                  ? "bg-card text-foreground shadow-2xs"
+                  : "text-muted-foreground hover:text-foreground"
               }`}
             >
               Folio &amp; Audit Ledger ({data.folioPostings.length})
@@ -377,16 +398,87 @@ export default function GroupBookingsModule() {
 
           <button
             type="button"
-            onClick={() => setNewBlockOpen(true)}
-            className="bg-slate-950 hover:bg-slate-800 dark:bg-[#1a68ff] dark:hover:bg-[#1557d6] text-white text-xs font-semibold px-4 py-2.5 rounded-xl shadow-2xs transition flex items-center gap-1.5"
+            disabled={!selectedGroup}
+            onClick={() => setFolioDrawerOpen(true)}
+            className="inline-flex items-center gap-1.5 bg-card hover:bg-muted text-foreground border border-border text-xs font-semibold px-3.5 py-2 rounded-xl shadow-2xs transition cursor-pointer disabled:opacity-50"
           >
-            <span>+ Create Group Block</span>
+            <Receipt className="w-3.5 h-3.5 text-muted-foreground" />
+            <span>Group Folio</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setNewBlockOpen(true)}
+            className="inline-flex items-center gap-1.5 bg-slate-950 hover:bg-slate-800 dark:bg-blue-600 dark:hover:bg-blue-700 text-white text-xs font-semibold px-4 py-2 rounded-xl shadow-xs transition cursor-pointer"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>New Group Block</span>
           </button>
         </div>
       </div>
 
       {subView === "blocks" ? (
-        <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+        <div className="space-y-5">
+          {/* 3-Card Summary Strip */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div className="bg-card rounded-2xl border border-border p-4 flex items-center justify-between shadow-2xs">
+              <div>
+                <div className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
+                  Active Group Blocks
+                </div>
+                <div className="text-2xl font-extrabold text-foreground mt-1 tabular-nums">
+                  {activeBlocksCount}
+                </div>
+                <div className="text-[11px] text-muted-foreground mt-0.5">
+                  {data.groupBlocks.length} total blocks in registry
+                </div>
+              </div>
+              <div className="w-9 h-9 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
+                <Users className="w-4 h-4" />
+              </div>
+            </div>
+
+            <div className="bg-card rounded-2xl border border-border p-4 flex items-center justify-between shadow-2xs">
+              <div>
+                <div className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
+                  Rooms Assigned
+                </div>
+                <div className="text-2xl font-extrabold text-emerald-600 dark:text-emerald-400 mt-1 tabular-nums">
+                  {totalAssignedRooms}{" "}
+                  <span className="text-xs font-semibold text-muted-foreground">
+                    / {totalAllottedRooms}
+                  </span>
+                </div>
+                <div className="text-[11px] text-muted-foreground mt-0.5">
+                  Allotted across group blocks
+                </div>
+              </div>
+              <div className="w-9 h-9 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                <BedDouble className="w-4 h-4" />
+              </div>
+            </div>
+
+            <div className="bg-card rounded-2xl border border-border p-4 flex items-center justify-between shadow-2xs">
+              <div>
+                <div className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
+                  Master Balance Due
+                </div>
+                <div className="text-2xl font-extrabold text-blue-600 dark:text-blue-400 mt-1 tabular-nums">
+                  ₱
+                  {totalBalanceDue.toLocaleString("en-PH", {
+                    minimumFractionDigits: 2,
+                  })}
+                </div>
+                <div className="text-[11px] text-muted-foreground mt-0.5">
+                  Net after confirmed deposits
+                </div>
+              </div>
+              <div className="w-9 h-9 rounded-xl bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+                <Receipt className="w-4 h-4" />
+              </div>
+            </div>
+          </div>
+
           <BlocksWorkspace
             groupBlocks={data.groupBlocks}
             selectedGroupId={selectedGroup?.id || ""}
@@ -404,6 +496,10 @@ export default function GroupBookingsModule() {
               setStatusFilter("ALL");
             }}
             onSelectGroup={setSelectedGroupId}
+            onOpenFolioDrawer={(id) => {
+              setSelectedGroupId(id);
+              setFolioDrawerOpen(true);
+            }}
             onTransitionState={handleTransitionState}
             onToggleRoutingRule={(id) =>
               void (async () => {
@@ -453,49 +549,51 @@ export default function GroupBookingsModule() {
               })()
             }
           />
-
-          <GroupSummaryCard
-            group={selectedGroup}
-            mutating={mutating}
-            onExecuteBatchCheckIn={(id) => {
-              if (!canRoleBatchCheckIn(activeRole)) {
-                toast.error(
-                  "Permission Denied: Only Front Desk Supervisors or Managers can execute Batch Check-In."
-                );
-                return;
-              }
-              void (async () => {
-                const res = await patchGroupAction(id, {
-                  action: "batch_checkin",
-                });
-                if (res) {
-                  toast.success(
-                    `Batch Check-In Complete for ${selectedGroup?.name || id}!`
-                  );
-                }
-              })();
-            }}
-            onSettleMasterFolio={(id) => {
-              if (!canRoleReconcileFolio(activeRole)) {
-                toast.error(
-                  "Permission Denied: Only Accounting or HOS Managers can reconcile Master Folios."
-                );
-                return;
-              }
-              void (async () => {
-                const res = await patchGroupAction(id, {
-                  action: "settle_master_folio",
-                });
-                if (res) {
-                  toast.success("Master Folio reconciled and posted.");
-                }
-              })();
-            }}
-          />
         </div>
       ) : (
         <FolioLedgerTab folioPostings={data.folioPostings} />
       )}
+
+      <GroupSummaryCard
+        open={folioDrawerOpen}
+        group={selectedGroup}
+        mutating={mutating}
+        onClose={() => setFolioDrawerOpen(false)}
+        onExecuteBatchCheckIn={(id) => {
+          if (!canRoleBatchCheckIn(activeRole)) {
+            toast.error(
+              "Permission Denied: Only Front Desk Supervisors or Managers can execute Batch Check-In."
+            );
+            return;
+          }
+          void (async () => {
+            const res = await patchGroupAction(id, {
+              action: "batch_checkin",
+            });
+            if (res) {
+              toast.success(
+                `Batch Check-In Complete for ${selectedGroup?.name || id}!`
+              );
+            }
+          })();
+        }}
+        onSettleMasterFolio={(id) => {
+          if (!canRoleReconcileFolio(activeRole)) {
+            toast.error(
+              "Permission Denied: Only Accounting or HOS Managers can reconcile Master Folios."
+            );
+            return;
+          }
+          void (async () => {
+            const res = await patchGroupAction(id, {
+              action: "settle_master_folio",
+            });
+            if (res) {
+              toast.success("Master Folio reconciled and posted.");
+            }
+          })();
+        }}
+      />
 
       {csvModalOpen && selectedGroup ? (
         <CsvImportModal
