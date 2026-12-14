@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import {
   AlertCircle,
   Calendar,
@@ -10,29 +11,25 @@ import {
   Sparkles,
 } from "lucide-react";
 import { toast } from "sonner";
-import { AmenityCheckinBoard } from "./components/amenity-checkin-tab";
 import { AvailabilityGrid } from "./components/availability-grid";
 import { CatalogLedgerTab } from "./components/catalog-ledger-tab";
-import { OverrideModal } from "./components/override-modal";
 import { QuickReservationPanel } from "./components/quick-reservation-panel";
 import {
   AMENITY_PACKAGES,
   canActorManageCatalog,
-  canActorTransition,
   getPackagesForResource,
   getResourcesForPackage,
   validateSlotReservation,
 } from "./lib/slot-engine";
 import type {
   AmenityBooking,
-  AmenityBookingStatus,
   AmenityRole,
   AmenitySchedulingPayload,
   GuestBillingMode,
   ResourceCategory,
 } from "./types";
 
-type SubView = "grid" | "checkin" | "catalog";
+type SubView = "grid" | "catalog";
 
 export default function AmenitySchedulingModule() {
   const [data, setData] = useState<AmenitySchedulingPayload | null>(null);
@@ -64,13 +61,7 @@ export default function AmenitySchedulingModule() {
   const [submitting, setSubmitting] = useState(false);
   const [bookingModalOpen, setBookingModalOpen] = useState(false);
 
-  const [mutatingId, setMutatingId] = useState<string | null>(null);
   const [togglingId, setTogglingId] = useState<string | null>(null);
-  const [overrideTarget, setOverrideTarget] = useState<{
-    bookingId: string;
-    targetState: AmenityBookingStatus;
-  } | null>(null);
-  const [submittingOverride, setSubmittingOverride] = useState(false);
 
   const fetchAmenityData = useCallback(async (showToast = false) => {
     setLoading(true);
@@ -298,88 +289,6 @@ export default function AmenitySchedulingModule() {
     }
   };
 
-  const applyStatusTransition = async (
-    bookingId: string,
-    targetState: AmenityBookingStatus,
-    reason?: string
-  ) => {
-    setMutatingId(bookingId);
-    try {
-      const res = await fetch(
-        `/api/hos/amenity-scheduling/${encodeURIComponent(bookingId)}`,
-        {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            role: activeRole,
-            targetState,
-            reason,
-          }),
-        }
-      );
-      const json = (await res.json()) as {
-        success?: boolean;
-        data?: AmenityBooking;
-        error?: string;
-      };
-      if (!res.ok || !json.success) {
-        toast.error(json.error || "Failed to update booking status.");
-        return;
-      }
-
-      if (targetState === "Completed" && json.data) {
-        const isWalkIn = json.data.billingMode === "walkin";
-        toast.success(
-          `Session Completed! ₱${json.data.price.toLocaleString()} ${
-            isWalkIn ? "settled via POS" : "auto-posted to guest folio"
-          }.`
-        );
-      } else {
-        toast.info(`${bookingId} transitioned to ${targetState}.`);
-      }
-
-      await fetchAmenityData(false);
-    } catch {
-      toast.error("Network error updating booking status.");
-    } finally {
-      setMutatingId(null);
-    }
-  };
-
-  const handleAdvanceStatus = (
-    booking: AmenityBooking,
-    targetState: AmenityBookingStatus
-  ) => {
-    if (!canActorTransition(activeRole, targetState)) {
-      toast.error(
-        `Permission Denied: Role "${activeRole}" cannot set "${targetState}".`
-      );
-      return;
-    }
-
-    if (targetState === "Cancelled" || targetState === "No-Show") {
-      setOverrideTarget({ bookingId: booking.id, targetState });
-      return;
-    }
-
-    void applyStatusTransition(booking.id, targetState);
-  };
-
-  const handleConfirmOverride = async (reason: string) => {
-    if (!overrideTarget) return;
-    setSubmittingOverride(true);
-    try {
-      await applyStatusTransition(
-        overrideTarget.bookingId,
-        overrideTarget.targetState,
-        reason
-      );
-      setOverrideTarget(null);
-    } finally {
-      setSubmittingOverride(false);
-    }
-  };
-
   const handleToggleResource = async (resId: string) => {
     if (!canActorManageCatalog(activeRole)) {
       toast.error(
@@ -484,55 +393,48 @@ export default function AmenitySchedulingModule() {
           </p>
         </div>
 
-        <div className="inline-flex items-center bg-muted p-1 rounded-xl border border-border self-start lg:self-center shrink-0 whitespace-nowrap">
-          <button
-            type="button"
-            onClick={() => setSubView("grid")}
-            className={`px-3.5 py-1.5 rounded-lg text-xs transition flex items-center gap-1.5 cursor-pointer ${
-              subView === "grid"
-                ? "font-semibold bg-card text-foreground shadow-2xs"
-                : "font-medium text-muted-foreground hover:text-foreground"
-            }`}
-          >
-            <Calendar
-              className={`w-3.5 h-3.5 ${
-                subView === "grid" ? "text-[#1a68ff] dark:text-blue-400" : ""
+        <div className="flex flex-wrap items-center gap-2 self-start lg:self-center shrink-0 whitespace-nowrap">
+          <div className="inline-flex items-center bg-muted p-1 rounded-xl border border-border">
+            <button
+              type="button"
+              onClick={() => setSubView("grid")}
+              className={`px-3.5 py-1.5 rounded-lg text-xs transition flex items-center gap-1.5 cursor-pointer ${
+                subView === "grid"
+                  ? "font-semibold bg-card text-foreground shadow-2xs"
+                  : "font-medium text-muted-foreground hover:text-foreground"
               }`}
-            />
-            Resource &amp; Therapist Grid
-          </button>
-          <button
-            type="button"
-            onClick={() => setSubView("checkin")}
-            className={`px-3.5 py-1.5 rounded-lg text-xs transition flex items-center gap-1.5 cursor-pointer ${
-              subView === "checkin"
-                ? "font-semibold bg-card text-foreground shadow-2xs"
-                : "font-medium text-muted-foreground hover:text-foreground"
-            }`}
-          >
-            <CheckSquare
-              className={`w-3.5 h-3.5 ${
-                subView === "checkin" ? "text-[#1a68ff] dark:text-blue-400" : ""
+            >
+              <Calendar
+                className={`w-3.5 h-3.5 ${
+                  subView === "grid" ? "text-[#1a68ff] dark:text-blue-400" : ""
+                }`}
+              />
+              Resource &amp; Therapist Grid
+            </button>
+            <button
+              type="button"
+              onClick={() => setSubView("catalog")}
+              className={`px-3.5 py-1.5 rounded-lg text-xs transition flex items-center gap-1.5 cursor-pointer ${
+                subView === "catalog"
+                  ? "font-semibold bg-card text-foreground shadow-2xs"
+                  : "font-medium text-muted-foreground hover:text-foreground"
               }`}
-            />
+            >
+              <List
+                className={`w-3.5 h-3.5 ${
+                  subView === "catalog" ? "text-[#1a68ff] dark:text-blue-400" : ""
+                }`}
+              />
+              Catalog &amp; Folio Ledger ({data.folioPostings.length})
+            </button>
+          </div>
+          <Link
+            href="/hos/amenity-checkin"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-border bg-card hover:bg-muted text-xs font-semibold text-foreground shadow-2xs transition"
+          >
+            <CheckSquare className="w-3.5 h-3.5 text-[#1a68ff] dark:text-blue-400" />
             Amenity Check-In / Out ({activeQueueCount})
-          </button>
-          <button
-            type="button"
-            onClick={() => setSubView("catalog")}
-            className={`px-3.5 py-1.5 rounded-lg text-xs transition flex items-center gap-1.5 cursor-pointer ${
-              subView === "catalog"
-                ? "font-semibold bg-card text-foreground shadow-2xs"
-                : "font-medium text-muted-foreground hover:text-foreground"
-            }`}
-          >
-            <List
-              className={`w-3.5 h-3.5 ${
-                subView === "catalog" ? "text-[#1a68ff] dark:text-blue-400" : ""
-              }`}
-            />
-            Catalog &amp; Folio Ledger ({data.folioPostings.length})
-          </button>
+          </Link>
         </div>
       </div>
 
@@ -551,15 +453,6 @@ export default function AmenitySchedulingModule() {
             onStatusFilterChange={setStatusFilter}
             onFocusQuickBooking={() => setBookingModalOpen(true)}
             onSelectOpenSlot={handleSelectOpenSlot}
-          />
-        ) : subView === "checkin" ? (
-          <AmenityCheckinBoard
-            bookings={data.bookings}
-            resources={data.resources}
-            activeRole={activeRole}
-            mutatingId={mutatingId}
-            dateFilter={activeDate}
-            onAdvanceStatus={handleAdvanceStatus}
           />
         ) : (
           <CatalogLedgerTab
@@ -605,17 +498,6 @@ export default function AmenitySchedulingModule() {
           onTherapist2Change={setTherapist2Id}
           onReset={handleResetForm}
           onSubmit={handleSubmitBooking}
-        />
-      ) : null}
-
-      {overrideTarget ? (
-        <OverrideModal
-          key={`${overrideTarget.bookingId}-${overrideTarget.targetState}`}
-          bookingId={overrideTarget.bookingId}
-          targetState={overrideTarget.targetState}
-          submitting={submittingOverride}
-          onClose={() => setOverrideTarget(null)}
-          onConfirm={handleConfirmOverride}
         />
       ) : null}
     </div>

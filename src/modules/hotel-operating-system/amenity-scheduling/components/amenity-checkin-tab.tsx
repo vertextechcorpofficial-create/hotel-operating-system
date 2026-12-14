@@ -481,7 +481,7 @@ export default function AmenityCheckinStandaloneModule() {
             href="/hos/amenity-scheduling"
             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#1a68ff] hover:bg-[#1557d6] text-white text-xs font-semibold"
           >
-            Schedule Matrix
+            Amenity Scheduling
           </Link>
         </div>
       </div>
