@@ -1,9 +1,9 @@
 "use client";
 
-import { useMemo } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { format, addDays } from "date-fns";
-import { ArrowUpDown, Lock, Plus, Wrench } from "lucide-react";
+import { ArrowLeftRight, Lock, Plus, Wrench } from "lucide-react";
 import { CalendarData } from "../index";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
@@ -11,9 +11,56 @@ interface TimelineGridProps {
     data: CalendarData;
     startDate: Date;
     numDays: number;
+    scrollResetTick?: number;
 }
 
-export function TimelineGrid({ data, startDate, numDays }: TimelineGridProps) {
+export function TimelineGrid({ data, startDate, numDays, scrollResetTick = 0 }: TimelineGridProps) {
+    const scrollContainerRef = useRef<HTMLDivElement | null>(null);
+    const dragStateRef = useRef<{ isDragging: boolean; startX: number; scrollLeft: number }>({
+        isDragging: false,
+        startX: 0,
+        scrollLeft: 0,
+    });
+    const [isDraggingDates, setIsDraggingDates] = useState(false);
+
+    useEffect(() => {
+        if (scrollResetTick > 0 && scrollContainerRef.current) {
+            scrollContainerRef.current.scrollTo({ left: 0, behavior: "smooth" });
+        }
+    }, [scrollResetTick]);
+
+    const handleHeaderPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+        if (e.button !== 0 || !scrollContainerRef.current) return;
+        dragStateRef.current = {
+            isDragging: true,
+            startX: e.clientX,
+            scrollLeft: scrollContainerRef.current.scrollLeft,
+        };
+        setIsDraggingDates(true);
+        e.currentTarget.setPointerCapture(e.pointerId);
+    };
+
+    const handleHeaderPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+        if (!dragStateRef.current.isDragging || !scrollContainerRef.current) return;
+        const dx = e.clientX - dragStateRef.current.startX;
+        scrollContainerRef.current.scrollLeft = dragStateRef.current.scrollLeft - dx;
+    };
+
+    const handleHeaderPointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
+        if (!dragStateRef.current.isDragging) return;
+        dragStateRef.current.isDragging = false;
+        setIsDraggingDates(false);
+        if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+            e.currentTarget.releasePointerCapture(e.pointerId);
+        }
+    };
+
+    const handleHeaderWheel = (e: React.WheelEvent<HTMLDivElement>) => {
+        if (!scrollContainerRef.current) return;
+        if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+            scrollContainerRef.current.scrollLeft += e.deltaY;
+        }
+    };
     const dateCols = useMemo(() => {
         return Array.from({ length: numDays }).map((_, i) => addDays(startDate, i));
     }, [startDate, numDays]);
@@ -146,7 +193,7 @@ export function TimelineGrid({ data, startDate, numDays }: TimelineGridProps) {
                 {/* X-Axis Grid Cells + Spanning Reservation Overlay */}
                 <div
                     className="relative flex-1 grid"
-                    style={{ gridTemplateColumns: `repeat(${numDays}, minmax(75px, 1fr))` }}
+                    style={{ gridTemplateColumns: `repeat(${numDays}, minmax(108px, 1fr))` }}
                 >
                     {dateCols.map((d) => {
                         const dateStr = format(d, "yyyy-MM-dd");
@@ -350,17 +397,28 @@ export function TimelineGrid({ data, startDate, numDays }: TimelineGridProps) {
     };
 
     return (
-        <div className="overflow-x-auto w-full pb-2 hide-scrollbar">
+        <div ref={scrollContainerRef} className="overflow-x-auto w-full pb-2">
             <div className="w-full min-w-max">
-                {/* Header Row (Dates) */}
+                {/* Header Row (Dates — Click & Drag or Wheel to Scroll Horizontally) */}
                 <div className="flex border-b border-border bg-card sticky top-0 z-30">
                     <div className="w-[140px] sm:w-[210px] shrink-0 border-r border-border px-4 py-3 sticky left-0 z-40 bg-card/95 backdrop-blur-md shadow-[1px_0_5px_-2px_rgba(0,0,0,0.08)] flex items-center justify-between">
                         <span className="text-[11px] font-bold uppercase text-muted-foreground tracking-wider">Room / Date</span>
-                        <ArrowUpDown className="w-3.5 h-3.5 text-muted-foreground/70" />
+                        <span className="inline-flex items-center gap-1 text-[10px] font-medium text-muted-foreground/80" title="Drag dates left or right to scroll">
+                            <ArrowLeftRight className="w-3 h-3" />
+                            <span className="hidden sm:inline">Drag</span>
+                        </span>
                     </div>
                     <div
-                        className="flex-1 grid"
-                        style={{ gridTemplateColumns: `repeat(${numDays}, minmax(75px, 1fr))` }}
+                        onPointerDown={handleHeaderPointerDown}
+                        onPointerMove={handleHeaderPointerMove}
+                        onPointerUp={handleHeaderPointerUp}
+                        onPointerCancel={handleHeaderPointerUp}
+                        onWheel={handleHeaderWheel}
+                        title="Click and drag (or scroll wheel) to move dates horizontally"
+                        className={`flex-1 grid select-none touch-pan-y ${
+                            isDraggingDates ? "cursor-grabbing bg-muted/20" : "cursor-grab"
+                        }`}
+                        style={{ gridTemplateColumns: `repeat(${numDays}, minmax(108px, 1fr))` }}
                     >
                         {dateCols.map((d) => {
                             const isWeekend = d.getDay() === 0 || d.getDay() === 6;

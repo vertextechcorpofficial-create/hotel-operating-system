@@ -20,6 +20,7 @@ export interface CalendarData {
 export default function AvailabilityCalendarModule() {
     const [viewMode, setViewMode] = useState<"2-week" | "1-month">("2-week");
     const [startDate, setStartDate] = useState<Date>(startOfDay(new Date()));
+    const [todayResetTick, setTodayResetTick] = useState(0);
     const [data, setData] = useState<CalendarData | null>(null);
     const [loading, setLoading] = useState(true);
     const [selectedFloor, setSelectedFloor] = useState<string>("all");
@@ -69,9 +70,12 @@ export default function AvailabilityCalendarModule() {
         fetchCalendarData(startDate, endDate);
     }, [startDate, endDate]);
 
-    const handlePrev = () => setStartDate(subDays(startDate, numDays));
-    const handleNext = () => setStartDate(addDays(startDate, numDays));
-    const handleToday = () => setStartDate(startOfDay(new Date()));
+    const handlePrev = () => setStartDate(subDays(startDate, 7));
+    const handleNext = () => setStartDate(addDays(startDate, 7));
+    const handleToday = () => {
+        setStartDate(startOfDay(new Date()));
+        setTodayResetTick((prev) => prev + 1);
+    };
 
     return (
         <div className="p-4 md:p-6 space-y-6 w-full max-w-[1800px] mx-auto animate-in fade-in slide-in-from-bottom-4 duration-500">
@@ -201,7 +205,8 @@ export default function AvailabilityCalendarModule() {
                     <TimelineGrid 
                         data={filteredData} 
                         startDate={startDate} 
-                        numDays={numDays} 
+                        numDays={numDays}
+                        scrollResetTick={todayResetTick}
                     />
                 )}
             </div>
