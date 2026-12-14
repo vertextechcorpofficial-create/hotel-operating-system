@@ -1,5 +1,6 @@
 "use client";
 
+import { Printer, X } from "lucide-react";
 import type { InventoryItem, LinenRole, LostFoundItem } from "../types";
 import {
   canClaimItem,
@@ -16,6 +17,8 @@ interface DetailInspectorProps {
   systemDate: string;
   selectedLf: LostFoundItem | null;
   selectedInv: InventoryItem | null;
+  lfModalOpen?: boolean;
+  onCloseLfModal?: () => void;
   managerOverrideEnabled: boolean;
   mutating: boolean;
   onToggleManagerOverride: (val: boolean) => void;
@@ -36,6 +39,8 @@ export function DetailInspector({
   systemDate,
   selectedLf,
   selectedInv,
+  lfModalOpen = false,
+  onCloseLfModal,
   managerOverrideEnabled,
   mutating,
   onToggleManagerOverride,
@@ -50,14 +55,8 @@ export function DetailInspector({
   onReceiveRestock,
 }: DetailInspectorProps) {
   if (activeTab === "lostfound") {
-    if (!selectedLf) {
-      return (
-        <aside className="xl:col-span-4 border border-border rounded-xl bg-card text-card-foreground p-4 sticky top-20">
-          <p className="text-xs text-muted-foreground text-center py-10">
-            Select a Lost &amp; Found record to inspect custody details.
-          </p>
-        </aside>
-      );
+    if (!lfModalOpen || !selectedLf) {
+      return null;
     }
 
     const ret = getRetention(selectedLf.foundDate, systemDate);
@@ -71,31 +70,59 @@ export function DetailInspector({
         (!ret.isOverdue && isManagerQA(activeRole) && managerOverrideEnabled));
 
     return (
-      <aside className="xl:col-span-4 border border-border rounded-xl bg-card text-card-foreground p-4 sticky top-20 space-y-4">
-        <div className="flex items-start justify-between gap-2 border-b border-border pb-3">
-          <div>
-            <span className="font-mono text-[11px] font-bold text-[#1a68ff] dark:text-blue-400">
-              {selectedLf.id}
-            </span>
-            <h3 className="text-sm font-bold text-foreground mt-0.5">
-              {selectedLf.description}
-            </h3>
+      <div
+        onClick={(e) => {
+          if (e.target === e.currentTarget && onCloseLfModal) {
+            onCloseLfModal();
+          }
+        }}
+        className="fixed inset-0 bg-slate-900/50 dark:bg-black/60 backdrop-blur-[1px] z-50 flex items-center justify-center p-4"
+      >
+        <div className="bg-card text-card-foreground rounded-2xl border border-border max-w-md w-full p-5 space-y-4 shadow-2xl max-h-[92vh] overflow-y-auto animate-in fade-in zoom-in-95 duration-200">
+          <div className="flex items-start justify-between gap-3 border-b border-border pb-3.5">
+            <div className="min-w-0">
+              <span className="font-mono text-xs font-bold text-[#1a68ff] dark:text-blue-400">
+                {selectedLf.id}
+              </span>
+              <h3 className="text-base font-bold text-foreground mt-0.5 leading-snug break-words">
+                {selectedLf.description}
+              </h3>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <span
+                className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold border whitespace-nowrap ${getStatusBadgeClasses(
+                  selectedLf.status
+                )}`}
+              >
+                {selectedLf.status}
+              </span>
+              {onCloseLfModal ? (
+                <button
+                  type="button"
+                  onClick={onCloseLfModal}
+                  aria-label="Close custody modal"
+                  className="p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              ) : null}
+            </div>
           </div>
-          <span
-            className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold border whitespace-nowrap shrink-0 ${getStatusBadgeClasses(
-              selectedLf.status
-            )}`}
-          >
-            {selectedLf.status}
-          </span>
-        </div>
 
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src={selectedLf.photoUrl}
-          alt={selectedLf.description}
-          className="w-full h-36 object-cover rounded-lg border border-border bg-muted"
-        />
+          {selectedLf.photoUrl ? (
+            /* eslint-disable-next-line @next/next/no-img-element */
+            <img
+              src={selectedLf.photoUrl}
+              alt={selectedLf.description}
+              className="w-full h-36 object-cover rounded-xl border border-border bg-muted"
+            />
+          ) : (
+            <div className="rounded-xl bg-muted/60 border border-border py-10 px-4 flex items-center justify-center">
+              <span className="text-2xl font-extrabold text-foreground/75 tracking-tight">
+                {selectedLf.id}
+              </span>
+            </div>
+          )}
 
         <div className="bg-muted/40 rounded-lg p-3 border border-border space-y-1.5 text-xs">
           <div className="flex justify-between gap-2">
@@ -235,9 +262,10 @@ export function DetailInspector({
             <button
               type="button"
               onClick={() => onOpenReceipt(selectedLf.id)}
-              className="w-full py-2 px-3 rounded-lg font-semibold bg-emerald-600 hover:bg-emerald-700 text-white transition"
+              className="w-full py-2.5 px-4 rounded-xl font-semibold bg-[#009966] hover:bg-[#008055] text-white text-xs shadow-sm transition flex items-center justify-center gap-2 cursor-pointer"
             >
-              View / Print Claim Receipt
+              <Printer className="w-4 h-4" />
+              <span>View / Print Claim Receipt</span>
             </button>
           ) : (
             <p className="text-muted-foreground italic">
@@ -272,7 +300,8 @@ export function DetailInspector({
               ))}
           </div>
         </div>
-      </aside>
+        </div>
+      </div>
     );
   }
 

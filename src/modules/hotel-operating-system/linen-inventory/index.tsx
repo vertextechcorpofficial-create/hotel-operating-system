@@ -6,6 +6,7 @@ import {
   AlertCircle,
   BedDouble,
   ClipboardCheck,
+  Eye,
   PackageSearch,
   Plus,
   RefreshCw,
@@ -66,6 +67,7 @@ export default function LinenInventoryModule({
 
   // Modals
   const [logModalOpen, setLogModalOpen] = useState(false);
+  const [lfModalOpen, setLfModalOpen] = useState(false);
   const [claimItem, setClaimItem] = useState<LostFoundItem | null>(null);
   const [receiptItem, setReceiptItem] = useState<LostFoundItem | null>(null);
   const [stockAuditSku, setStockAuditSku] = useState<string | null>(null);
@@ -437,6 +439,11 @@ export default function LinenInventoryModule({
               </button>
             ) : null}
           </nav>
+          {activeTab === "lostfound" ? (
+            <span className="text-[11px] text-muted-foreground pb-3 hidden sm:inline whitespace-nowrap">
+              Click any item row to pop open Custody Details &amp; Audit Log
+            </span>
+          ) : null}
         </div>
 
         <div className="p-5 space-y-4">
@@ -542,9 +549,13 @@ export default function LinenInventoryModule({
             </div>
           )}
 
-          {/* Split Workspace (8 cols Table / 4 cols Sticky Inspector) */}
+          {/* Workspace (Full-width for Lost & Found pop-out modal, 8/4 Split for Inventory) */}
           <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
-            <div className="xl:col-span-8 border border-border rounded-xl overflow-hidden bg-card">
+            <div
+              className={`${
+                activeTab === "lostfound" ? "xl:col-span-12" : "xl:col-span-8"
+              } border border-border rounded-xl overflow-hidden bg-card`}
+            >
               {loading && !data ? (
                 <div className="p-12 text-center space-y-2">
                   <div className="inline-block w-6 h-6 border-2 border-[#1a68ff] border-t-transparent rounded-full animate-spin" />
@@ -576,6 +587,7 @@ export default function LinenInventoryModule({
                           <th className="py-3 px-4">Storage / Vault</th>
                           <th className="py-3 px-4">Retention</th>
                           <th className="py-3 px-4">Status</th>
+                          <th className="py-3 px-4 text-right">Details</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-border text-xs">
@@ -596,6 +608,7 @@ export default function LinenInventoryModule({
                               onClick={() => {
                                 setSelectedLfId(item.id);
                                 setManagerOverrideEnabled(false);
+                                setLfModalOpen(true);
                               }}
                               className={`cursor-pointer transition ${
                                 isSelected
@@ -675,6 +688,21 @@ export default function LinenInventoryModule({
                                 >
                                   {item.status}
                                 </span>
+                              </td>
+                              <td className="py-3 px-4 align-top text-right whitespace-nowrap">
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setSelectedLfId(item.id);
+                                    setManagerOverrideEnabled(false);
+                                    setLfModalOpen(true);
+                                  }}
+                                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-border bg-card text-[11px] font-semibold text-foreground hover:border-blue-400 hover:text-blue-600 dark:hover:text-blue-400 transition cursor-pointer"
+                                >
+                                  <Eye className="w-3.5 h-3.5" />
+                                  View
+                                </button>
                               </td>
                             </tr>
                           );
@@ -778,6 +806,8 @@ export default function LinenInventoryModule({
               systemDate={data?.systemDate || "2026-12-01"}
               selectedLf={selectedLf}
               selectedInv={selectedInv}
+              lfModalOpen={lfModalOpen}
+              onCloseLfModal={() => setLfModalOpen(false)}
               managerOverrideEnabled={managerOverrideEnabled}
               mutating={mutating}
               onToggleManagerOverride={setManagerOverrideEnabled}
