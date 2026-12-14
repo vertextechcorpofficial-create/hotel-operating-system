@@ -1,9 +1,10 @@
 "use client";
 
 import { useState, useEffect, useMemo } from "react";
+import Link from "next/link";
 import { TimelineGrid } from "./components/timeline-grid";
 import { Button } from "@/components/ui/button";
-import { CalendarDays, ChevronLeft, ChevronRight, Loader2 } from "lucide-react";
+import { CalendarRange, ChevronLeft, ChevronRight, Loader2, MousePointerClick, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { format, addDays, subDays, startOfDay } from "date-fns";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -78,10 +79,10 @@ export default function AvailabilityCalendarModule() {
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b pb-5">
                 <div className="space-y-1.5">
                     <div className="flex items-center gap-2">
-                        <span className="p-1.5 bg-primary/10 text-primary rounded-lg shrink-0">
-                            <CalendarDays className="h-5 w-5" />
+                        <span className="w-8 h-8 rounded-xl bg-blue-50 text-blue-600 dark:bg-blue-950/60 dark:text-blue-400 flex items-center justify-center shrink-0">
+                            <CalendarRange className="h-5 w-5" />
                         </span>
-                        <h1 className="text-3xl font-extrabold tracking-tight text-foreground">Availability Calendar</h1>
+                        <h1 className="text-2xl sm:text-[26px] font-bold tracking-tight text-foreground">Availability Calendar</h1>
                     </div>
                     <p className="text-sm text-muted-foreground leading-relaxed">
                         Visual overview of reservations, availability gaps, and room statuses across time.
@@ -127,22 +128,57 @@ export default function AvailabilityCalendarModule() {
                     </div>
 
                     {/* Navigation Controls */}
-                    <div className="flex items-center gap-2">
-                        <Button variant="outline" size="icon" onClick={handlePrev} className="rounded-xl">
+                    <div className="inline-flex items-center bg-card border border-border rounded-xl shadow-xs overflow-hidden">
+                        <Button variant="ghost" size="icon" onClick={handlePrev} className="rounded-none h-9 w-9 text-muted-foreground hover:text-foreground" title="Previous Week">
                             <ChevronLeft className="h-4 w-4" />
                         </Button>
-                        <Button variant="outline" onClick={handleToday} className="rounded-xl font-semibold">
+                        <Button variant="ghost" onClick={handleToday} className="rounded-none h-9 px-3 text-xs font-semibold border-x border-border">
                             Today
                         </Button>
-                        <Button variant="outline" size="icon" onClick={handleNext} className="rounded-xl">
+                        <Button variant="ghost" size="icon" onClick={handleNext} className="rounded-none h-9 w-9 text-muted-foreground hover:text-foreground" title="Next Week">
                             <ChevronRight className="h-4 w-4" />
                         </Button>
                     </div>
+
+                    {/* + New Booking Button */}
+                    <Button asChild className="rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-semibold shadow-sm shadow-blue-600/20 h-9 px-4">
+                        <Link href="/hos/room-booking">
+                            <Plus className="h-4 w-4 mr-1.5 stroke-[2.5]" />
+                            New Booking
+                        </Link>
+                    </Button>
+                </div>
+            </div>
+
+            {/* Legend Bar */}
+            <div className="bg-card border border-border rounded-2xl px-4 py-2.5 shadow-2xs flex flex-wrap items-center justify-between gap-3">
+                <div className="flex flex-wrap items-center gap-4 sm:gap-6">
+                    <span className="text-xs font-bold text-muted-foreground uppercase tracking-wider">Legend:</span>
+                    <div className="flex items-center gap-2">
+                        <span className="w-3.5 h-3.5 rounded-full bg-amber-300/80 border-2 border-amber-400 inline-block dark:bg-amber-900/50 dark:border-amber-600" />
+                        <span className="text-xs font-semibold text-foreground">Pending</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                        <span className="w-3.5 h-3.5 rounded-full bg-blue-200 border-2 border-blue-500 inline-block dark:bg-blue-900/50 dark:border-blue-500" />
+                        <span className="text-xs font-semibold text-foreground">Checked-In</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                        <span className="w-3.5 h-3.5 rounded-full bg-slate-200 border-2 border-slate-400 inline-block dark:bg-slate-800 dark:border-slate-600" />
+                        <span className="text-xs font-semibold text-foreground">Checked-Out</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                        <span className="w-3.5 h-3.5 rounded-full bg-rose-200 border-2 border-rose-400 inline-block dark:bg-rose-900/50 dark:border-rose-500" />
+                        <span className="text-xs font-semibold text-foreground">Maintenance / Blocked</span>
+                    </div>
+                </div>
+                <div className="text-[11px] text-muted-foreground font-medium hidden sm:flex items-center gap-1.5">
+                    <MousePointerClick className="w-3.5 h-3.5 text-blue-500" />
+                    <span>Click any vacant <strong className="text-foreground">+</strong> cell to book that room immediately</span>
                 </div>
             </div>
 
             {/* Calendar Grid Container */}
-            <div className="relative bg-card border rounded-2xl shadow-sm overflow-hidden min-h-[500px]">
+            <div className="relative bg-card border border-border rounded-2xl shadow-xs overflow-hidden min-h-[500px]">
                 {loading && (
                     <div className="absolute inset-0 z-50 bg-background/50 backdrop-blur-sm flex items-center justify-center">
                         <div className="flex items-center gap-2 text-primary font-medium bg-background px-4 py-2 rounded-full shadow-lg border">
@@ -168,27 +204,6 @@ export default function AvailabilityCalendarModule() {
                         numDays={numDays} 
                     />
                 )}
-            </div>
-
-            {/* Legend Map */}
-            <div className="flex flex-wrap items-center gap-6 px-4 py-2 border rounded-xl bg-card shadow-sm text-sm">
-                <span className="font-bold text-muted-foreground">Legend:</span>
-                <div className="flex items-center gap-2">
-                    <div className="w-4 h-4 rounded bg-amber-100 border border-amber-300 dark:bg-amber-900/40 dark:border-amber-700"></div>
-                    <span className="font-medium text-foreground">Pending</span>
-                </div>
-                <div className="flex items-center gap-2">
-                    <div className="w-4 h-4 rounded bg-blue-100 border border-blue-300 dark:bg-blue-900/40 dark:border-blue-700"></div>
-                    <span className="font-medium text-foreground">Checked-In</span>
-                </div>
-                <div className="flex items-center gap-2">
-                    <div className="w-4 h-4 rounded bg-slate-100 border border-slate-300 dark:bg-slate-800 dark:border-slate-700"></div>
-                    <span className="font-medium text-foreground">Checked-Out</span>
-                </div>
-                <div className="flex items-center gap-2">
-                    <div className="w-4 h-4 rounded bg-red-100 border border-red-300 dark:bg-red-900/40 dark:border-red-700"></div>
-                    <span className="font-medium text-foreground">Maintenance / Blocked</span>
-                </div>
             </div>
         </div>
     );

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -8,7 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "sonner";
-import { User, Calendar, Home, ArrowRight, Check, RotateCcw, AlertTriangle, Search, Loader2, CreditCard } from "lucide-react";
+import { User, Calendar, CalendarPlus, LogIn, ArrowRight, Check, RotateCcw, AlertTriangle, Search, Loader2, CreditCard } from "lucide-react";
 import { ReviewModal } from "./review-modal";
 import { PaymentQrModal } from "./payment-qr-modal";
 
@@ -40,13 +40,40 @@ export function BookingForm() {
     // Mode State
     const [isWalkIn, setIsWalkIn] = useState(false);
 
+    const pendingPreselectedRoomTypeIdRef = useRef<string | null>(null);
+    const pendingPreselectedRoomIdRef = useRef<string | null>(null);
+    const isWalkInRef = useRef(isWalkIn);
+    isWalkInRef.current = isWalkIn;
+
     useEffect(() => {
         if (typeof window !== "undefined") {
             const params = new URLSearchParams(window.location.search);
-            if (params.get("mode") === "walk-in") {
+            const modeParam = params.get("mode");
+            const roomTypeIdParam = params.get("roomTypeId");
+            const roomIdParam = params.get("roomId");
+            const checkInParam = params.get("checkIn");
+            const checkOutParam = params.get("checkOut");
+
+            if (roomIdParam) {
+                pendingPreselectedRoomIdRef.current = roomIdParam;
+            }
+            if (modeParam === "walk-in") {
                 setIsWalkIn(true);
-                setSelectedRoomId("");
+                setSelectedRoomId(roomIdParam || "");
                 setBookingSource("Walk-In");
+            } else if (modeParam === "advance") {
+                setIsWalkIn(false);
+                setBookingSource("Website");
+            }
+            if (checkInParam && /^\d{4}-\d{2}-\d{2}$/.test(checkInParam)) {
+                setCheckInDate(checkInParam);
+            }
+            if (checkOutParam && /^\d{4}-\d{2}-\d{2}$/.test(checkOutParam)) {
+                setCheckOutDate(checkOutParam);
+            }
+            if (roomTypeIdParam) {
+                pendingPreselectedRoomTypeIdRef.current = roomTypeIdParam;
+                setSelectedRoomTypeId(roomTypeIdParam);
             }
         }
     }, []);
@@ -106,7 +133,13 @@ export function BookingForm() {
                 return res.json();
             })
             .then((data) => {
-                setRoomTypes(data.data || []);
+                const typesList = (data.data || []) as RoomType[];
+                setRoomTypes(typesList);
+                const pendingTypeId = pendingPreselectedRoomTypeIdRef.current;
+                if (pendingTypeId && typesList.some((t) => t.id.toString() === pendingTypeId)) {
+                    setSelectedRoomTypeId(pendingTypeId);
+                    pendingPreselectedRoomTypeIdRef.current = null;
+                }
                 setLoadingTypes(false);
             })
             .catch(() => {
@@ -135,8 +168,15 @@ export function BookingForm() {
                 return res.json();
             })
             .then((data) => {
+                const roomsList = (data.data || []) as { id: number | string }[];
                 setAvailableRooms(data.data || []);
-                setSelectedRoomId("unassigned");
+                const pendingRoomId = pendingPreselectedRoomIdRef.current;
+                if (pendingRoomId && roomsList.some((r) => String(r.id) === pendingRoomId)) {
+                    setSelectedRoomId(pendingRoomId);
+                    pendingPreselectedRoomIdRef.current = null;
+                } else {
+                    setSelectedRoomId(isWalkInRef.current ? "" : "unassigned");
+                }
                 setLoadingRooms(false);
             })
             .catch(() => {
@@ -400,33 +440,33 @@ export function BookingForm() {
                     <button
                         type="button"
                         onClick={() => setIsWalkIn(false)}
-                        className={`px-6 py-2.5 rounded-lg text-sm font-semibold transition-all duration-200 flex items-center gap-2 ${
+                        className={`px-4 py-2 rounded-lg text-xs font-semibold transition-all duration-200 flex items-center gap-2 cursor-pointer ${
                             !isWalkIn
-                                ? "bg-background text-foreground shadow-sm border border-muted-foreground/10"
+                                ? "bg-background text-foreground shadow-xs border border-border/60"
                                 : "text-muted-foreground hover:text-foreground"
                         }`}
                     >
-                        <Calendar className="h-4 w-4" />
+                        <CalendarPlus className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
                         Advance Reservation
                     </button>
                     <button
                         type="button"
                         onClick={() => setIsWalkIn(true)}
-                        className={`px-6 py-2.5 rounded-lg text-sm font-semibold transition-all duration-200 flex items-center gap-2 ${
+                        className={`px-4 py-2 rounded-lg text-xs font-semibold transition-all duration-200 flex items-center gap-2 cursor-pointer ${
                             isWalkIn
-                                ? "bg-background text-foreground shadow-sm border border-muted-foreground/10"
+                                ? "bg-background text-foreground shadow-xs border border-border/60"
                                 : "text-muted-foreground hover:text-foreground"
                         }`}
                     >
-                        <Home className="h-4 w-4" />
+                        <LogIn className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
                         Immediate Walk-In
                     </button>
                 </div>
             </div>
 
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 lg:gap-10 xl:gap-14">
-                {/* Columns 1 & 2: Forms */}
-                <div className="lg:col-span-2 space-y-6">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+                {/* Left 8 Columns: Forms */}
+                <div className="lg:col-span-8 space-y-6">
                     {/* GUEST DETAILS CARD */}
                     <Card className="shadow-md border border-muted/80 rounded-2xl bg-card overflow-hidden">
                         <CardHeader className="border-b bg-muted/20 pb-4">
@@ -593,7 +633,9 @@ export function BookingForm() {
                                         </Label>
                                         <Select
                                             value={selectedRoomTypeId}
-                                            onValueChange={setSelectedRoomTypeId}
+                                            onValueChange={(val) => {
+                                                if (val) setSelectedRoomTypeId(val);
+                                            }}
                                         >
                                             <SelectTrigger className="rounded-xl border border-muted-foreground/20 bg-background text-foreground">
                                                 <SelectValue placeholder={loadingTypes ? "Loading types..." : "Select room type..."} />
@@ -615,7 +657,9 @@ export function BookingForm() {
                                         </Label>
                                         <Select
                                             value={selectedRoomId}
-                                            onValueChange={setSelectedRoomId}
+                                            onValueChange={(val) => {
+                                                if (val) setSelectedRoomId(val);
+                                            }}
                                             disabled={!selectedRoomTypeId || loadingRooms}
                                         >
                                             <SelectTrigger className="rounded-xl border border-muted-foreground/20 bg-background text-foreground">
@@ -777,9 +821,9 @@ export function BookingForm() {
                     </Card>
                 </div>
 
-                {/* Column 3: Booking Summary & Sidebar */}
-                <div className="space-y-6">
-                    <Card className="shadow-md border border-muted/80 rounded-2xl bg-card overflow-hidden h-fit lg:sticky lg:top-4">
+                {/* Right 4 Columns: Booking Summary & Sidebar */}
+                <div className="lg:col-span-4 space-y-6 lg:sticky lg:top-4">
+                    <Card className="shadow-md border border-muted/80 rounded-2xl bg-card overflow-hidden h-fit">
                         <CardHeader className="border-b bg-muted/20 pb-4">
                             <CardTitle className="text-lg font-bold tracking-tight text-foreground flex items-center gap-2">
                                 <ArrowRight className="h-5 w-5 text-muted-foreground" />

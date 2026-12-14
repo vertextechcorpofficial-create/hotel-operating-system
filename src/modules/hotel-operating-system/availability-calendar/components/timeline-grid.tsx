@@ -1,7 +1,9 @@
 "use client";
 
 import { useMemo } from "react";
+import Link from "next/link";
 import { format, addDays } from "date-fns";
+import { ArrowUpDown, Plus } from "lucide-react";
 import { CalendarData } from "../index";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
@@ -88,8 +90,28 @@ export function TimelineGrid({ data, startDate, numDays }: TimelineGridProps) {
                     }
 
                     if (!res && !blockedTask) {
+                        const isWeekend = d.getDay() === 0 || d.getDay() === 6;
+                        const isTodayCell = dateStr === format(new Date(), "yyyy-MM-dd");
+                        const nextCheckOut = format(addDays(d, 2), "yyyy-MM-dd");
+                        const bookingUrl = `/hos/room-booking?mode=${isTodayCell ? "walk-in" : "advance"}&roomTypeId=${typeId}${roomId ? `&roomId=${roomId}` : ""}&checkIn=${dateStr}&checkOut=${nextCheckOut}`;
+                        const showAlwaysPlus = (subLabel || "").toLowerCase() === "vacant" && dateStr === format(startDate, "yyyy-MM-dd");
                         return (
-                            <div key={dateStr} className="flex-1 min-w-[70px] md:min-w-[90px] border-r border-muted/20 p-1" />
+                            <Link
+                                key={dateStr}
+                                href={bookingUrl}
+                                title={`Click to book ${label} starting ${dateStr}`}
+                                className={`group/cell flex-1 min-w-[70px] md:min-w-[90px] border-r border-border/40 p-1 flex items-center justify-center cursor-pointer transition-colors hover:bg-blue-50/70 dark:hover:bg-blue-950/30 ${
+                                    isTodayCell ? "bg-blue-50/35 dark:bg-blue-950/20" : isWeekend ? "bg-amber-50/35 dark:bg-amber-950/15" : ""
+                                }`}
+                            >
+                                <span
+                                    className={`w-7 h-7 rounded-lg bg-background border border-border text-muted-foreground group-hover/cell:bg-blue-600 group-hover/cell:text-white group-hover/cell:border-blue-600 shadow-xs flex items-center justify-center transition-all ${
+                                        showAlwaysPlus ? "opacity-100" : "opacity-0 scale-90 group-hover/cell:opacity-100 group-hover/cell:scale-100"
+                                    }`}
+                                >
+                                    <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
+                                </span>
+                            </Link>
                         );
                     }
 
@@ -156,23 +178,31 @@ export function TimelineGrid({ data, startDate, numDays }: TimelineGridProps) {
                     const guestName = resInfo?.guest_id 
                         ? `${resInfo.guest_id.first_name} ${resInfo.guest_id.last_name}` 
                         : "Unknown Guest";
+                    const initials = resInfo?.guest_id
+                        ? `${resInfo.guest_id.first_name?.[0] || ""}${resInfo.guest_id.last_name?.[0] || ""}`.toUpperCase() || "GU"
+                        : "GU";
 
                     return (
-                        <div key={dateStr} className="flex-1 min-w-[70px] md:min-w-[90px] border-r border-muted/20 relative py-1.5 px-0.5">
+                        <div key={dateStr} className="flex-1 min-w-[70px] md:min-w-[90px] border-r border-border/30 relative py-1.5 px-0.5">
                             <TooltipProvider delayDuration={200}>
                                 <Tooltip>
                                     <TooltipTrigger asChild>
                                         <div
-                                            className={`absolute inset-y-1.5 inset-x-0 border-y ${colorClasses} shadow-sm z-10 flex items-center overflow-hidden cursor-pointer
-                                                ${isStart ? "rounded-l-lg border-l ml-1" : "border-l-0"}
-                                                ${isEnd ? "rounded-r-lg border-r mr-1" : "border-r-0"}
+                                            className={`absolute inset-y-1.5 inset-x-0 border-y ${colorClasses} shadow-xs z-10 flex items-center gap-1.5 overflow-hidden cursor-pointer hover:brightness-95 transition
+                                                ${isStart ? "rounded-l-xl border-l ml-1 pl-1.5" : "border-l-0"}
+                                                ${isEnd ? "rounded-r-xl border-r mr-1 pr-1.5" : "border-r-0"}
                                             `}
                                         >
-                                            {/* Only show text on the start block, or if it's the first day visible in the current view */}
+                                            {/* Only show avatar & text on the start block, or if it's the first day visible in the current view */}
                                             {(isStart || dateStr === format(startDate, "yyyy-MM-dd")) && (
-                                                <span className="text-[10px] md:text-xs font-semibold px-2 truncate whitespace-nowrap z-20 sticky left-0">
-                                                    {guestName}
-                                                </span>
+                                                <div className="flex items-center gap-1.5 min-w-0 z-20 sticky left-0 px-1">
+                                                    <span className="w-5 h-5 rounded-full bg-current/15 border border-current/25 font-bold text-[9px] flex items-center justify-center shrink-0">
+                                                        {initials}
+                                                    </span>
+                                                    <span className="text-[10px] md:text-xs font-bold truncate whitespace-nowrap">
+                                                        {guestName}
+                                                    </span>
+                                                </div>
                                             )}
                                         </div>
                                     </TooltipTrigger>
@@ -206,9 +236,10 @@ export function TimelineGrid({ data, startDate, numDays }: TimelineGridProps) {
         <div className="overflow-x-auto w-full pb-4 hide-scrollbar">
             <div className="w-full min-w-max">
                 {/* Header Row (Dates) */}
-                <div className="flex border-b bg-muted/10 sticky top-0 z-30">
-                    <div className="w-[130px] sm:w-[200px] shrink-0 border-r p-3 sticky left-0 z-40 bg-card/95 backdrop-blur-md shadow-[1px_0_5px_-2px_rgba(0,0,0,0.1)] flex items-end">
-                        <span className="text-xs font-bold uppercase text-muted-foreground tracking-wider">Room / Date</span>
+                <div className="flex border-b border-border bg-card sticky top-0 z-30">
+                    <div className="w-[130px] sm:w-[200px] shrink-0 border-r border-border px-4 py-3 sticky left-0 z-40 bg-card/95 backdrop-blur-md shadow-[1px_0_5px_-2px_rgba(0,0,0,0.08)] flex items-center justify-between">
+                        <span className="text-[11px] font-bold uppercase text-muted-foreground tracking-wider">Room / Date</span>
+                        <ArrowUpDown className="w-3.5 h-3.5 text-muted-foreground/70" />
                     </div>
                     {dateCols.map((d) => {
                         const isWeekend = d.getDay() === 0 || d.getDay() === 6;
@@ -217,15 +248,21 @@ export function TimelineGrid({ data, startDate, numDays }: TimelineGridProps) {
                         return (
                             <div 
                                 key={d.toISOString()} 
-                                className={`flex-1 min-w-[70px] md:min-w-[90px] border-r p-2 flex flex-col items-center justify-center
-                                    ${isWeekend ? "bg-muted/30" : ""}
-                                    ${isToday ? "bg-primary/5 border-b-2 border-b-primary" : ""}
+                                className={`flex-1 min-w-[70px] md:min-w-[90px] border-r border-border/50 py-2 px-1 flex flex-col items-center justify-center
+                                    ${isToday ? "bg-blue-50/70 dark:bg-blue-950/30 border-b-2 border-b-blue-600" : isWeekend ? "bg-amber-50/45 dark:bg-amber-950/20" : ""}
                                 `}
                             >
-                                <span className={`text-[10px] md:text-xs font-medium uppercase ${isToday ? "text-primary" : "text-muted-foreground"}`}>
+                                {isToday ? (
+                                    <span className="inline-block px-2 py-0.5 rounded-full bg-blue-600 text-white text-[9px] font-extrabold tracking-wider uppercase mb-0.5">
+                                        TODAY
+                                    </span>
+                                ) : (
+                                    <div className="h-4" />
+                                )}
+                                <span className={`text-[10px] font-bold uppercase ${isToday ? "text-blue-600 dark:text-blue-400" : isWeekend ? "text-amber-700 dark:text-amber-400" : "text-muted-foreground"}`}>
                                     {format(d, "EEE")}
                                 </span>
-                                <span className={`text-sm md:text-base font-bold ${isToday ? "text-primary" : "text-foreground"}`}>
+                                <span className={`text-sm font-extrabold ${isToday ? "text-blue-700 dark:text-blue-300" : isWeekend ? "text-amber-900 dark:text-amber-200" : "text-foreground"}`}>
                                     {format(d, "d")}
                                 </span>
                             </div>
@@ -237,13 +274,24 @@ export function TimelineGrid({ data, startDate, numDays }: TimelineGridProps) {
                 {data.types.map((type) => {
                     const typeRooms = data.rooms.filter((r) => r.type_id === type.id);
                     if (typeRooms.length === 0) return null;
+
+                    const catUpper = type.name.toUpperCase();
+                    const catClass = catUpper.includes("OCEAN")
+                        ? "bg-teal-50/70 text-teal-800 dark:bg-teal-950/30 dark:text-teal-300"
+                        : catUpper.includes("SUITE")
+                        ? "bg-purple-50/70 text-purple-800 dark:bg-purple-950/30 dark:text-purple-300"
+                        : catUpper.includes("VILLA")
+                        ? "bg-indigo-50/70 text-indigo-800 dark:bg-indigo-950/30 dark:text-indigo-300"
+                        : catUpper.includes("DELUXE")
+                        ? "bg-emerald-50/70 text-emerald-800 dark:bg-emerald-950/30 dark:text-emerald-300"
+                        : "bg-muted/50 text-muted-foreground";
                     
                     return (
                         <div key={type.id}>
                             {/* Room Type Group Header */}
-                            <div className="flex bg-muted/40 border-b border-muted/60">
-                                <div className="w-[130px] sm:w-[200px] shrink-0 border-r border-muted/50 px-3 py-2 sticky left-0 z-30 bg-muted/95 backdrop-blur-md">
-                                    <span className="font-bold text-xs uppercase tracking-wider text-muted-foreground">
+                            <div className={`flex border-b border-border/80 ${catClass}`}>
+                                <div className={`w-[130px] sm:w-[200px] shrink-0 border-r border-border/70 px-4 py-2 sticky left-0 z-30 backdrop-blur-md ${catClass}`}>
+                                    <span className="font-extrabold text-[11px] uppercase tracking-wider">
                                         {type.name}
                                     </span>
                                 </div>
