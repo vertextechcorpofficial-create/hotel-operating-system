@@ -63,13 +63,11 @@ export function BookingModal({
   onClose,
   onSubmit,
 }: BookingModalProps) {
-  const firstRes = reservations[0];
   const [reservationId, setReservationId] = useState(
-    editingBooking?.reservationId || firstRes?.id || "WALK-IN"
+    editingBooking?.reservationId || ""
   );
   const [guestName, setGuestName] = useState(
-    editingBooking?.guestName ??
-    (firstRes && firstRes.id !== "WALK-IN" ? firstRes.guestName : "")
+    editingBooking?.guestName ?? ""
   );
   const [serviceType, setServiceType] = useState<ServiceType>(
     editingBooking?.serviceType || "Airport Pickup"
@@ -114,6 +112,10 @@ export function BookingModal({
 
   const handleReservationChange = (newResId: string) => {
     setReservationId(newResId);
+    if (!newResId) {
+      setGuestName("");
+      return;
+    }
     const found = reservations.find((r) => r.id === newResId);
     if (found) {
       setGuestName(found.id === "WALK-IN" ? "" : found.guestName);
@@ -158,6 +160,11 @@ export function BookingModal({
     e.preventDefault();
     setValidationError(null);
     setDateError(null);
+
+    if (!reservationId) {
+      setValidationError("Please select a Reservation or Walk-In Guest source.");
+      return;
+    }
 
     const trimmedGuest = guestName.trim();
     if (
@@ -327,13 +334,15 @@ export function BookingModal({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block font-semibold text-foreground mb-1">
-                Reservation / Guest Source
+                Reservation / Guest Source *
               </label>
               <select
+                required
                 value={reservationId}
                 onChange={(e) => handleReservationChange(e.target.value)}
                 className="w-full rounded-lg border border-border bg-background text-foreground px-3 py-2 text-xs focus:outline-none focus:border-[#1a73e8] dark:[&>option]:bg-card dark:[&>option]:text-foreground"
               >
+                <option value="">-- Select Reservation or Walk-In --</option>
                 {reservations.map((r) => (
                   <option key={r.id} value={r.id}>
                     {r.id} • {r.guestName} ({r.room}) [{r.status}]

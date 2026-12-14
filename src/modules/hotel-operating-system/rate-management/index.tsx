@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { DollarSign, Info, Plus, RefreshCw } from "lucide-react";
+import { Info, PhilippinePeso, Plus, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 import { RATE_MANAGEMENT_ROLE_EVENT } from "./components/header-role-switcher";
 import { QuoteSimulatorTab } from "./components/quote-simulator-tab";
@@ -329,7 +329,7 @@ export default function RateManagementModule() {
         <div>
           <div className="flex flex-wrap items-center gap-2.5">
             <span className="w-8 h-8 rounded-lg bg-blue-50 border border-blue-100 text-[#2563EB] dark:bg-blue-950/50 dark:border-blue-800 flex items-center justify-center shrink-0">
-              <DollarSign className="w-4 h-4" />
+              <PhilippinePeso className="w-4 h-4" />
             </span>
             <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-foreground">
               Dynamic Rates, Promos &amp; Seasonal Pricing

@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeftRight, Car, DollarSign, ShieldCheck, Users } from "lucide-react";
+import { ArrowLeftRight, Car, PhilippinePeso, ShieldCheck, Users } from "lucide-react";
 import type { DriverRoster, TransportBooking, VehicleMaster } from "../types";
 
 interface KpiCardsProps {
@@ -122,7 +122,7 @@ export function KpiCards({
           </span>
         </div>
         <div className="w-9 h-9 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
-          <DollarSign className="w-4 h-4" />
+          <PhilippinePeso className="w-4 h-4" />
         </div>
       </div>
 
