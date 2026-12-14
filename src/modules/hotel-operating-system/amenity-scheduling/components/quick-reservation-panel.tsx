@@ -21,7 +21,7 @@ import type {
 interface QuickReservationPanelProps {
   guestInputRef: RefObject<HTMLInputElement | null>;
   dateFilter: string;
-  categoryFilter: string;
+  categoryFilter?: string;
   isResourceLocked: boolean;
   resources: AmenityResource[];
   bookings: AmenityBooking[];
@@ -53,7 +53,6 @@ interface QuickReservationPanelProps {
 export function QuickReservationPanel({
   guestInputRef,
   dateFilter,
-  categoryFilter: _categoryFilter,
   isResourceLocked,
   resources,
   bookings,
