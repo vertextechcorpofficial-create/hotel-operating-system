@@ -269,6 +269,12 @@ export async function POST(request: Request) {
     room.powerStatus = "POWER_OFF";
   }
 
+  const checkedOutNumericResId =
+    room.stay.numericReservationId ??
+    (room.stay.reservationId.match(/^RES-(\d+)$/i)?.[1]
+      ? Number(room.stay.reservationId.match(/^RES-(\d+)$/i)![1])
+      : null);
+
   room.stay = null;
   room.operationalStatusId = 1;
   room.housekeepingStatusId = 2;
@@ -289,6 +295,20 @@ export async function POST(request: Request) {
     { operational_status_id: 1, housekeeping_status_id: 2 },
     auth.token
   );
+  if (checkedOutNumericResId && Number.isInteger(checkedOutNumericResId)) {
+    const apiBase = process.env.NEXT_PUBLIC_API_BASE_URL || process.env.API_BASE_URL;
+    const directusToken = process.env.DIRECTUS_STATIC_TOKEN || auth.token;
+    if (apiBase && directusToken) {
+      await fetch(`${apiBase}/items/reservations_hos/${checkedOutNumericResId}`, {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${directusToken}`,
+        },
+        body: JSON.stringify({ status: "Checked-Out" }),
+      }).catch(() => null);
+    }
+  }
   pushRoomOpsAudit(
     room,
     "guest_cards_revoked",

@@ -164,6 +164,8 @@ export async function GET(request: Request) {
             }
         });
 
+        const opsStore = getRoomOpsStore();
+
         const uniqueReservations = Array.from(reservationsMap.values()).map((r) => {
             let checkIn = r.check_in_date;
             let checkOut = r.check_out_date;
@@ -174,11 +176,17 @@ export async function GET(request: Request) {
                     checkOut = new Date(nextDayMs).toISOString().split('T')[0];
                 }
             }
+            const roomNumId = r.room_id != null ? Number(r.room_id) : NaN;
+            const roomOverride = !isNaN(roomNumId) ? opsStore.roomOverrides[roomNumId] : undefined;
+            const resolvedStatus =
+                r.status === 'Checked-In' && roomOverride && roomOverride.stay === null
+                    ? 'Checked-Out'
+                    : r.status;
             return {
                 id: r.id,
                 check_in_date: checkIn,
                 check_out_date: checkOut,
-                status: r.status,
+                status: resolvedStatus,
                 guest_id: r.guest_id,
                 room_id: r.room_id,
                 locked_price: r.locked_price,
@@ -192,8 +200,6 @@ export async function GET(request: Request) {
             ? rawStatuses
             : [...rawStatuses, { id: 5, status_name: 'Out of Order', ui_color_code: '#e11d48' }];
         const statusById = new Map(syncedStatuses.map((s) => [Number(s.id), s]));
-
-        const opsStore = getRoomOpsStore();
         const syncedRooms = (roomsData.data || []).map((room: {
             id: number | string;
             operational_status_id?: { id?: number | string; status_name?: string; ui_color_code?: string } | number | null;
