@@ -10,6 +10,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { fee, label, seed, type PageKey, type Rate, type Store, type Ticket, type Zone } from "./data";
 
 const KEY = "hos-valet-v1";
+const now = () => Date.now();
 const SELECT = "border-input bg-background h-9 rounded-md border px-3 text-sm";
 const peso = (n: number) => `₱${n.toLocaleString("en-PH")}`;
 const time = (n: number) => new Date(n).toLocaleString("en-PH", { dateStyle: "short", timeStyle: "short" });
@@ -40,11 +41,13 @@ export default function ValetParkingModule({ page }: { page: PageKey }) {
   const [, setTick] = useState(0);
 
   useEffect(() => {
-    let data: Store | null = null;
-    try { data = JSON.parse(localStorage.getItem(KEY) ?? "null"); } catch { /* use sample data */ }
-    setStore(data ?? seed());
+    const load = setTimeout(() => {
+      let data: Store | null = null;
+      try { data = JSON.parse(localStorage.getItem(KEY) ?? "null"); } catch { /* use sample data */ }
+      setStore(data ?? seed());
+    }, 0);
     const timer = setInterval(() => setTick((n) => n + 1), 15000);
-    return () => clearInterval(timer);
+    return () => { clearTimeout(load); clearInterval(timer); };
   }, []);
 
   if (!store) return <p className="text-muted-foreground p-6 text-sm">Loading…</p>;
@@ -57,12 +60,12 @@ export default function ValetParkingModule({ page }: { page: PageKey }) {
     try { localStorage.setItem(KEY, JSON.stringify(next)); } catch { setMsg("Could not save in this browser."); }
   };
   const update = (t: Ticket, patch: Partial<Ticket>, action: string, by = "Valet") =>
-    save({ zones, tickets: tickets.map((x) => (x.id === t.id ? { ...x, ...patch } : x)), logs: [{ at: Date.now(), ticket: t.id, action, by }, ...logs] });
+    save({ zones, tickets: tickets.map((x) => (x.id === t.id ? { ...x, ...patch } : x)), logs: [{ at: now(), ticket: t.id, action, by }, ...logs] });
 
   const move = (t: Ticket, status: Ticket["status"]) => {
     if (status === "checked_out" && t.rate !== "complimentary" && !t.settled) return setMsg(`${t.id}: settle or waive the fee in Billing first.`);
     setMsg("");
-    update(t, { status, ...(status === "retrieval_requested" && { requestedAt: Date.now(), lobbyAt: undefined }), ...(status === "at_lobby" && { lobbyAt: Date.now() }) }, label(status));
+    update(t, { status, ...(status === "retrieval_requested" && { requestedAt: now(), lobbyAt: undefined }), ...(status === "at_lobby" && { lobbyAt: now() }) }, label(status));
   };
   const actions = (t: Ticket) => {
     const next: [string, Ticket["status"]][] =
@@ -86,8 +89,8 @@ export default function ValetParkingModule({ page }: { page: PageKey }) {
     if (rate === "overnight_folio" && !f.room.trim()) return setMsg("Overnight folio needs a room number.");
     if (rate === "complimentary" && !f.approver.trim()) return setMsg("Complimentary parking needs an approver.");
     const id = `VLT-${String(tickets.length + 1).padStart(4, "0")}`;
-    const t: Ticket = { id, plate, hook, slot, rate, zone: zone.id, car: f.car, guest: f.guest, room: f.room.trim(), damage: f.damage, approver: f.approver, photo, status: "parked", parkedAt: Date.now() };
-    save({ zones, tickets: [...tickets, t], logs: [{ at: Date.now(), ticket: id, action: "checked in", by: "Valet" }, ...logs] });
+    const t: Ticket = { id, plate, hook, slot, rate, zone: zone.id, car: f.car, guest: f.guest, room: f.room.trim(), damage: f.damage, approver: f.approver, photo, status: "parked", parkedAt: now() };
+    save({ zones, tickets: [...tickets, t], logs: [{ at: now(), ticket: id, action: "checked in", by: "Valet" }, ...logs] });
     form.reset(); setPhoto(""); setMsg(`${id} checked in.`);
   };
 
@@ -177,6 +180,7 @@ export default function ValetParkingModule({ page }: { page: PageKey }) {
             <Input name="damage" placeholder="Existing scratches or damage" />
             <Input name="approver" placeholder="Approver (complimentary only)" />
             <Input type="file" accept="image/*" aria-label="Damage photo" onChange={(e) => { const file = e.target.files?.[0]; setPhoto(file ? URL.createObjectURL(file) : ""); }} />
+            {/* eslint-disable-next-line @next/next/no-img-element */}
             {photo && <img src={photo} alt="Damage preview" className="h-24 rounded-md" />}
             <Button type="submit" className="sm:col-span-2">Check in vehicle</Button>
           </form>
