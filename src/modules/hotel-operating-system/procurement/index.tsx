@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, type ReactNode } from "react";
+import { useCallback, useMemo, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import {
   AlertTriangle,
@@ -14,6 +14,7 @@ import {
   computePoFinancials,
   isPoOverdue,
 } from "./lib/procurement-engine";
+import { broadcastHosSync, useHosAutoSync } from "./lib/use-auto-sync";
 import { RequisitionsView } from "./components/RequisitionsView";
 import { OrdersView } from "./components/OrdersView";
 import { ReceivingView } from "./components/ReceivingView";
@@ -161,6 +162,26 @@ function useProcurementMutation(initialSnapshot: ProcurementSnapshot) {
     useState<ProcurementSnapshot>(initialSnapshot);
   const [toast, setToast] = useState<ToastState | null>(null);
 
+  const refreshSnapshot = useCallback(async () => {
+    try {
+      const res = await fetch("/api/hos/procurement/requisitions", {
+        cache: "no-store",
+      });
+      if (!res.ok) return;
+      const json = (await res.json()) as {
+        success?: boolean;
+        data?: ProcurementSnapshot;
+      };
+      if (json.success && json.data) {
+        setSnapshot(json.data);
+      }
+    } catch {
+      // Ignore background sync errors
+    }
+  }, []);
+
+  useHosAutoSync(["procurement"], refreshSnapshot);
+
   async function mutate(
     url: string,
     method: "POST" | "PATCH",
@@ -186,6 +207,7 @@ function useProcurementMutation(initialSnapshot: ProcurementSnapshot) {
         return false;
       }
       setSnapshot(json.data);
+      broadcastHosSync("procurement");
       setToast({ type: "success", message: successMessage });
       return true;
     } catch {

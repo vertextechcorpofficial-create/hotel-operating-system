@@ -5,6 +5,7 @@ import { AlertCircle, BedDouble, Building2, CheckCircle2, ChevronRight, Loader2,
 import { toast } from "sonner";
 import { RoomDetailDrawer } from "./components/room-detail-drawer";
 import { getRoomDisplayStatus } from "./lib/room-ops-engine";
+import { broadcastHosSync, useHosAutoSync } from "./lib/use-auto-sync";
 import type { RoomOpsWorkspace } from "./types";
 
 function getBadgeStyle(status: string): string {
@@ -38,9 +39,11 @@ export default function RoomManagementModule() {
   const [floorFilter, setFloorFilter] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
 
-  const fetchWorkspace = useCallback(async () => {
-    setLoading(true);
-    setError(null);
+  const fetchWorkspace = useCallback(async (silent = false) => {
+    if (!silent) {
+      setLoading(true);
+      setError(null);
+    }
     try {
       const res = await fetch("/api/hos/room-management", {
         cache: "no-store",
@@ -55,11 +58,15 @@ export default function RoomManagementModule() {
       }
       setWorkspace(json.data);
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Failed to load room operations."
-      );
+      if (!silent) {
+        setError(
+          err instanceof Error ? err.message : "Failed to load room operations."
+        );
+      }
     } finally {
-      setLoading(false);
+      if (!silent) {
+        setLoading(false);
+      }
     }
   }, []);
 
@@ -71,6 +78,12 @@ export default function RoomManagementModule() {
       setSelectedRoomId(rm);
     }
   }, [fetchWorkspace]);
+
+  useHosAutoSync(
+    ["rooms-calendar"],
+    () => fetchWorkspace(true),
+    { paused: submitting || selectedRoomId !== null }
+  );
 
   const handleRoomAction = async (payload: Record<string, unknown>) => {
     setSubmitting(true);
@@ -91,6 +104,7 @@ export default function RoomManagementModule() {
         return;
       }
       setWorkspace(json.data);
+      broadcastHosSync("rooms-calendar");
       if (json.transferredToRoomId) {
         setSelectedRoomId(json.transferredToRoomId);
       }
@@ -123,6 +137,7 @@ export default function RoomManagementModule() {
         return;
       }
       setWorkspace(json.data);
+      broadcastHosSync("rooms-calendar");
       toast.success(`Room ${roomId} status updated.`);
     } catch {
       toast.error("Network error updating room status.");
@@ -149,6 +164,7 @@ export default function RoomManagementModule() {
         return;
       }
       setWorkspace(json.data);
+      broadcastHosSync("rooms-calendar");
     } catch {
       toast.error("Network error updating RFID control.");
     } finally {

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AlertTriangle, ShieldAlert } from "lucide-react";
+import { broadcastHosSync, useHosAutoSync } from "./lib/use-auto-sync";
 import { AuditPoliciesView } from "./components/AuditPoliciesView";
 import { ExceptionResolverView } from "./components/ExceptionResolverView";
 import { GuidedWizardView } from "./components/GuidedWizardView";
@@ -16,11 +17,37 @@ interface ModuleProps {
 }
 
 function useAuditState(initialSnapshot: NightAuditSnapshot) {
-  const [snapshot, setSnapshot] = useState<NightAuditSnapshot>(initialSnapshot);
+  const [snapshot, setSnapshotState] =
+    useState<NightAuditSnapshot>(initialSnapshot);
   const [toast, setToast] = useState<{
     message: string;
     tone: "success" | "error" | "info";
   } | null>(null);
+
+  const refreshSnapshot = useCallback(async () => {
+    try {
+      const res = await fetch("/api/hos/night-audit/preview", {
+        cache: "no-store",
+      });
+      if (!res.ok) return;
+      const json = (await res.json()) as {
+        success?: boolean;
+        data?: NightAuditSnapshot;
+      };
+      if (json.success && json.data) {
+        setSnapshotState(json.data);
+      }
+    } catch {
+      // Ignore background sync errors
+    }
+  }, []);
+
+  useHosAutoSync(["night-audit"], refreshSnapshot);
+
+  const setSnapshot = useCallback((next: NightAuditSnapshot) => {
+    setSnapshotState(next);
+    broadcastHosSync("night-audit");
+  }, []);
 
   const notify = useCallback(
     (message: string, tone: "success" | "error" | "info" = "success") => {

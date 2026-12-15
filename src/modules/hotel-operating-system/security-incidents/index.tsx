@@ -10,6 +10,7 @@ import {
   UserX,
 } from "lucide-react";
 import { IncidentsTab } from "./components/IncidentsTab";
+import { broadcastHosSync, useHosAutoSync } from "./lib/use-auto-sync";
 import { PatrolRoundsTab } from "./components/PatrolRoundsTab";
 import { VisitorPassesTab } from "./components/VisitorPassesTab";
 import { WatchlistTab } from "./components/WatchlistTab";
@@ -86,22 +87,35 @@ export function VisitorControlModule({ initialSnapshot }: ModuleProps) {
   );
   const { toast, notify } = useToast();
 
-  const refreshVisitors = useCallback(async () => {
-    const res = await fetch("/api/hos/security/visitors", { cache: "no-store" });
-    if (!res.ok) return;
-    const json = await res.json();
-    if (json.success && json.data) {
-      setSnapshot((prev) => ({
-        ...prev,
-        visitorPasses: json.data.visitorPasses,
-        watchlistGuests: json.data.watchlistGuests,
-        rooms: json.data.rooms ?? prev.rooms,
-        overdueVisitorCount: json.data.visitorPasses.filter(
-          (p: { status: string }) => p.status === "overdue"
-        ).length,
-      }));
+  const fetchVisitors = useCallback(async (notifySiblings = false) => {
+    try {
+      const res = await fetch("/api/hos/security/visitors", { cache: "no-store" });
+      if (!res.ok) return;
+      const json = await res.json();
+      if (json.success && json.data) {
+        setSnapshot((prev) => ({
+          ...prev,
+          visitorPasses: json.data.visitorPasses,
+          watchlistGuests: json.data.watchlistGuests,
+          rooms: json.data.rooms ?? prev.rooms,
+          overdueVisitorCount: json.data.visitorPasses.filter(
+            (p: { status: string }) => p.status === "overdue"
+          ).length,
+        }));
+        if (notifySiblings) {
+          broadcastHosSync("security");
+        }
+      }
+    } catch {
+      // Ignore background sync errors
     }
   }, []);
+
+  const refreshVisitors = useCallback(async () => {
+    await fetchVisitors(true);
+  }, [fetchVisitors]);
+
+  useHosAutoSync(["security"], () => fetchVisitors(false));
 
   async function handleIssuePass(payload: {
     visitorName: string;
@@ -297,24 +311,37 @@ export function IncidentPatrolModule({ initialSnapshot }: ModuleProps) {
   );
   const { toast, notify } = useToast();
 
-  const refreshIncidents = useCallback(async () => {
-    const res = await fetch("/api/hos/security/incidents", { cache: "no-store" });
-    if (!res.ok) return;
-    const json = await res.json();
-    if (json.success && Array.isArray(json.data)) {
-      setSnapshot((prev) => ({
-        ...prev,
-        incidents: json.data,
-        criticalOpenCount: json.data.filter(
-          (i: SecurityIncident) =>
-            i.status !== "closed" &&
-            (i.severity === "critical" ||
-              i.category === "Medical" ||
-              i.category === "Fire/Safety")
-        ).length,
-      }));
+  const fetchIncidents = useCallback(async (notifySiblings = false) => {
+    try {
+      const res = await fetch("/api/hos/security/incidents", { cache: "no-store" });
+      if (!res.ok) return;
+      const json = await res.json();
+      if (json.success && Array.isArray(json.data)) {
+        setSnapshot((prev) => ({
+          ...prev,
+          incidents: json.data,
+          criticalOpenCount: json.data.filter(
+            (i: SecurityIncident) =>
+              i.status !== "closed" &&
+              (i.severity === "critical" ||
+                i.category === "Medical" ||
+                i.category === "Fire/Safety")
+          ).length,
+        }));
+        if (notifySiblings) {
+          broadcastHosSync("security");
+        }
+      }
+    } catch {
+      // Ignore background sync errors
     }
   }, []);
+
+  const refreshIncidents = useCallback(async () => {
+    await fetchIncidents(true);
+  }, [fetchIncidents]);
+
+  useHosAutoSync(["security"], () => fetchIncidents(false));
 
   async function handleFileIncident(payload: {
     category: IncidentCategory;

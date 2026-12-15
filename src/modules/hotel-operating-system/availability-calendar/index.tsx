@@ -3,6 +3,7 @@
 import { useState, useEffect, useMemo } from "react";
 import Link from "next/link";
 import { TimelineGrid } from "./components/timeline-grid";
+import { useHosAutoSync } from "./lib/use-auto-sync";
 import { Button } from "@/components/ui/button";
 import { CalendarRange, ChevronLeft, ChevronRight, Loader2, MousePointerClick, Plus, Search } from "lucide-react";
 import { toast } from "sonner";
@@ -80,29 +81,39 @@ export default function AvailabilityCalendarModule() {
 
     const [fetchError, setFetchError] = useState<string | null>(null);
 
-    const fetchCalendarData = async (start: Date, end: Date) => {
-        setLoading(true);
-        setFetchError(null);
+    const fetchCalendarData = async (start: Date, end: Date, silent = false) => {
+        if (!silent) {
+            setLoading(true);
+            setFetchError(null);
+        }
         try {
             const startStr = format(start, "yyyy-MM-dd");
             const endStr = format(end, "yyyy-MM-dd");
 
-            const res = await fetch(`/api/hos/availability-calendar?start=${startStr}&end=${endStr}`);
+            const res = await fetch(`/api/hos/availability-calendar?start=${startStr}&end=${endStr}`, {
+                cache: "no-store",
+            });
             if (!res.ok) throw new Error("Failed to fetch calendar data");
             
             const json = await res.json();
             setData(json.data);
         } catch {
-            setFetchError("Unable to load room availability timeline.");
-            toast.error("Error loading availability calendar.");
+            if (!silent) {
+                setFetchError("Unable to load room availability timeline.");
+                toast.error("Error loading availability calendar.");
+            }
         } finally {
-            setLoading(false);
+            if (!silent) {
+                setLoading(false);
+            }
         }
     };
 
     useEffect(() => {
         fetchCalendarData(startDate, endDate);
     }, [startDate, endDate]);
+
+    useHosAutoSync(["rooms-calendar"], () => fetchCalendarData(startDate, endDate, true));
 
     const handlePrev = () => setStartDate(subDays(startDate, 7));
     const handleNext = () => setStartDate(addDays(startDate, 7));

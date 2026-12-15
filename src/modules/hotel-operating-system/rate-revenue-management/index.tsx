@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AlertTriangle, Scale, TicketPercent } from "lucide-react";
 import { calculateNightlyRate } from "./lib/rate-engine";
+import { broadcastHosSync, useHosAutoSync } from "./lib/use-auto-sync";
 import { ParityQuoteTab } from "./components/ParityQuoteTab";
 import { PromoCodesTab } from "./components/PromoCodesTab";
 import { RateCalendarTab } from "./components/RateCalendarTab";
@@ -43,14 +44,27 @@ function useRateModuleState(initialSnapshot: RateRevenueSnapshot) {
     return () => clearTimeout(t);
   }, [toast]);
 
-  const refreshAll = useCallback(async () => {
-    const res = await fetch("/api/hos/rates/plans", { cache: "no-store" });
-    if (!res.ok) return;
-    const json = await res.json();
-    if (json.success && json.data) {
-      setSnapshot(json.data as RateRevenueSnapshot);
+  const fetchLatest = useCallback(async (notifySiblings = false) => {
+    try {
+      const res = await fetch("/api/hos/rates/plans", { cache: "no-store" });
+      if (!res.ok) return;
+      const json = await res.json();
+      if (json.success && json.data) {
+        setSnapshot(json.data as RateRevenueSnapshot);
+        if (notifySiblings) {
+          broadcastHosSync("rates");
+        }
+      }
+    } catch {
+      // Ignore background sync errors
     }
   }, []);
+
+  const refreshAll = useCallback(async () => {
+    await fetchLatest(true);
+  }, [fetchLatest]);
+
+  useHosAutoSync(["rates"], () => fetchLatest(false));
 
   return { snapshot, toast, notify, refreshAll };
 }
