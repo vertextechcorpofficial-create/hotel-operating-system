@@ -1,14 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
-import Link from "next/link";
 import { BellRing, Car, PlugZap, Receipt } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { fee, label, PAGES, seed, type PageKey, type Rate, type Store, type Ticket, type Zone } from "./data";
+import { fee, label, seed, type PageKey, type Rate, type Store, type Ticket, type Zone } from "./data";
 
 const KEY = "hos-valet-v2";
 const now = () => Date.now();
@@ -40,7 +39,6 @@ export default function ValetParkingModule({ page }: { page: PageKey }) {
   const [msg, setMsg] = useState("");
   const [photo, setPhoto] = useState("");
   const [staff, setStaff] = useState("");
-  const [navSearch, setNavSearch] = useState("");
   const [apiError, setApiError] = useState("");
   const [live, setLive] = useState(false);
   const [, setTick] = useState(0);
@@ -187,29 +185,8 @@ export default function ValetParkingModule({ page }: { page: PageKey }) {
   const days = [...new Set(tickets.filter((t) => t.settled === "paid").map((t) => new Date(t.settledAt!).toLocaleDateString("en-PH")))];
   const done = tickets.filter((t) => t.lobbyAt && t.requestedAt);
 
-  const pageLinks = (Object.entries(PAGES) as [PageKey, string][]).filter(([k, title]) => {
-    const term = navSearch.trim().toLowerCase();
-    return !term || title.toLowerCase().includes(term) || k.toLowerCase().includes(term);
-  });
-
   return (
     <div className="h-full space-y-4 overflow-y-auto p-3 sm:p-4">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-3">
-        <div className="flex flex-wrap gap-1.5">
-          {pageLinks.map(([key, title]) => (
-            <Button key={key} asChild size="sm" variant={page === key ? "default" : "outline"}>
-              <Link href={`/hos/valet-parking/${key}`}>{title}</Link>
-            </Button>
-          ))}
-        </div>
-        <Input
-          className="h-8 max-w-[220px] text-xs"
-          placeholder="Search valet views..."
-          value={navSearch}
-          onChange={(e) => setNavSearch(e.target.value)}
-          aria-label="Search valet views"
-        />
-      </div>
       {apiError && (
         <div className="bg-muted flex items-center justify-between gap-2 rounded-md px-3 py-2 text-xs">
           <span>{apiError}</span>
