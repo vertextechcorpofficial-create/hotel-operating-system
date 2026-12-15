@@ -82,6 +82,7 @@ export function getDirectusHeaders(): Record<string, string> {
 }
 
 interface NightAuditMemoryStore {
+  hydrated?: boolean;
   config: NightAuditConfig;
   exceptions: AuditExceptionRecord[];
   stays: InHouseStayItem[];
@@ -403,7 +404,115 @@ export async function syncNightAuditRecordToDirectus(params: {
   }
 }
 
+export async function hydrateNightAuditFromDirectus(): Promise<void> {
+  const store = getNightAuditStore();
+  if (store.hydrated || !API_BASE_URL) return;
+  const base = API_BASE_URL.replace(/\/$/, "");
+  const headers = getDirectusHeaders();
+
+  try {
+    const res = await fetch(`${base}/items/night_audit_records_hos?limit=200`, {
+      headers,
+      cache: "no-store",
+    });
+    if (!res.ok) return;
+
+    const json = (await res.json()) as {
+      data?: Array<{
+        record_type?: string;
+        code?: string;
+        payload?: Record<string, unknown>;
+      }>;
+    };
+    const rows = json.data ?? [];
+    store.hydrated = true;
+
+    if (rows.length === 0) {
+      void syncNightAuditRecordToDirectus({
+        recordType: "property_config",
+        code: "NA-CONFIG",
+        status: "active",
+        payload: store.config as unknown as Record<string, unknown>,
+      });
+      for (const exc of store.exceptions) {
+        void syncNightAuditRecordToDirectus({
+          recordType: "audit_exception",
+          code: exc.code,
+          status: exc.status,
+          payload: exc as unknown as Record<string, unknown>,
+        });
+      }
+      for (const stay of store.stays) {
+        void syncNightAuditRecordToDirectus({
+          recordType: "inhouse_stay",
+          code: stay.code,
+          status: stay.status,
+          payload: stay as unknown as Record<string, unknown>,
+        });
+      }
+      for (const entry of store.ledgerEntries) {
+        void syncNightAuditRecordToDirectus({
+          recordType: "ledger_entry",
+          code: entry.code,
+          status: "posted",
+          payload: entry as unknown as Record<string, unknown>,
+        });
+      }
+      for (const run of store.runs) {
+        void syncNightAuditRecordToDirectus({
+          recordType: "audit_run",
+          code: run.code,
+          status: "completed",
+          payload: run as unknown as Record<string, unknown>,
+        });
+      }
+      for (const log of store.activityLogs) {
+        void syncNightAuditRecordToDirectus({
+          recordType: "audit_log",
+          code: `LOG-${log.id}`,
+          status: "logged",
+          payload: log as unknown as Record<string, unknown>,
+        });
+      }
+      return;
+    }
+
+    const exceptions: AuditExceptionRecord[] = [];
+    const stays: InHouseStayItem[] = [];
+    const ledgerEntries: AuditLedgerEntry[] = [];
+    const runs: NightAuditRunRecord[] = [];
+    const activityLogs: AuditActivityLog[] = [];
+
+    for (const row of rows) {
+      const p = row.payload;
+      if (!p || typeof p !== "object") continue;
+      if (row.record_type === "property_config") {
+        store.config = p as unknown as NightAuditConfig;
+      } else if (row.record_type === "audit_exception") {
+        exceptions.push(p as unknown as AuditExceptionRecord);
+      } else if (row.record_type === "inhouse_stay") {
+        stays.push(p as unknown as InHouseStayItem);
+      } else if (row.record_type === "ledger_entry") {
+        ledgerEntries.push(p as unknown as AuditLedgerEntry);
+      } else if (row.record_type === "audit_run") {
+        runs.push(p as unknown as NightAuditRunRecord);
+      } else if (row.record_type === "audit_log") {
+        activityLogs.push(p as unknown as AuditActivityLog);
+      }
+    }
+
+    if (exceptions.length > 0) store.exceptions = exceptions;
+    if (stays.length > 0) store.stays = stays;
+    if (ledgerEntries.length > 0) store.ledgerEntries = ledgerEntries;
+    if (runs.length > 0) store.runs = runs;
+    if (activityLogs.length > 0) store.activityLogs = activityLogs;
+  } catch {
+    // Keep memory store when Directus is unreachable
+  }
+}
+
 export async function buildNightAuditSnapshot(): Promise<NightAuditSnapshot> {
+  await hydrateNightAuditFromDirectus();
   const store = getNightAuditStore();
   const bDate = store.config.currentBusinessDate;
   const dayExceptions = store.exceptions.filter(
