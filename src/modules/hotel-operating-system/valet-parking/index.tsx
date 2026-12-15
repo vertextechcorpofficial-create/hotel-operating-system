@@ -1,13 +1,14 @@
 "use client";
 
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
+import Link from "next/link";
 import { BellRing, Car, PlugZap, Receipt } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { fee, label, seed, type PageKey, type Rate, type Store, type Ticket, type Zone } from "./data";
+import { fee, label, PAGES, seed, type PageKey, type Rate, type Store, type Ticket, type Zone } from "./data";
 
 const KEY = "hos-valet-v2";
 const now = () => Date.now();
@@ -39,26 +40,63 @@ export default function ValetParkingModule({ page }: { page: PageKey }) {
   const [msg, setMsg] = useState("");
   const [photo, setPhoto] = useState("");
   const [staff, setStaff] = useState("");
+  const [navSearch, setNavSearch] = useState("");
+  const [apiError, setApiError] = useState("");
+  const [live, setLive] = useState(false);
   const [, setTick] = useState(0);
 
+  const loadWorkspace = useCallback(async () => {
+    setApiError("");
+    try {
+      const res = await fetch("/api/hos/valet-parking", { cache: "no-store" });
+      if (res.ok) {
+        const json = (await res.json()) as { source?: string; reason?: string; data?: Store };
+        if (json.data && json.source === "directus") { setLive(true); setStore(json.data); return; }
+        setApiError(`Sample mode: ${json.reason ?? "Directus is not available"}. Changes stay in this browser only.`);
+      } else if (res.status !== 401) {
+        setApiError("Could not reach valet server; showing local data.");
+      }
+    } catch {
+      setApiError("Could not reach valet server; showing local data.");
+    }
+    setLive(false);
+    let data: Store | null = null;
+    try { data = JSON.parse(localStorage.getItem(KEY) ?? "null"); } catch { /* use sample data */ }
+    setStore(data ?? seed());
+  }, []);
+
   useEffect(() => {
-    const load = setTimeout(() => {
-      let data: Store | null = null;
-      try { data = JSON.parse(localStorage.getItem(KEY) ?? "null"); } catch { /* use sample data */ }
-      setStore(data ?? seed());
-    }, 0);
+    const load = setTimeout(() => { void loadWorkspace(); }, 0);
     const timer = setInterval(() => setTick((n) => n + 1), 15000);
     return () => { clearTimeout(load); clearInterval(timer); };
-  }, []);
+  }, [loadWorkspace]);
 
   if (!store) return <p className="text-muted-foreground p-6 text-sm">Loading…</p>;
   const { zones, tickets, logs, stays } = store;
   const open = tickets.filter((t) => t.status !== "checked_out");
   const zoneOf = (id: number) => zones.find((z) => z.id === id) as Zone;
 
+  // Sample mode keeps data in this browser. Live mode never uploads the whole store.
   const save = (next: Store) => {
     setStore(next);
+    if (live) return;
     try { localStorage.setItem(KEY, JSON.stringify(next)); } catch { setMsg("Could not save in this browser."); }
+  };
+  // Live mode: ask the server to do the change, then reload what Directus really holds.
+  const send = async (path: string, method: string, body?: unknown) => {
+    try {
+      const res = await fetch(`/api/hos/valet-parking${path}`, { method, headers: { "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
+      const json = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) { setMsg(json.error ?? "Could not save."); return false; }
+    } catch { setMsg("Could not reach the server."); return false; }
+    await loadWorkspace();
+    return true;
+  };
+  const patchZone = (body: Record<string, unknown>) => {
+    if (!live) return;
+    void fetch("/api/hos/valet-parking/zones", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
+      .then(async (res) => { if (!res.ok) { const j = (await res.json().catch(() => ({}))) as { error?: string }; setMsg(j.error ?? "Could not save the zone."); await loadWorkspace(); } })
+      .catch(() => setMsg("Could not reach the server."));
   };
   const update = (t: Ticket, patch: Partial<Ticket>, action: string, by = staff || "Valet") =>
     save({ stays, zones, tickets: tickets.map((x) => (x.id === t.id ? { ...x, ...patch } : x)), logs: [{ at: now(), ticket: t.id, action, by }, ...logs] });
@@ -66,6 +104,7 @@ export default function ValetParkingModule({ page }: { page: PageKey }) {
   const move = (t: Ticket, status: Ticket["status"]) => {
     if (status === "checked_out" && t.rate !== "complimentary" && !t.settled) return setMsg(`${t.id}: settle or waive the fee in Billing first.`);
     setMsg("");
+    if (live) { void send(`/tickets/${t.dbId}/status`, "PATCH", { status }); return; }
     update(t, { status, ...(status === "retrieval_requested" && { requestedAt: now(), lobbyAt: undefined }), ...(status === "at_lobby" && { lobbyAt: now() }) }, label(status));
   };
   const actions = (t: Ticket) => {
@@ -93,6 +132,11 @@ export default function ValetParkingModule({ page }: { page: PageKey }) {
     if (zone.active === false) return setMsg(`${zone.name} is closed.`);
     if (rate === "overnight_folio" && !stay) return setMsg("Overnight folio needs a checked-in room.");
     if (rate === "complimentary" && stay?.tier !== "Gold" && !/supervisor|manager/i.test(f.approver)) return setMsg("Complimentary needs a Supervisor or Manager as approver, or a Gold guest.");
+    if (live) {
+      void send("/tickets", "POST", { plate_number: plate, vehicle_desc: f.car, guest_name: f.guest, room_number: f.room.trim(), zone_id: zone.id, slot_code: slot, key_hook_no: hook, rate_type: rate, damage_notes: f.damage })
+        .then((ok) => { if (ok) { form.reset(); setPhoto(""); setMsg("Vehicle checked in."); } });
+      return;
+    }
     const id = `VLT-${String(tickets.length + 1).padStart(4, "0")}`;
     const t: Ticket = { id, plate, hook, slot, rate, zone: zone.id, car: f.car, guest: f.guest, room: f.room.trim(), damage: f.damage, approver: f.approver, photo, status: "parked", parkedAt: now() };
     save({ stays, zones, tickets: [...tickets, t], logs: [{ at: now(), ticket: id, action: "checked in", by: staff || "Valet" }, ...logs] });
@@ -105,11 +149,15 @@ export default function ValetParkingModule({ page }: { page: PageKey }) {
     const f = Object.fromEntries(new FormData(e.currentTarget)) as Record<string, string>;
     if (waive && (!f.reason.trim() || !f.approver.trim())) return setMsg("A waiver needs a reason and an approver.");
     setMsg("");
+    if (live) { void (waive ? send(`/tickets/${t.dbId}/waive`, "POST", { reason: f.reason, approver: f.approver }) : send(`/tickets/${t.dbId}/post-charge`, "POST")); return; }
     update(t, { settled: waive ? "waived" : "paid", amount: fee(t, zoneOf(t.zone)), settledAt: now(), reason: f.reason, approver: f.approver }, waive ? "fee waived" : "fee posted", waive ? f.approver : "Front Desk");
   };
 
-  const setZone = (id: number, key: keyof Zone, v: number) =>
-    save({ stays, tickets, logs, zones: zones.map((z) => (z.id === id ? { ...z, [key]: Math.max(0, v) } : z)) });
+  const setZone = (id: number, key: keyof Zone, v: number) => {
+    const safeVal = Math.max(0, v);
+    save({ stays, tickets, logs, zones: zones.map((z) => (z.id === id ? { ...z, [key]: safeVal } : z)) });
+    patchZone({ id, [key]: safeVal });
+  };
 
   const used = (z: Zone) => open.filter((t) => t.zone === z.id).length;
   const total = zones.reduce((n, z) => n + z.total, 0), ev = zones.reduce((n, z) => n + z.ev, 0);
@@ -139,8 +187,36 @@ export default function ValetParkingModule({ page }: { page: PageKey }) {
   const days = [...new Set(tickets.filter((t) => t.settled === "paid").map((t) => new Date(t.settledAt!).toLocaleDateString("en-PH")))];
   const done = tickets.filter((t) => t.lobbyAt && t.requestedAt);
 
+  const pageLinks = (Object.entries(PAGES) as [PageKey, string][]).filter(([k, title]) => {
+    const term = navSearch.trim().toLowerCase();
+    return !term || title.toLowerCase().includes(term) || k.toLowerCase().includes(term);
+  });
+
   return (
     <div className="h-full space-y-4 overflow-y-auto p-3 sm:p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-3">
+        <div className="flex flex-wrap gap-1.5">
+          {pageLinks.map(([key, title]) => (
+            <Button key={key} asChild size="sm" variant={page === key ? "default" : "outline"}>
+              <Link href={`/hos/valet-parking/${key}`}>{title}</Link>
+            </Button>
+          ))}
+        </div>
+        <Input
+          className="h-8 max-w-[220px] text-xs"
+          placeholder="Search valet views..."
+          value={navSearch}
+          onChange={(e) => setNavSearch(e.target.value)}
+          aria-label="Search valet views"
+        />
+      </div>
+      {apiError && (
+        <div className="bg-muted flex items-center justify-between gap-2 rounded-md px-3 py-2 text-xs">
+          <span>{apiError}</span>
+          <Button size="sm" variant="outline" onClick={() => void loadWorkspace()}>Retry</Button>
+        </div>
+      )}
+      {live && zones.length === 0 && <p className="bg-muted rounded-md px-3 py-2 text-xs">Connected to Directus, but there are no parking zones yet. Add them in the parking_zones_hos table.</p>}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {cards.map(({ title, value, note, pct, pill, Icon, tone }) => (
           <Card key={title} className={`bg-gradient-to-br to-transparent py-4 ${tone}`}>
@@ -211,7 +287,7 @@ export default function ValetParkingModule({ page }: { page: PageKey }) {
       {page === "retrieval" && (
         <div className="flex flex-wrap items-center gap-2 text-sm">
           <span>Guest request (simulated):</span>
-          {open.filter((t) => t.status === "parked" && t.room).map((t) => <Button key={t.id} size="sm" variant="outline" onClick={() => update(t, { status: "retrieval_requested", requestedAt: now(), lobbyAt: undefined }, "retrieval requested", `Guest, room ${t.room}`)}>Room {t.room}: request my car</Button>)}
+          {open.filter((t) => t.status === "parked" && t.room).map((t) => <Button key={t.id} size="sm" variant="outline" onClick={() => move(t, "retrieval_requested")}>Room {t.room}: request my car</Button>)}
         </div>
       )}
       {page === "retrieval" && <Grid head={["Ticket", "Plate", "Guest", "Location", "Key", "Waiting", "Actions"]} rows={queue.map((t) => [t.id, t.plate, t.guest, place(t), t.hook, <span key="w" className={mins(t.requestedAt!) >= 7 ? "font-bold text-rose-600" : ""}>{mins(t.requestedAt!)} min</span>, actions(t)])} />}
@@ -224,7 +300,12 @@ export default function ValetParkingModule({ page }: { page: PageKey }) {
             <Button size="sm" variant="outline" type="submit" value="waived">Waive</Button>
           </form>)])} />}
 
-      {page === "zones" && <Grid head={["Zone", "Total slots", "EV slots", "Hourly rate", "Overnight rate", "Status"]} rows={zones.map((z) => [z.name, ...(["total", "ev", "hourly", "overnight"] as const).map((k) => <Input key={k} type="number" min={0} className="w-28" aria-label={`${z.name} ${k}`} value={z[k]} onChange={(e) => setZone(z.id, k, Number(e.target.value))} />), <Button key="a" size="sm" variant="outline" onClick={() => used(z) ? setMsg("Move the parked cars before closing this zone.") : save({ stays, tickets, logs, zones: zones.map((x) => (x.id === z.id ? { ...x, active: x.active === false } : x)) })}>{z.active === false ? "Closed" : "Open"}</Button>])} />}
+      {page === "zones" && <Grid head={["Zone", "Total slots", "EV slots", "Hourly rate", "Overnight rate", "Status"]} rows={zones.map((z) => [z.name, ...(["total", "ev", "hourly", "overnight"] as const).map((k) => <Input key={k} type="number" min={0} className="w-28" aria-label={`${z.name} ${k}`} value={z[k]} onChange={(e) => setZone(z.id, k, Number(e.target.value))} />), <Button key="a" size="sm" variant="outline" onClick={() => {
+        if (used(z)) return setMsg("Move the parked cars before closing this zone.");
+        const nextActive = z.active === false;
+        save({ stays, tickets, logs, zones: zones.map((x) => (x.id === z.id ? { ...x, active: nextActive } : x)) });
+        patchZone({ id: z.id, active: nextActive });
+      }}>{z.active === false ? "Closed" : "Open"}</Button>])} />}
 
       {page === "reports" && (<>
         <p className="text-sm font-semibold">Overnight capture rate: {capture}% (target 100%)</p>

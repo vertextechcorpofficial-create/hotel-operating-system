@@ -9,7 +9,7 @@ export type Rate = "overnight_folio" | "complimentary" | "hourly_visitor" | "eve
 export const label = (s: string) => s.replace(/_/g, " ");
 export interface Zone { id: number; name: string; total: number; ev: number; hourly: number; overnight: number; active?: boolean }
 export interface Ticket {
-  id: string; plate: string; car: string; guest: string; room: string; zone: number; slot: number; hook: string;
+  id: string; dbId?: number; plate: string; car: string; guest: string; room: string; zone: number; slot: number; hook: string;
   rate: Rate; status: Status; damage: string; photo?: string; parkedAt: number; requestedAt?: number;
   lobbyAt?: number; settled?: "paid" | "waived"; amount?: number; reason?: string; approver?: string; settledAt?: number;
 }
