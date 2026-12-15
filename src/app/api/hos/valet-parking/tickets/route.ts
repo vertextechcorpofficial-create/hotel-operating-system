@@ -45,7 +45,7 @@ export async function POST(request: Request) {
         let reservationId: number | null = null;
         if (body.room_number) {
             const items = await directus<{ reservation_id: number }[]>(
-                `reservation_items_hos?fields=reservation_id&limit=1&${filterParam({
+                `reservation_items_hos?fields=reservation_id&limit=1&sort=-reservation_id&${filterParam({
                     room_id: { room_number: { _eq: body.room_number } },
                     reservation_id: { status: { _eq: 'Checked-In' } },
                 })}`

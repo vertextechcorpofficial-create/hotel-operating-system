@@ -44,13 +44,16 @@ const filter = (f: unknown) => `filter=${encodeURIComponent(JSON.stringify(f))}`
 async function loadStays(): Promise<Stay[]> {
   try {
     const rows = await directus<StayRow[]>(
-      `reservation_items_hos?limit=-1&fields=room_id.room_number,reservation_id.guest_id.first_name,reservation_id.guest_id.last_name&${filter({ reservation_id: { status: { _eq: "Checked-In" } } })}`,
+      `reservation_items_hos?limit=-1&sort=-reservation_id&fields=room_id.room_number,reservation_id.guest_id.first_name,reservation_id.guest_id.last_name&${filter({ reservation_id: { status: { _eq: "Checked-In" } } })}`,
     );
-    return rows.flatMap((r) => {
+    // The same room can have several old "Checked-In" reservations, so each room is listed once (the newest guest).
+    const byRoom = new Map<string, Stay>();
+    for (const r of rows) {
       const room = r.room_id?.room_number;
       const g = r.reservation_id?.guest_id;
-      return room ? [{ room, guest: `${g?.first_name ?? ""} ${g?.last_name ?? ""}`.trim(), status: "Checked In" as const, tier: "Regular" as const }] : [];
-    });
+      if (room && !byRoom.has(room)) byRoom.set(room, { room, guest: `${g?.first_name ?? ""} ${g?.last_name ?? ""}`.trim(), status: "Checked In", tier: "Regular" });
+    }
+    return [...byRoom.values()];
   } catch {
     return [];
   }
