@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { FileText, X } from "lucide-react";
 import {
   NEXT_LAUNDRY_TRANSITIONS,
@@ -34,6 +34,15 @@ export function TicketSummaryCard({
 }: TicketSummaryCardProps) {
   const [confirmingDelete, setConfirmingDelete] = useState(false);
 
+  useEffect(() => {
+    if (!open || !order) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [open, order, onClose]);
+
   if (!open || !order) {
     return null;
   }
@@ -51,7 +60,12 @@ export function TicketSummaryCard({
       }}
       className="fixed inset-0 z-50 bg-slate-900/35 dark:bg-black/60 backdrop-blur-xs flex justify-end"
     >
-      <div className="bg-card text-card-foreground w-full max-w-md h-full shadow-2xl border-l border-border p-6 flex flex-col justify-between overflow-y-auto animate-in slide-in-from-right duration-200">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Ticket Summary & Workflow"
+        className="bg-card text-card-foreground w-full max-w-md h-full shadow-2xl border-l border-border p-6 flex flex-col justify-between overflow-y-auto animate-in slide-in-from-right duration-200"
+      >
         <div className="space-y-5">
           {/* Drawer Header */}
           <div className="flex items-center justify-between pb-4 border-b border-border">

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { CalendarClock, CalendarPlus, X } from "lucide-react";
 import {
@@ -71,6 +71,15 @@ export function RoomDetailDrawer({
   const [extendOpen, setExtendOpen] = useState(false);
   const [customExtendDate, setCustomExtendDate] = useState("");
   const [localError, setLocalError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!room) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [room, onClose]);
 
   if (!room) return null;
 
@@ -157,6 +166,9 @@ export function RoomDetailDrawer({
       }
     >
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={`Room ${room.roomNumber} Details`}
         className={
           isCenteredModal
             ? "bg-card text-card-foreground border border-border rounded-2xl w-full max-w-lg max-h-[90vh] my-auto flex flex-col shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-200"
