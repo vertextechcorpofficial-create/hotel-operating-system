@@ -69,8 +69,35 @@ export function RoomDetailDrawer({
   const [oooUntil, setOooUntil] = useState("");
   const [selectedCardId, setSelectedCardId] = useState("");
   const [extendOpen, setExtendOpen] = useState(false);
+  const [extendNights, setExtendNights] = useState<number | "">(1);
   const [customExtendDate, setCustomExtendDate] = useState("");
   const [localError, setLocalError] = useState<string | null>(null);
+
+  const currentCheckOutIso = room?.stay?.checkOutAt
+    ? new Date(room.stay.checkOutAt + 8 * 3_600_000)
+        .toISOString()
+        .split("T")[0]
+    : "";
+
+  const minExtendDate = (() => {
+    if (!currentCheckOutIso) return "";
+    const [y, m, d] = currentCheckOutIso.split("-").map(Number);
+    const dt = new Date(Date.UTC(y, m - 1, d + 1));
+    return dt.toISOString().split("T")[0];
+  })();
+
+  const addDaysToIso = (iso: string, days: number) => {
+    const [y, m, d] = iso.split("-").map(Number);
+    const dt = new Date(Date.UTC(y, m - 1, d + days));
+    return dt.toISOString().split("T")[0];
+  };
+
+  useEffect(() => {
+    setExtendOpen(false);
+    setExtendNights(1);
+    setCustomExtendDate(minExtendDate);
+    setLocalError(null);
+  }, [room?.id, minExtendDate]);
 
   useEffect(() => {
     if (!room) return;
@@ -299,7 +326,7 @@ export function RoomDetailDrawer({
                     </div>
 
                     {extendOpen ? (
-                      <div className="rounded-xl border border-blue-200 dark:border-blue-800 bg-blue-50/60 dark:bg-blue-950/30 p-3.5 space-y-2.5">
+                      <div className="rounded-xl border border-blue-200 dark:border-blue-800 bg-blue-50/60 dark:bg-blue-950/30 p-3.5 space-y-3">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <span className="text-xs font-bold text-blue-900 dark:text-blue-200 flex items-center gap-1.5">
                             <CalendarPlus className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
@@ -311,52 +338,155 @@ export function RoomDetailDrawer({
                             </span>
                           ) : null}
                         </div>
+
                         <div className="flex flex-wrap items-center gap-2">
-                          {[1, 2, 3].map((n) => (
-                            <button
-                              key={n}
-                              type="button"
-                              disabled={submitting}
-                              onClick={() => {
-                                setLocalError(null);
-                                void onRoomAction({
-                                  action: "extend",
-                                  roomId: room.id,
-                                  nights: n,
-                                });
-                              }}
-                              className="px-2.5 py-1.5 rounded-lg bg-background hover:bg-blue-600 hover:text-white border border-blue-200 dark:border-blue-800 text-xs font-semibold text-blue-700 dark:text-blue-300 transition cursor-pointer disabled:opacity-50"
+                          {[1, 2, 3].map((n) => {
+                            const selected = extendNights === n;
+                            return (
+                              <button
+                                key={n}
+                                type="button"
+                                disabled={submitting}
+                                onClick={() => {
+                                  setLocalError(null);
+                                  setExtendNights(n);
+                                  if (currentCheckOutIso) {
+                                    setCustomExtendDate(
+                                      addDaysToIso(currentCheckOutIso, n)
+                                    );
+                                  }
+                                }}
+                                className={`px-2.5 py-1.5 rounded-lg border text-xs font-semibold transition cursor-pointer disabled:opacity-50 ${
+                                  selected
+                                    ? "bg-blue-600 text-white border-blue-600"
+                                    : "bg-background hover:bg-blue-600/10 border-blue-200 dark:border-blue-800 text-blue-700 dark:text-blue-300"
+                                }`}
+                              >
+                                +{n} {n === 1 ? "Night" : "Nights"}
+                              </button>
+                            );
+                          })}
+
+                          <div className="flex items-center gap-1.5">
+                            <label
+                              htmlFor="extend-custom-nights"
+                              className="text-[11px] font-semibold text-blue-900 dark:text-blue-200"
                             >
-                              +{n} {n === 1 ? "Night" : "Nights"}
-                            </button>
-                          ))}
-                          <div className="flex items-center gap-1.5 ml-auto">
+                              Nights:
+                            </label>
                             <input
-                              type="date"
-                              value={customExtendDate}
-                              onChange={(e) => setCustomExtendDate(e.target.value)}
-                              className="px-2.5 py-1 text-xs bg-background border border-blue-200 dark:border-blue-800 rounded-lg text-foreground focus:outline-none focus:border-blue-500"
-                            />
-                            <button
-                              type="button"
-                              disabled={submitting || !customExtendDate}
-                              onClick={() => {
-                                if (!customExtendDate) {
-                                  setLocalError("Please select a valid new check-out date.");
+                              id="extend-custom-nights"
+                              type="number"
+                              min={1}
+                              max={30}
+                              value={extendNights}
+                              onChange={(e) => {
+                                setLocalError(null);
+                                const raw = e.target.value;
+                                if (raw === "") {
+                                  setExtendNights("");
                                   return;
                                 }
+                                const parsed = Math.min(
+                                  30,
+                                  Math.max(1, Math.floor(Number(raw) || 1))
+                                );
+                                setExtendNights(parsed);
+                                if (currentCheckOutIso) {
+                                  setCustomExtendDate(
+                                    addDaysToIso(currentCheckOutIso, parsed)
+                                  );
+                                }
+                              }}
+                              className="w-16 px-2 py-1 text-xs bg-background border border-blue-200 dark:border-blue-800 rounded-lg text-foreground focus:outline-none focus:border-blue-500 tabular-nums"
+                            />
+                          </div>
+                        </div>
+
+                        <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-blue-200/70 dark:border-blue-800/70">
+                          <div className="flex items-center gap-2">
+                            <label
+                              htmlFor="extend-checkout-date"
+                              className="text-[11px] font-semibold text-blue-900 dark:text-blue-200"
+                            >
+                              New Check-Out:
+                            </label>
+                            <input
+                              id="extend-checkout-date"
+                              type="date"
+                              min={minExtendDate || undefined}
+                              value={customExtendDate}
+                              onChange={(e) => {
+                                const nextDate = e.target.value;
+                                setLocalError(null);
+                                setCustomExtendDate(nextDate);
+                                if (currentCheckOutIso && nextDate) {
+                                  const diffDays = Math.round(
+                                    (Date.parse(`${nextDate}T00:00:00Z`) -
+                                      Date.parse(
+                                        `${currentCheckOutIso}T00:00:00Z`
+                                      )) /
+                                      86_400_000
+                                  );
+                                  setExtendNights(
+                                    diffDays >= 1 && diffDays <= 30
+                                      ? diffDays
+                                      : ""
+                                  );
+                                } else {
+                                  setExtendNights("");
+                                }
+                              }}
+                              className="px-2.5 py-1 text-xs bg-background border border-blue-200 dark:border-blue-800 rounded-lg text-foreground focus:outline-none focus:border-blue-500 dark:[color-scheme:dark]"
+                            />
+                          </div>
+
+                          <button
+                            type="button"
+                            disabled={
+                              submitting ||
+                              (!customExtendDate && extendNights === "")
+                            }
+                            onClick={() => {
+                              if (
+                                customExtendDate &&
+                                minExtendDate &&
+                                customExtendDate < minExtendDate
+                              ) {
+                                setLocalError(
+                                  "New check-out date must be after the current check-out date."
+                                );
+                                return;
+                              }
+                              if (customExtendDate) {
                                 setLocalError(null);
                                 void onRoomAction({
                                   action: "extend",
                                   roomId: room.id,
                                   newCheckOutDate: customExtendDate,
                                 });
-                              }}
-                              className="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-xs font-semibold transition cursor-pointer"
-                            >
-                              Apply
-                            </button>
-                          </div>
+                                return;
+                              }
+                              if (
+                                typeof extendNights === "number" &&
+                                extendNights >= 1
+                              ) {
+                                setLocalError(null);
+                                void onRoomAction({
+                                  action: "extend",
+                                  roomId: room.id,
+                                  nights: extendNights,
+                                });
+                                return;
+                              }
+                              setLocalError(
+                                "Please select nights or a valid new check-out date."
+                              );
+                            }}
+                            className="px-3.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-xs font-semibold transition cursor-pointer"
+                          >
+                            Apply
+                          </button>
                         </div>
                       </div>
                     ) : null}
@@ -499,7 +629,7 @@ export function RoomDetailDrawer({
                           max="2028-12-31"
                           value={oooUntil}
                           onChange={(e) => setOooUntil(e.target.value)}
-                          className="w-full rounded-lg border border-border bg-card px-2.5 py-1.5 text-xs text-foreground"
+                          className="w-full rounded-lg border border-border bg-card px-2.5 py-1.5 text-xs text-foreground dark:[color-scheme:dark]"
                         />
                       </div>
                     </div>
