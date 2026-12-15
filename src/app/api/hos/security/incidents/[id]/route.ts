@@ -11,6 +11,7 @@ import {
   getSecurityStore,
   postDamageChargeToDirectus,
 } from "@/modules/hotel-operating-system/security-incidents/lib/security-store";
+import { syncSecurityRecordToDirectus } from "@/modules/hotel-operating-system/security-incidents/lib/security-unified-sync";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -104,6 +105,34 @@ async function handleIncidentAction(
     const d = parsed.data;
     const nowIso = new Date().toISOString();
 
+    const syncIncident = () =>
+      void syncSecurityRecordToDirectus({
+        recordType: "incident_report",
+        referenceCode: incident.incidentCode,
+        titleOrName: incident.title,
+        categoryOrType: incident.category,
+        severityOrStatus: incident.status,
+        roomId: incident.roomId,
+        reservationId: incident.reservationId,
+        isConfidential: incident.isConfidential,
+        damageAmount: incident.damageAmount,
+        damagePosted: incident.damagePosted,
+        actorName: incident.reportedBy,
+        occurredAt: incident.occurredAt,
+        closedAt: incident.closedAt,
+        payload: {
+          severity: incident.severity,
+          description: incident.description,
+          location: incident.location,
+          roomNumber: incident.roomNumber,
+          reviewedBy: incident.reviewedBy,
+          resolutionNotes: incident.resolutionNotes,
+          linkedMaintenanceId: incident.linkedMaintenanceId,
+          linkedGuestRelationsId: incident.linkedGuestRelationsId,
+          timeline: incident.timeline,
+        },
+      });
+
     if (d.action === "append_addendum") {
       if (incident.status !== "closed") {
         return NextResponse.json(
@@ -118,6 +147,7 @@ async function handleIncidentAction(
         type: "addendum",
         message: `Addendum: ${d.message}`,
       });
+      syncIncident();
       return NextResponse.json({ success: true, data: incident });
     }
 
@@ -141,6 +171,7 @@ async function handleIncidentAction(
         type: "system",
         message: `Status moved to ${d.status.replace("_", " ").toUpperCase()}.`,
       });
+      syncIncident();
       return NextResponse.json({ success: true, data: incident });
     }
 
@@ -152,6 +183,7 @@ async function handleIncidentAction(
         type: "statement",
         message: d.message,
       });
+      syncIncident();
       return NextResponse.json({ success: true, data: incident });
     }
 
@@ -194,6 +226,7 @@ async function handleIncidentAction(
         type: "ticket",
         message: `Spawned Engineering Repair Ticket ${ticketCode}.`,
       });
+      syncIncident();
       return NextResponse.json({ success: true, data: incident });
     }
 
@@ -230,6 +263,7 @@ async function handleIncidentAction(
         type: "ticket",
         message: `Escalated & linked to Guest Relations Case ${caseCode}.`,
       });
+      syncIncident();
       return NextResponse.json({ success: true, data: incident });
     }
 
@@ -283,6 +317,7 @@ async function handleIncidentAction(
         }${directusResult.postedToDirectus ? " [Directus Synced]" : ""}.`,
       });
 
+      syncIncident();
       return NextResponse.json({ success: true, data: incident });
     }
 

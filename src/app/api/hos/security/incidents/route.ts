@@ -7,6 +7,7 @@ import {
   getSecurityAuthActor,
   getSecurityStore,
 } from "@/modules/hotel-operating-system/security-incidents/lib/security-store";
+import { syncSecurityRecordToDirectus } from "@/modules/hotel-operating-system/security-incidents/lib/security-unified-sync";
 import type { SecurityIncident } from "@/modules/hotel-operating-system/security-incidents/types";
 
 export const runtime = "nodejs";
@@ -137,6 +138,27 @@ export async function POST(request: NextRequest) {
     }
 
     store.incidents.unshift(newIncident);
+    void syncSecurityRecordToDirectus({
+      recordType: "incident_report",
+      referenceCode: newIncident.incidentCode,
+      titleOrName: newIncident.title,
+      categoryOrType: newIncident.category,
+      severityOrStatus: newIncident.status,
+      roomId: newIncident.roomId,
+      reservationId: newIncident.reservationId,
+      isConfidential: newIncident.isConfidential,
+      damageAmount: newIncident.damageAmount,
+      damagePosted: newIncident.damagePosted,
+      actorName: newIncident.reportedBy,
+      occurredAt: newIncident.occurredAt,
+      payload: {
+        severity: newIncident.severity,
+        description: newIncident.description,
+        location: newIncident.location,
+        roomNumber: newIncident.roomNumber,
+        timeline: newIncident.timeline,
+      },
+    });
 
     return NextResponse.json(
       { success: true, data: newIncident },

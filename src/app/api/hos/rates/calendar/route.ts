@@ -10,6 +10,7 @@ import {
   getPricingAuthActor,
   getRateStore,
 } from "@/modules/hotel-operating-system/rate-revenue-management/lib/rate-store";
+import { syncRateRecordToDirectus } from "@/modules/hotel-operating-system/rate-revenue-management/lib/rate-unified-sync";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -89,6 +90,16 @@ export async function PATCH(request: NextRequest) {
         ctd: d.ctd,
         stopSell: d.stopSell,
       };
+      void syncRateRecordToDirectus({
+        recordType: "calendar_override",
+        codeOrKey: `${d.roomTypeId}_${d.dateStr}`,
+        name: `Override Room #${d.roomTypeId} (${d.dateStr})`,
+        roomTypeId: d.roomTypeId,
+        targetDate: d.dateStr,
+        amountOrPct: d.overrideRate ?? null,
+        minValue: d.minLos ?? null,
+        payload: { cta: d.cta, ctd: d.ctd, stopSell: d.stopSell },
+      });
       store.auditLogs.unshift({
         id: `aud-${Date.now()}`,
         time: getManilaTimestampLabel(),
@@ -129,6 +140,17 @@ export async function PATCH(request: NextRequest) {
           ctd: d.ctd,
           stopSell: d.stopSell,
         };
+        const saved = store.calendarOverrides[key];
+        void syncRateRecordToDirectus({
+          recordType: "calendar_override",
+          codeOrKey: key,
+          name: `Override Room #${d.roomTypeId} (${cursor})`,
+          roomTypeId: d.roomTypeId,
+          targetDate: cursor,
+          amountOrPct: saved.overrideRate ?? null,
+          minValue: saved.minLos ?? null,
+          payload: { cta: saved.cta, ctd: saved.ctd, stopSell: saved.stopSell },
+        });
         updatedCount += 1;
       }
       cursor = addDaysIso(cursor, 1);

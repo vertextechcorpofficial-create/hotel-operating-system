@@ -20,6 +20,7 @@ import {
   computeVisitorStatus,
   resolveSecurityRoleFromClaims,
 } from "./security-engine";
+import { fetchUnifiedSecurityRecords } from "./security-unified-sync";
 
 export const API_BASE_URL =
   process.env.NEXT_PUBLIC_API_BASE_URL || process.env.API_BASE_URL || "";
@@ -683,16 +684,43 @@ export async function buildSecuritySnapshot(
   const store = getSecurityStore();
   const nowMs = Date.now();
 
+  const [rooms, reservations, allGuests, unified] = await Promise.all([
+    fetchDirectusRooms(),
+    fetchDirectusReservations(),
+    fetchMergedWatchlistGuests(),
+    fetchUnifiedSecurityRecords(),
+  ]);
+
+  if (unified.ok) {
+    for (const p of unified.passes) {
+      const idx = store.visitorPasses.findIndex((x) => x.passCode === p.passCode);
+      if (idx >= 0) store.visitorPasses[idx] = p;
+      else store.visitorPasses.unshift(p);
+    }
+    for (const inc of unified.incidents) {
+      const idx = store.incidents.findIndex(
+        (x) => x.incidentCode === inc.incidentCode
+      );
+      if (idx >= 0) store.incidents[idx] = inc;
+      else store.incidents.unshift(inc);
+    }
+    for (const log of unified.patrolLogs) {
+      if (
+        !store.patrolLogs.some(
+          (x) =>
+            x.checkpointName === log.checkpointName &&
+            x.scannedAt === log.scannedAt
+        )
+      ) {
+        store.patrolLogs.unshift(log);
+      }
+    }
+  }
+
   const passes = store.visitorPasses.map((p) => ({
     ...p,
     status: computeVisitorStatus(p, nowMs),
   }));
-
-  const [rooms, reservations, allGuests] = await Promise.all([
-    fetchDirectusRooms(),
-    fetchDirectusReservations(),
-    fetchMergedWatchlistGuests(),
-  ]);
 
   const incidents = applyConfidentialityShieldToIncidents(store.incidents, role);
   const watchlistGuests = applyConfidentialityShieldToWatchlist(allGuests, role);

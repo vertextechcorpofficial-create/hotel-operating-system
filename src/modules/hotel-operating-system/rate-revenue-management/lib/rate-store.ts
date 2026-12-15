@@ -20,6 +20,7 @@ import {
   getDateWindow,
   resolvePricingRoleFromClaims,
 } from "./rate-engine";
+import { fetchUnifiedRateRecords } from "./rate-unified-sync";
 
 export const API_BASE_URL =
   process.env.NEXT_PUBLIC_API_BASE_URL || process.env.API_BASE_URL || "";
@@ -479,6 +480,30 @@ export async function buildRateRevenueSnapshot(
   role: PricingRole
 ): Promise<RateRevenueSnapshot> {
   const store = getRateStore();
+  const unified = await fetchUnifiedRateRecords();
+
+  if (unified.ok) {
+    for (const [rtId, g] of Object.entries(unified.guardrails)) {
+      store.guardrailOverlay[Number(rtId)] = g;
+    }
+    for (const plan of unified.ratePlans) {
+      const idx = store.ratePlans.findIndex((p) => p.code === plan.code);
+      if (idx >= 0) store.ratePlans[idx] = plan;
+      else store.ratePlans.push(plan);
+    }
+    for (const yr of unified.yieldRules) {
+      const idx = store.yieldRules.findIndex((r) => r.name === yr.name);
+      if (idx >= 0) store.yieldRules[idx] = yr;
+      else store.yieldRules.push(yr);
+    }
+    for (const promo of unified.promoCodes) {
+      const idx = store.fallbackPromos.findIndex((p) => p.code === promo.code);
+      if (idx >= 0) store.fallbackPromos[idx] = promo;
+      else store.fallbackPromos.unshift(promo);
+    }
+    Object.assign(store.calendarOverrides, unified.calendarOverrides);
+  }
+
   const [roomTypes, promoCodes] = await Promise.all([
     fetchMergedRoomTypes(),
     fetchMergedPromoCodes(),

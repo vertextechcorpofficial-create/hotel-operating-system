@@ -13,6 +13,7 @@ import {
   getSecurityAuthActor,
   getSecurityStore,
 } from "@/modules/hotel-operating-system/security-incidents/lib/security-store";
+import { syncSecurityRecordToDirectus } from "@/modules/hotel-operating-system/security-incidents/lib/security-unified-sync";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -257,6 +258,24 @@ export async function POST(request: NextRequest) {
     }
 
     store.visitorPasses.unshift(newPass);
+    void syncSecurityRecordToDirectus({
+      recordType: "visitor_pass",
+      referenceCode: newPass.passCode,
+      titleOrName: newPass.visitorName,
+      categoryOrType: newPass.visitorType,
+      severityOrStatus: newPass.status,
+      roomId: newPass.visitingRoomId,
+      actorName: newPass.issuedBy,
+      occurredAt: newPass.checkedInAt,
+      payload: {
+        idType: newPass.idType,
+        idLast4: newPass.idLast4,
+        visitingRoomNumber: newPass.visitingRoomNumber,
+        hostName: newPass.hostName,
+        purpose: newPass.purpose,
+        expectedOutAt: newPass.expectedOutAt,
+      },
+    });
 
     return NextResponse.json(
       { success: true, data: newPass },
@@ -305,6 +324,25 @@ export async function PATCH(request: NextRequest) {
       }
       target.status = "checked_out";
       target.checkedOutAt = new Date().toISOString();
+      void syncSecurityRecordToDirectus({
+        recordType: "visitor_pass",
+        referenceCode: target.passCode,
+        titleOrName: target.visitorName,
+        categoryOrType: target.visitorType,
+        severityOrStatus: target.status,
+        roomId: target.visitingRoomId,
+        actorName: target.issuedBy,
+        occurredAt: target.checkedInAt,
+        closedAt: target.checkedOutAt,
+        payload: {
+          idType: target.idType,
+          idLast4: target.idLast4,
+          visitingRoomNumber: target.visitingRoomNumber,
+          hostName: target.hostName,
+          purpose: target.purpose,
+          expectedOutAt: target.expectedOutAt,
+        },
+      });
       return NextResponse.json({ success: true, data: target });
     }
 

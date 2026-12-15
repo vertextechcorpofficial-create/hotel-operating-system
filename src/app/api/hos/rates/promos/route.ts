@@ -9,6 +9,7 @@ import {
   getPricingAuthActor,
   getRateStore,
 } from "@/modules/hotel-operating-system/rate-revenue-management/lib/rate-store";
+import { syncRateRecordToDirectus } from "@/modules/hotel-operating-system/rate-revenue-management/lib/rate-unified-sync";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -118,6 +119,21 @@ export async function POST(request: NextRequest) {
     }
 
     store.fallbackPromos.unshift(newPromo);
+    void syncRateRecordToDirectus({
+      recordType: "promo_code",
+      codeOrKey: newPromo.code,
+      name: newPromo.code,
+      amountOrPct: newPromo.discountValue,
+      minValue: newPromo.minNights,
+      maxValue: newPromo.maxRedemptions,
+      usedCount: 0,
+      active: true,
+      payload: {
+        discountType: newPromo.discountType,
+        validFrom: newPromo.validFrom,
+        validUntil: newPromo.validUntil,
+      },
+    });
     store.auditLogs.unshift({
       id: `aud-${Date.now()}`,
       time: getManilaTimestampLabel(),
@@ -165,6 +181,21 @@ export async function PATCH(request: NextRequest) {
     const fb = store.fallbackPromos.find((p) => p.id === parsed.data.promoId);
     if (fb) {
       fb.active = !fb.active;
+      void syncRateRecordToDirectus({
+        recordType: "promo_code",
+        codeOrKey: fb.code,
+        name: fb.code,
+        amountOrPct: fb.discountValue,
+        minValue: fb.minNights,
+        maxValue: fb.maxRedemptions,
+        usedCount: fb.usedCount,
+        active: fb.active,
+        payload: {
+          discountType: fb.discountType,
+          validFrom: fb.validFrom,
+          validUntil: fb.validUntil,
+        },
+      });
       return NextResponse.json({ success: true, data: fb });
     }
 

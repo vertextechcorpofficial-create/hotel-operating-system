@@ -13,6 +13,7 @@ import {
   getPricingAuthActor,
   getRateStore,
 } from "@/modules/hotel-operating-system/rate-revenue-management/lib/rate-store";
+import { syncRateRecordToDirectus } from "@/modules/hotel-operating-system/rate-revenue-management/lib/rate-unified-sync";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -129,6 +130,17 @@ export async function POST(request: NextRequest) {
         }).catch(() => null);
       }
       store.yieldRules.push(newRule);
+      void syncRateRecordToDirectus({
+        recordType: "yield_rule",
+        codeOrKey: `YLD-${newRule.id}`,
+        name: newRule.name,
+        roomTypeId: newRule.roomTypeId,
+        amountOrPct: newRule.adjustmentPct,
+        minValue: newRule.minOcc,
+        maxValue: newRule.maxOcc,
+        active: true,
+        payload: { priority: newRule.priority },
+      });
       store.auditLogs.unshift({
         id: `aud-${Date.now()}`,
         time: getManilaTimestampLabel(),
@@ -179,6 +191,18 @@ export async function POST(request: NextRequest) {
       }).catch(() => null);
     }
     store.ratePlans.push(newPlan);
+    void syncRateRecordToDirectus({
+      recordType: "rate_plan",
+      codeOrKey: newPlan.code,
+      name: newPlan.name,
+      amountOrPct: newPlan.adjustmentValue,
+      active: true,
+      payload: {
+        pricingMode: newPlan.pricingMode,
+        isRefundable: newPlan.isRefundable,
+        visibility: newPlan.visibility,
+      },
+    });
     store.auditLogs.unshift({
       id: `aud-${Date.now()}`,
       time: getManilaTimestampLabel(),
@@ -232,6 +256,18 @@ export async function PATCH(request: NextRequest) {
         );
       }
       plan.active = !plan.active;
+      void syncRateRecordToDirectus({
+        recordType: "rate_plan",
+        codeOrKey: plan.code,
+        name: plan.name,
+        amountOrPct: plan.adjustmentValue,
+        active: plan.active,
+        payload: {
+          pricingMode: plan.pricingMode,
+          isRefundable: plan.isRefundable,
+          visibility: plan.visibility,
+        },
+      });
       return NextResponse.json({ success: true, data: plan });
     }
 
@@ -241,6 +277,17 @@ export async function PATCH(request: NextRequest) {
         return NextResponse.json({ error: "Yield rule not found." }, { status: 404 });
       }
       rule.active = !rule.active;
+      void syncRateRecordToDirectus({
+        recordType: "yield_rule",
+        codeOrKey: `YLD-${rule.id}`,
+        name: rule.name,
+        roomTypeId: rule.roomTypeId,
+        amountOrPct: rule.adjustmentPct,
+        minValue: rule.minOcc,
+        maxValue: rule.maxOcc,
+        active: rule.active,
+        payload: { priority: rule.priority },
+      });
       return NextResponse.json({ success: true, data: rule });
     }
 
@@ -262,6 +309,16 @@ export async function PATCH(request: NextRequest) {
         minFloor: d.minFloor,
         maxCeiling: d.maxCeiling,
       };
+      void syncRateRecordToDirectus({
+        recordType: "guardrail",
+        codeOrKey: `GRD-${d.roomTypeId}`,
+        name: `Guardrails Room Type #${d.roomTypeId}`,
+        roomTypeId: d.roomTypeId,
+        amountOrPct: d.basePrice,
+        minValue: d.minFloor,
+        maxValue: d.maxCeiling,
+        active: true,
+      });
       if (API_BASE_URL) {
         await fetch(
           `${API_BASE_URL.replace(/\/$/, "")}/items/room_types_hos/${d.roomTypeId}`,

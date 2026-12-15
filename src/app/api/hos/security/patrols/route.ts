@@ -7,6 +7,7 @@ import {
   getSecurityAuthActor,
   getSecurityStore,
 } from "@/modules/hotel-operating-system/security-incidents/lib/security-store";
+import { syncSecurityRecordToDirectus } from "@/modules/hotel-operating-system/security-incidents/lib/security-unified-sync";
 import type { SecurityIncident } from "@/modules/hotel-operating-system/security-incidents/types";
 
 export const runtime = "nodejs";
@@ -179,6 +180,21 @@ export async function POST(request: NextRequest) {
     }
 
     store.patrolLogs.unshift(logEntry);
+    void syncSecurityRecordToDirectus({
+      recordType: "patrol_log",
+      referenceCode: `PAT-${logEntry.id}-${Date.now()}`,
+      titleOrName: logEntry.checkpointName,
+      categoryOrType: cp.zone,
+      severityOrStatus: logEntry.status,
+      actorName: logEntry.patrolOfficerName,
+      occurredAt: logEntry.scannedAt,
+      payload: {
+        checkpointId: logEntry.checkpointId,
+        notes: logEntry.notes,
+        linkedIncidentId: logEntry.linkedIncidentId,
+        linkedIncidentCode: logEntry.linkedIncidentCode,
+      },
+    });
 
     return NextResponse.json(
       {
