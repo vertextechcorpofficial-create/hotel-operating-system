@@ -37,6 +37,19 @@ export async function staffUserId(): Promise<number | null> {
     return Number.isFinite(id) && id > 0 ? id : null;
 }
 
+/**
+ * Complimentary parking needs a supervisor (spec 7.1). Role names are not fixed in the app,
+ * so allowed roles come from VALET_COMPLIMENTARY_ROLES in .env (comma separated, example: Admin,Manager,Concierge Supervisor).
+ * If the variable is empty, the check is off and everyone is allowed.
+ */
+export async function canMarkComplimentary(): Promise<boolean> {
+    const allowed = (process.env.VALET_COMPLIMENTARY_ROLES ?? '').split(',').map((r) => r.trim().toLowerCase()).filter(Boolean);
+    if (!allowed.length) return true;
+    const token = (await cookies()).get(COOKIE_NAME)?.value;
+    const role = (token ? decodeJwtPayload(token)?.role : '') ?? '';
+    return allowed.includes(String(role).trim().toLowerCase());
+}
+
 /** Login check and error handling shared by all valet routes. */
 export async function withStaff(run: (userId: number) => Promise<NextResponse>) {
     try {

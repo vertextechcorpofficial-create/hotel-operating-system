@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
-import { directus, fail, filterParam, logCustody, nowUtc, withStaff } from '../_lib';
+import { canMarkComplimentary, directus, fail, filterParam, logCustody, nowUtc, withStaff } from '../_lib';
 import { GET as submoduleGet } from '../[submodule]/route';
 
 const ticketSchema = z.object({
@@ -26,6 +26,7 @@ export async function POST(request: Request) {
         const parsed = ticketSchema.safeParse(await request.json().catch(() => null));
         if (!parsed.success) return fail('Invalid ticket data.', 400);
         const body = parsed.data;
+        if (body.rate_type === 'complimentary' && !(await canMarkComplimentary())) return fail('Only a supervisor or manager can give complimentary parking.', 403);
 
         const zones = await directus<{ total_slots: number; active: boolean }[]>(
             `parking_zones_hos?${filterParam({ id: { _eq: body.zone_id } })}`
