@@ -3,7 +3,17 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { format, addDays } from "date-fns";
-import { ArrowLeftRight, Lock, Plus, Wrench } from "lucide-react";
+import {
+    ArrowLeftRight,
+    CalendarClock,
+    ChevronDown,
+    ChevronRight,
+    ExternalLink,
+    Lock,
+    Plus,
+    Wrench,
+    X,
+} from "lucide-react";
 import { CalendarData } from "../index";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
@@ -14,6 +24,19 @@ interface TimelineGridProps {
     scrollResetTick?: number;
 }
 
+interface InspectedReservation {
+    id: number;
+    roomId: number | null;
+    roomLabel: string;
+    guestName: string;
+    status: string;
+    isOverdue: boolean;
+    checkIn: string;
+    checkOut: string;
+    totalNights: number;
+    lockedPrice: number | null;
+}
+
 export function TimelineGrid({ data, startDate, numDays, scrollResetTick = 0 }: TimelineGridProps) {
     const scrollContainerRef = useRef<HTMLDivElement | null>(null);
     const dragStateRef = useRef<{ isDragging: boolean; startX: number; scrollLeft: number }>({
@@ -22,12 +45,23 @@ export function TimelineGrid({ data, startDate, numDays, scrollResetTick = 0 }: 
         scrollLeft: 0,
     });
     const [isDraggingDates, setIsDraggingDates] = useState(false);
+    const [collapsedTypes, setCollapsedTypes] = useState<Record<number, boolean>>({});
+    const [inspectedRes, setInspectedRes] = useState<InspectedReservation | null>(null);
 
     useEffect(() => {
         if (scrollResetTick > 0 && scrollContainerRef.current) {
             scrollContainerRef.current.scrollTo({ left: 0, behavior: "smooth" });
         }
     }, [scrollResetTick]);
+
+    useEffect(() => {
+        if (!inspectedRes) return;
+        const onKeyDown = (e: KeyboardEvent) => {
+            if (e.key === "Escape") setInspectedRes(null);
+        };
+        window.addEventListener("keydown", onKeyDown);
+        return () => window.removeEventListener("keydown", onKeyDown);
+    }, [inspectedRes]);
 
     const handleHeaderPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
         if (e.button !== 0 || !scrollContainerRef.current) return;
@@ -61,6 +95,7 @@ export function TimelineGrid({ data, startDate, numDays, scrollResetTick = 0 }: 
             scrollContainerRef.current.scrollLeft += e.deltaY;
         }
     };
+
     const dateCols = useMemo(() => {
         return Array.from({ length: numDays }).map((_, i) => addDays(startDate, i));
     }, [startDate, numDays]);
@@ -78,8 +113,8 @@ export function TimelineGrid({ data, startDate, numDays, scrollResetTick = 0 }: 
     const getBarStyles = (status: string, isOverdue: boolean) => {
         if (isOverdue) {
             return {
-                bar: "bg-indigo-600 text-white border-indigo-700 dark:bg-indigo-700 dark:border-indigo-500",
-                pill: "bg-indigo-500/80 text-white border border-indigo-300/40",
+                bar: "bg-blue-600 text-white border-amber-400 ring-2 ring-amber-400/80 dark:bg-blue-700 dark:border-amber-400",
+                pill: "bg-amber-400 text-amber-950 border border-amber-300",
                 label: "Overdue Stayover",
             };
         }
@@ -109,6 +144,41 @@ export function TimelineGrid({ data, startDate, numDays, scrollResetTick = 0 }: 
                     label: status || "Reserved",
                 };
         }
+    };
+
+    const getRoomLiveStatus = (
+        roomId: number,
+        rawStatusName: string | null,
+        isRoomOoo?: boolean
+    ) => {
+        const hasCheckedInToday = (data.reservations || []).some((r) => {
+            if (Number(r.room_id) !== Number(roomId) || r.status !== "Checked-In") return false;
+            const checkIn = r.check_in_date || "";
+            const rawOut = r.check_out_date || "";
+            const visualOut = rawOut && rawOut <= todayStr ? tomorrowStr : rawOut;
+            return Boolean(checkIn) && checkIn <= todayStr && visualOut > todayStr;
+        });
+
+        const hasBlockedToday =
+            Boolean(isRoomOoo) ||
+            (data.blockingTasks || []).some((t) => {
+                const tRoomId = typeof t.room_id === "object" && t.room_id !== null ? t.room_id.id : t.room_id;
+                if (Number(tRoomId) !== Number(roomId)) return false;
+                const start = t.start_time || t.created_at || getManilaISOString();
+                let end = t.target_completion_time || t.actual_completion_time;
+                if (!end) {
+                    const endDateObj = new Date(start);
+                    endDateObj.setDate(endDateObj.getDate() + 1);
+                    end = getManilaISOString(endDateObj);
+                }
+                const blockStart = format(new Date(start), "yyyy-MM-dd");
+                const blockEnd = format(new Date(end), "yyyy-MM-dd");
+                return todayStr >= blockStart && todayStr <= blockEnd;
+            });
+
+        if (hasBlockedToday) return "Blocked";
+        if (hasCheckedInToday) return "Occupied";
+        return rawStatusName || "Vacant";
     };
 
     const renderRow = (
@@ -156,21 +226,10 @@ export function TimelineGrid({ data, startDate, numDays, scrollResetTick = 0 }: 
             };
         };
 
-        const hasActiveCheckedInToday = roomReservations.some(
-            (r) => r.status === "Checked-In" && r.checkIn <= todayStr && r.visualCheckOut > todayStr
-        );
-        const hasBlockedToday =
-            Boolean(isRoomOoo) ||
-            roomBlockingTasks.some((t) => {
-                const { blockStart, blockEnd } = getTaskRange(t);
-                return todayStr >= blockStart && todayStr <= blockEnd;
-            });
-
-        const displayStatus = hasBlockedToday
-            ? "Blocked"
-            : hasActiveCheckedInToday
-            ? "Occupied"
-            : rawStatusName || "Vacant";
+        const displayStatus =
+            roomId !== null
+                ? getRoomLiveStatus(roomId, rawStatusName, isRoomOoo)
+                : rawStatusName || "Vacant";
 
         const statusLower = displayStatus.toLowerCase();
         const statusColorClass =
@@ -334,41 +393,76 @@ export function TimelineGrid({ data, startDate, numDays, scrollResetTick = 0 }: 
                         const guestName = resInfo.guest_id
                             ? `${resInfo.guest_id.first_name} ${resInfo.guest_id.last_name}`
                             : "Unknown Guest";
+                        const shortFirstName = resInfo.guest_id?.first_name || guestName.split(" ")[0];
                         const initials = resInfo.guest_id
                             ? `${resInfo.guest_id.first_name?.[0] || ""}${resInfo.guest_id.last_name?.[0] || ""}`.toUpperCase() || "GU"
                             : "GU";
 
                         const styles = getBarStyles(resInfo.status || "", resInfo.isOverdue);
                         const checkInLabel = format(new Date(`${resInfo.checkIn}T00:00:00`), "MMM d");
+                        const isCompact = spanCols === 1;
 
                         return (
                             <TooltipProvider key={`${resInfo.id}-${resInfo.room_id}`} delayDuration={200}>
                                 <Tooltip>
                                     <TooltipTrigger asChild>
-                                        <div
+                                        <button
+                                            type="button"
+                                            onClick={() =>
+                                                setInspectedRes({
+                                                    id: resInfo.id,
+                                                    roomId,
+                                                    roomLabel: label,
+                                                    guestName,
+                                                    status: resInfo.status || "Reserved",
+                                                    isOverdue: resInfo.isOverdue,
+                                                    checkIn: resInfo.check_in_date || resInfo.checkIn,
+                                                    checkOut: resInfo.check_out_date || resInfo.visualCheckOut,
+                                                    totalNights,
+                                                    lockedPrice: Number.isFinite(Number(resInfo.locked_price))
+                                                        ? Number(resInfo.locked_price)
+                                                        : null,
+                                                })
+                                            }
                                             style={{
                                                 left: `calc(${leftPct}% + 4px)`,
                                                 width: `calc(${widthPct}% - 8px)`,
                                             }}
-                                            className={`absolute top-2 bottom-2 rounded-xl border px-2.5 flex items-center justify-between gap-2 shadow-xs hover:brightness-95 transition cursor-pointer overflow-hidden z-10 ${styles.bar}`}
+                                            className={`absolute top-2 bottom-2 rounded-xl border text-left flex items-center justify-between gap-2 shadow-xs hover:brightness-95 transition cursor-pointer overflow-hidden z-10 ${
+                                                isCompact ? "px-2" : "px-3"
+                                            } ${styles.bar}`}
                                         >
-                                            <div className="flex items-center gap-2 min-w-0">
-                                                <span className="w-6 h-6 rounded-full bg-white/25 font-bold text-[10px] flex items-center justify-center shrink-0 ring-1 ring-white/40">
-                                                    {initials}
-                                                </span>
-                                                <div className="min-w-0 leading-tight">
-                                                    <div className="text-xs font-bold truncate">{guestName}</div>
-                                                    <div className="text-[10px] opacity-85 truncate">
-                                                        Check-in: {checkInLabel} • {totalNights}N
-                                                    </div>
+                                            {isCompact ? (
+                                                <div className="flex items-center gap-1.5 min-w-0 w-full">
+                                                    <span className="w-5 h-5 rounded-full bg-white/25 font-bold text-[9px] flex items-center justify-center shrink-0">
+                                                        {initials}
+                                                    </span>
+                                                    <span className="text-[11px] font-bold truncate flex-1">
+                                                        {shortFirstName}
+                                                    </span>
+                                                    {resInfo.isOverdue ? (
+                                                        <span className="w-2 h-2 rounded-full bg-amber-300 shrink-0" title="Overdue Stayover" />
+                                                    ) : null}
                                                 </div>
-                                            </div>
-                                            {spanCols >= 2 && (
-                                                <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${styles.pill}`}>
-                                                    {styles.label}
-                                                </span>
+                                            ) : (
+                                                <>
+                                                    <div className="flex items-center gap-2 min-w-0 sticky left-[148px] sm:left-[218px]">
+                                                        <span className="w-6 h-6 rounded-full bg-white/25 font-bold text-[10px] flex items-center justify-center shrink-0 ring-1 ring-white/40">
+                                                            {initials}
+                                                        </span>
+                                                        <div className="min-w-0 leading-tight">
+                                                            <div className="text-xs font-bold truncate">{guestName}</div>
+                                                            <div className="text-[10px] opacity-85 truncate">
+                                                                Check-in: {checkInLabel} • {totalNights}N
+                                                            </div>
+                                                        </div>
+                                                    </div>
+                                                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${styles.pill}`}>
+                                                        {styles.label}
+                                                    </span>
+                                                </>
                                             )}
-                                        </div>
+                                        </button>
                                     </TooltipTrigger>
                                     <TooltipContent className="space-y-1.5 p-3 rounded-xl shadow-xl">
                                         <div className="font-bold border-b pb-1 mb-1">{guestName}</div>
@@ -386,6 +480,9 @@ export function TimelineGrid({ data, startDate, numDays, scrollResetTick = 0 }: 
                                                     : "N/A"}
                                             </span>
                                         </div>
+                                        <div className="text-[10px] text-muted-foreground pt-1 border-t">
+                                            Click bar to inspect details
+                                        </div>
                                     </TooltipContent>
                                 </Tooltip>
                             </TooltipProvider>
@@ -396,125 +493,254 @@ export function TimelineGrid({ data, startDate, numDays, scrollResetTick = 0 }: 
         );
     };
 
+    const visibleTypesCount = data.types.filter((t) => data.rooms.some((r) => r.type_id === t.id)).length;
+
     return (
-        <div ref={scrollContainerRef} className="overflow-x-auto w-full pb-2">
-            <div className="w-full min-w-max">
-                {/* Header Row (Dates — Click & Drag or Wheel to Scroll Horizontally) */}
-                <div className="flex border-b border-border bg-card sticky top-0 z-30">
-                    <div className="w-[140px] sm:w-[210px] shrink-0 border-r border-border px-4 py-3 sticky left-0 z-40 bg-card/95 backdrop-blur-md shadow-[1px_0_5px_-2px_rgba(0,0,0,0.08)] flex items-center justify-between">
-                        <span className="text-[11px] font-bold uppercase text-muted-foreground tracking-wider">Room / Date</span>
-                        <span className="inline-flex items-center gap-1 text-[10px] font-medium text-muted-foreground/80" title="Drag dates left or right to scroll">
-                            <ArrowLeftRight className="w-3 h-3" />
-                            <span className="hidden sm:inline">Drag</span>
-                        </span>
-                    </div>
-                    <div
-                        onPointerDown={handleHeaderPointerDown}
-                        onPointerMove={handleHeaderPointerMove}
-                        onPointerUp={handleHeaderPointerUp}
-                        onPointerCancel={handleHeaderPointerUp}
-                        onWheel={handleHeaderWheel}
-                        title="Click and drag (or scroll wheel) to move dates horizontally"
-                        className={`flex-1 grid select-none touch-pan-y ${
-                            isDraggingDates ? "cursor-grabbing bg-muted/20" : "cursor-grab"
-                        }`}
-                        style={{ gridTemplateColumns: `repeat(${numDays}, minmax(108px, 1fr))` }}
-                    >
-                        {dateCols.map((d) => {
-                            const isWeekend = d.getDay() === 0 || d.getDay() === 6;
-                            const isToday = format(d, "yyyy-MM-dd") === todayStr;
+        <>
+            <div ref={scrollContainerRef} className="overflow-x-auto w-full pb-2">
+                <div className="w-full min-w-max">
+                    {/* Header Row (Dates — Click & Drag or Wheel to Scroll Horizontally) */}
+                    <div className="flex border-b border-border bg-card sticky top-0 z-30">
+                        <div className="w-[140px] sm:w-[210px] shrink-0 border-r border-border px-4 py-3 sticky left-0 z-40 bg-card/95 backdrop-blur-md shadow-[1px_0_5px_-2px_rgba(0,0,0,0.08)] flex items-center justify-between">
+                            <span className="text-[11px] font-bold uppercase text-muted-foreground tracking-wider">Room / Date</span>
+                            <span className="inline-flex items-center gap-1 text-[10px] font-medium text-muted-foreground/80" title="Drag dates left or right to scroll">
+                                <ArrowLeftRight className="w-3 h-3" />
+                                <span className="hidden sm:inline">Drag</span>
+                            </span>
+                        </div>
+                        <div
+                            onPointerDown={handleHeaderPointerDown}
+                            onPointerMove={handleHeaderPointerMove}
+                            onPointerUp={handleHeaderPointerUp}
+                            onPointerCancel={handleHeaderPointerUp}
+                            onWheel={handleHeaderWheel}
+                            title="Click and drag (or scroll wheel) to move dates horizontally"
+                            className={`flex-1 grid select-none touch-pan-y ${
+                                isDraggingDates ? "cursor-grabbing bg-muted/20" : "cursor-grab"
+                            }`}
+                            style={{ gridTemplateColumns: `repeat(${numDays}, minmax(108px, 1fr))` }}
+                        >
+                            {dateCols.map((d) => {
+                                const isWeekend = d.getDay() === 0 || d.getDay() === 6;
+                                const isToday = format(d, "yyyy-MM-dd") === todayStr;
 
-                            return (
-                                <div
-                                    key={d.toISOString()}
-                                    className={`border-r border-border/50 last:border-r-0 py-2 px-1 flex flex-col items-center justify-center ${
-                                        isToday
-                                            ? "bg-blue-50/70 dark:bg-blue-950/30 border-b-2 border-b-blue-600"
-                                            : isWeekend
-                                            ? "bg-amber-50/45 dark:bg-amber-950/20"
-                                            : ""
-                                    }`}
-                                >
-                                    {isToday ? (
-                                        <span className="inline-block px-2 py-0.5 rounded-full bg-blue-600 text-white text-[9px] font-extrabold tracking-wider uppercase mb-0.5">
-                                            TODAY
+                                return (
+                                    <div
+                                        key={d.toISOString()}
+                                        className={`border-r border-border/50 last:border-r-0 py-2 px-1 flex flex-col items-center justify-center ${
+                                            isToday
+                                                ? "bg-blue-50/70 dark:bg-blue-950/30 border-b-2 border-b-blue-600"
+                                                : isWeekend
+                                                ? "bg-amber-50/45 dark:bg-amber-950/20"
+                                                : ""
+                                        }`}
+                                    >
+                                        {isToday ? (
+                                            <span className="inline-block px-2 py-0.5 rounded-full bg-blue-600 text-white text-[9px] font-extrabold tracking-wider uppercase mb-0.5">
+                                                TODAY
+                                            </span>
+                                        ) : (
+                                            <div className="h-4" />
+                                        )}
+                                        <span
+                                            className={`text-[10px] font-bold uppercase ${
+                                                isToday
+                                                    ? "text-blue-600 dark:text-blue-400"
+                                                    : isWeekend
+                                                    ? "text-amber-700 dark:text-amber-400"
+                                                    : "text-muted-foreground"
+                                            }`}
+                                        >
+                                            {format(d, "EEE")}
                                         </span>
-                                    ) : (
-                                        <div className="h-4" />
-                                    )}
-                                    <span
-                                        className={`text-[10px] font-bold uppercase ${
-                                            isToday
-                                                ? "text-blue-600 dark:text-blue-400"
-                                                : isWeekend
-                                                ? "text-amber-700 dark:text-amber-400"
-                                                : "text-muted-foreground"
-                                        }`}
-                                    >
-                                        {format(d, "EEE")}
-                                    </span>
-                                    <span
-                                        className={`text-sm font-extrabold ${
-                                            isToday
-                                                ? "text-blue-700 dark:text-blue-300"
-                                                : isWeekend
-                                                ? "text-amber-900 dark:text-amber-200"
-                                                : "text-foreground"
-                                        }`}
-                                    >
-                                        {format(d, "d")}
-                                    </span>
-                                </div>
-                            );
-                        })}
-                    </div>
-                </div>
-
-                {/* Body Rows */}
-                {data.types.map((type) => {
-                    const typeRooms = data.rooms.filter((r) => r.type_id === type.id);
-                    if (typeRooms.length === 0) return null;
-
-                    const catUpper = type.name.toUpperCase();
-                    const catClass = catUpper.includes("OCEAN")
-                        ? "bg-teal-50/70 text-teal-800 dark:bg-teal-950/30 dark:text-teal-300"
-                        : catUpper.includes("SUITE")
-                        ? "bg-purple-50/70 text-purple-800 dark:bg-purple-950/30 dark:text-purple-300"
-                        : catUpper.includes("VILLA")
-                        ? "bg-indigo-50/70 text-indigo-800 dark:bg-indigo-950/30 dark:text-indigo-300"
-                        : catUpper.includes("DELUXE")
-                        ? "bg-emerald-50/70 text-emerald-800 dark:bg-emerald-950/30 dark:text-emerald-300"
-                        : "bg-muted/50 text-muted-foreground";
-
-                    return (
-                        <div key={type.id}>
-                            {/* Room Type Group Header */}
-                            <div className={`flex border-b border-border/80 ${catClass}`}>
-                                <div className={`w-[140px] sm:w-[210px] shrink-0 border-r border-border/70 px-4 py-2 sticky left-0 z-30 backdrop-blur-md ${catClass}`}>
-                                    <span className="font-extrabold text-[11px] uppercase tracking-wider">
-                                        {type.name}
-                                    </span>
-                                </div>
-                                <div className="flex-1" />
-                            </div>
-
-                            {/* Actual Rooms */}
-                            {typeRooms.map((room) => {
-                                const statusName = room.operational_status_id?.status_name || "Vacant";
-                                return renderRow(
-                                    `room-${room.id}`,
-                                    `Room ${room.room_number}`,
-                                    statusName,
-                                    room.id,
-                                    type.id,
-                                    false,
-                                    (room as { is_ooo?: boolean }).is_ooo
+                                        <span
+                                            className={`text-sm font-extrabold ${
+                                                isToday
+                                                    ? "text-blue-700 dark:text-blue-300"
+                                                    : isWeekend
+                                                    ? "text-amber-900 dark:text-amber-200"
+                                                    : "text-foreground"
+                                            }`}
+                                        >
+                                            {format(d, "d")}
+                                        </span>
+                                    </div>
                                 );
                             })}
                         </div>
-                    );
-                })}
+                    </div>
+
+                    {/* Body Rows */}
+                    {visibleTypesCount === 0 ? (
+                        <div className="py-12 text-center text-xs text-muted-foreground">
+                            No rooms match your current search or occupancy filter.
+                        </div>
+                    ) : (
+                        data.types.map((type) => {
+                            const typeRooms = data.rooms.filter((r) => r.type_id === type.id);
+                            if (typeRooms.length === 0) return null;
+
+                            const isCollapsed = Boolean(collapsedTypes[type.id]);
+                            const vacantCount = typeRooms.filter(
+                                (r) =>
+                                    getRoomLiveStatus(
+                                        r.id,
+                                        r.operational_status_id?.status_name || "Vacant",
+                                        (r as { is_ooo?: boolean }).is_ooo
+                                    ).toLowerCase() === "vacant"
+                            ).length;
+
+                            const catUpper = type.name.toUpperCase();
+                            const catClass = catUpper.includes("OCEAN")
+                                ? "bg-teal-50/70 text-teal-800 dark:bg-teal-950/30 dark:text-teal-300"
+                                : catUpper.includes("SUITE")
+                                ? "bg-purple-50/70 text-purple-800 dark:bg-purple-950/30 dark:text-purple-300"
+                                : catUpper.includes("VILLA")
+                                ? "bg-indigo-50/70 text-indigo-800 dark:bg-indigo-950/30 dark:text-indigo-300"
+                                : catUpper.includes("DELUXE")
+                                ? "bg-emerald-50/70 text-emerald-800 dark:bg-emerald-950/30 dark:text-emerald-300"
+                                : "bg-muted/50 text-muted-foreground";
+
+                            return (
+                                <div key={type.id}>
+                                    {/* Collapsible Room Type Group Header */}
+                                    <div className={`flex border-b border-border/80 ${catClass}`}>
+                                        <button
+                                            type="button"
+                                            onClick={() =>
+                                                setCollapsedTypes((prev) => ({
+                                                    ...prev,
+                                                    [type.id]: !prev[type.id],
+                                                }))
+                                            }
+                                            className={`w-[140px] sm:w-[210px] shrink-0 border-r border-border/70 px-3 sm:px-4 py-2 sticky left-0 z-30 backdrop-blur-md flex items-center justify-between gap-2 text-left cursor-pointer hover:brightness-95 transition ${catClass}`}
+                                        >
+                                            <span className="flex items-center gap-1.5 min-w-0">
+                                                {isCollapsed ? (
+                                                    <ChevronRight className="w-3.5 h-3.5 shrink-0" />
+                                                ) : (
+                                                    <ChevronDown className="w-3.5 h-3.5 shrink-0" />
+                                                )}
+                                                <span className="font-extrabold text-[11px] uppercase tracking-wider truncate">
+                                                    {type.name}
+                                                </span>
+                                            </span>
+                                            <span className="px-1.5 py-0.5 rounded-md bg-background/70 text-[10px] font-bold shrink-0">
+                                                {vacantCount}/{typeRooms.length}
+                                            </span>
+                                        </button>
+                                        <div className="flex-1 flex items-center px-3 text-[11px] font-medium opacity-80">
+                                            {vacantCount} vacant • {typeRooms.length} total
+                                        </div>
+                                    </div>
+
+                                    {/* Actual Rooms */}
+                                    {!isCollapsed &&
+                                        typeRooms.map((room) => {
+                                            const statusName = room.operational_status_id?.status_name || "Vacant";
+                                            return renderRow(
+                                                `room-${room.id}`,
+                                                `Room ${room.room_number}`,
+                                                statusName,
+                                                room.id,
+                                                type.id,
+                                                false,
+                                                (room as { is_ooo?: boolean }).is_ooo
+                                            );
+                                        })}
+                                </div>
+                            );
+                        })
+                    )}
+                </div>
             </div>
-        </div>
+
+            {/* Reservation Quick-Inspect Modal */}
+            {inspectedRes ? (
+                <div
+                    onClick={(e) => {
+                        if (e.target === e.currentTarget) setInspectedRes(null);
+                    }}
+                    className="fixed inset-0 z-50 bg-slate-900/45 dark:bg-black/65 backdrop-blur-xs flex items-center justify-center p-4"
+                >
+                    <div
+                        role="dialog"
+                        aria-modal="true"
+                        aria-label={`Reservation details for ${inspectedRes.guestName}`}
+                        className="bg-card text-card-foreground border border-border rounded-2xl max-w-md w-full p-5 shadow-2xl space-y-4 animate-in fade-in zoom-in-95 duration-200"
+                    >
+                        <div className="flex items-start justify-between gap-3 pb-3 border-b border-border">
+                            <div>
+                                <div className="text-[11px] font-bold text-blue-600 dark:text-blue-400">
+                                    {inspectedRes.roomLabel} • RES #{inspectedRes.id}
+                                </div>
+                                <h3 className="text-base font-extrabold text-foreground mt-0.5">
+                                    {inspectedRes.guestName}
+                                </h3>
+                            </div>
+                            <button
+                                type="button"
+                                onClick={() => setInspectedRes(null)}
+                                aria-label="Close reservation modal"
+                                className="p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition cursor-pointer"
+                            >
+                                <X className="w-4 h-4" />
+                            </button>
+                        </div>
+
+                        <div className="rounded-xl bg-muted/40 border border-border p-3.5 space-y-2 text-xs">
+                            <div className="flex justify-between">
+                                <span className="text-muted-foreground">Status</span>
+                                <span className="font-bold text-foreground">
+                                    {inspectedRes.isOverdue ? "Overdue Stayover (Checked-In)" : inspectedRes.status}
+                                </span>
+                            </div>
+                            <div className="flex justify-between">
+                                <span className="text-muted-foreground">Check-In</span>
+                                <span className="font-semibold text-foreground">{inspectedRes.checkIn}</span>
+                            </div>
+                            <div className="flex justify-between">
+                                <span className="text-muted-foreground">Check-Out</span>
+                                <span className="font-semibold text-foreground">{inspectedRes.checkOut}</span>
+                            </div>
+                            <div className="flex justify-between">
+                                <span className="text-muted-foreground">Duration</span>
+                                <span className="font-semibold text-foreground flex items-center gap-1">
+                                    <CalendarClock className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                                    {inspectedRes.totalNights} {inspectedRes.totalNights === 1 ? "Night" : "Nights"}
+                                </span>
+                            </div>
+                            <div className="flex justify-between pt-2 border-t border-border">
+                                <span className="text-muted-foreground font-semibold">Locked Nightly Rate</span>
+                                <span className="font-extrabold text-blue-600 dark:text-blue-400">
+                                    {inspectedRes.lockedPrice !== null
+                                        ? `₱${inspectedRes.lockedPrice.toLocaleString()}`
+                                        : "N/A"}
+                                </span>
+                            </div>
+                        </div>
+
+                        <div className="flex items-center justify-end gap-2">
+                            <button
+                                type="button"
+                                onClick={() => setInspectedRes(null)}
+                                className="px-3.5 py-2 rounded-xl border border-border text-xs font-semibold text-foreground hover:bg-muted transition cursor-pointer"
+                            >
+                                Close
+                            </button>
+                            {inspectedRes.roomId ? (
+                                <Link
+                                    href={`/hos/room-management?room=${inspectedRes.roomId}`}
+                                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-xs transition"
+                                >
+                                    <span>Open in Room Management</span>
+                                    <ExternalLink className="w-3.5 h-3.5" />
+                                </Link>
+                            ) : null}
+                        </div>
+                    </div>
+                </div>
+            ) : null}
+        </>
     );
 }

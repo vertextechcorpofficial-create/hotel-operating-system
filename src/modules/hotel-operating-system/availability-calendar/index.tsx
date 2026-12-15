@@ -4,7 +4,7 @@ import { useState, useEffect, useMemo } from "react";
 import Link from "next/link";
 import { TimelineGrid } from "./components/timeline-grid";
 import { Button } from "@/components/ui/button";
-import { CalendarRange, ChevronLeft, ChevronRight, Loader2, MousePointerClick, Plus } from "lucide-react";
+import { CalendarRange, ChevronLeft, ChevronRight, Loader2, MousePointerClick, Plus, Search } from "lucide-react";
 import { toast } from "sonner";
 import { format, addDays, subDays, startOfDay } from "date-fns";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -24,6 +24,9 @@ export default function AvailabilityCalendarModule() {
     const [data, setData] = useState<CalendarData | null>(null);
     const [loading, setLoading] = useState(true);
     const [selectedFloor, setSelectedFloor] = useState<string>("all");
+    const [selectedCategory, setSelectedCategory] = useState<string>("all");
+    const [occupancyFilter, setOccupancyFilter] = useState<"all" | "vacant" | "occupied">("all");
+    const [searchQuery, setSearchQuery] = useState("");
 
     const numDays = viewMode === "2-week" ? 14 : 30;
     const endDate = useMemo(() => addDays(startDate, numDays - 1), [startDate, numDays]);
@@ -36,13 +39,44 @@ export default function AvailabilityCalendarModule() {
 
     const filteredData = useMemo(() => {
         if (!data) return null;
-        if (selectedFloor === "all") return data;
-        
-        return {
-            ...data,
-            rooms: data.rooms.filter(r => String(r.floor_number) === selectedFloor)
-        };
-    }, [data, selectedFloor]);
+        const todayStr = format(new Date(), "yyyy-MM-dd");
+        const q = searchQuery.toLowerCase().trim();
+
+        const rooms = data.rooms.filter((r) => {
+            if (selectedFloor !== "all" && String(r.floor_number) !== selectedFloor) {
+                return false;
+            }
+            if (selectedCategory !== "all" && String(r.type_id) !== selectedCategory) {
+                return false;
+            }
+
+            const hasActiveCheckedIn = (data.reservations || []).some((res) => {
+                if (Number(res.room_id) !== Number(r.id)) return false;
+                if (res.status !== "Checked-In") return false;
+                const checkIn = res.check_in_date || "";
+                const checkOut = res.check_out_date || "";
+                return Boolean(checkIn) && checkIn <= todayStr && (checkOut > todayStr || checkOut <= todayStr);
+            });
+            const rawStatus = (r.operational_status_id?.status_name || "Vacant").toLowerCase();
+            const isOccupied = hasActiveCheckedIn || rawStatus === "occupied";
+
+            if (occupancyFilter === "vacant" && isOccupied) return false;
+            if (occupancyFilter === "occupied" && !isOccupied) return false;
+
+            if (q) {
+                const typeName = data.types.find((t) => t.id === r.type_id)?.name || "";
+                const guestNames = (data.reservations || [])
+                    .filter((res) => Number(res.room_id) === Number(r.id))
+                    .map((res) => `${res.guest_id?.first_name || ""} ${res.guest_id?.last_name || ""}`)
+                    .join(" ");
+                const hay = `Room ${r.room_number} ${typeName} ${guestNames}`.toLowerCase();
+                if (!hay.includes(q)) return false;
+            }
+            return true;
+        });
+
+        return { ...data, rooms };
+    }, [data, selectedFloor, selectedCategory, occupancyFilter, searchQuery]);
 
     const [fetchError, setFetchError] = useState<string | null>(null);
 
@@ -154,6 +188,73 @@ export default function AvailabilityCalendarModule() {
                 </div>
             </div>
 
+            {/* Search & Quick Filter Bar */}
+            <div className="bg-card border border-border rounded-2xl px-4 py-3 shadow-2xs flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                <div className="flex flex-wrap items-center gap-2.5 flex-1">
+                    <div className="relative flex-1 min-w-[200px] max-w-sm">
+                        <Search className="w-3.5 h-3.5 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                        <input
+                            type="text"
+                            value={searchQuery}
+                            onChange={(e) => setSearchQuery(e.target.value)}
+                            placeholder="Search room or guest name..."
+                            className="w-full pl-8 pr-3 py-1.5 text-xs bg-background border border-border rounded-xl text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-blue-500 transition"
+                        />
+                    </div>
+
+                    <Select value={selectedCategory} onValueChange={setSelectedCategory}>
+                        <SelectTrigger className="w-[170px] h-8 rounded-xl bg-background border text-xs font-medium">
+                            <SelectValue placeholder="All Room Types" />
+                        </SelectTrigger>
+                        <SelectContent>
+                            <SelectItem value="all">All Room Types</SelectItem>
+                            {data?.types.map((t) => (
+                                <SelectItem key={t.id} value={String(t.id)}>
+                                    {t.name}
+                                </SelectItem>
+                            ))}
+                        </SelectContent>
+                    </Select>
+
+                    <div className="inline-flex items-center bg-muted/80 p-0.5 rounded-xl border border-border">
+                        {(["all", "vacant", "occupied"] as const).map((mode) => (
+                            <button
+                                key={mode}
+                                type="button"
+                                onClick={() => setOccupancyFilter(mode)}
+                                className={`px-3 py-1 rounded-lg text-xs font-semibold capitalize transition cursor-pointer ${
+                                    occupancyFilter === mode
+                                        ? "bg-card text-foreground shadow-2xs"
+                                        : "text-muted-foreground hover:text-foreground"
+                                }`}
+                            >
+                                {mode === "all" ? "All Rooms" : mode === "vacant" ? "Vacant Only" : "Occupied Only"}
+                            </button>
+                        ))}
+                    </div>
+
+                    {(searchQuery || selectedCategory !== "all" || occupancyFilter !== "all" || selectedFloor !== "all") ? (
+                        <button
+                            type="button"
+                            onClick={() => {
+                                setSearchQuery("");
+                                setSelectedCategory("all");
+                                setOccupancyFilter("all");
+                                setSelectedFloor("all");
+                            }}
+                            className="text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline px-2 cursor-pointer"
+                        >
+                            Reset
+                        </button>
+                    ) : null}
+                </div>
+
+                <div className="text-[11px] text-muted-foreground font-medium hidden sm:flex items-center gap-1.5 shrink-0">
+                    <MousePointerClick className="w-3.5 h-3.5 text-blue-500" />
+                    <span>Click any vacant <strong className="text-foreground">+</strong> cell to book, or click a bar to inspect</span>
+                </div>
+            </div>
+
             {/* Legend Bar */}
             <div className="bg-card border border-border rounded-2xl px-4 py-2.5 shadow-2xs flex flex-wrap items-center justify-between gap-3">
                 <div className="flex flex-wrap items-center gap-4 sm:gap-6">
@@ -167,6 +268,10 @@ export default function AvailabilityCalendarModule() {
                         <span className="text-xs font-semibold text-foreground">Checked-In</span>
                     </div>
                     <div className="flex items-center gap-2">
+                        <span className="w-3.5 h-3.5 rounded-full bg-blue-600 ring-2 ring-amber-400 inline-block" />
+                        <span className="text-xs font-semibold text-foreground">Overdue Stayover</span>
+                    </div>
+                    <div className="flex items-center gap-2">
                         <span className="w-3.5 h-3.5 rounded-full bg-slate-200 border-2 border-slate-400 inline-block dark:bg-slate-800 dark:border-slate-600" />
                         <span className="text-xs font-semibold text-foreground">Checked-Out</span>
                     </div>
@@ -174,10 +279,6 @@ export default function AvailabilityCalendarModule() {
                         <span className="w-3.5 h-3.5 rounded-full bg-rose-200 border-2 border-rose-400 inline-block dark:bg-rose-900/50 dark:border-rose-500" />
                         <span className="text-xs font-semibold text-foreground">Maintenance / Blocked</span>
                     </div>
-                </div>
-                <div className="text-[11px] text-muted-foreground font-medium hidden sm:flex items-center gap-1.5">
-                    <MousePointerClick className="w-3.5 h-3.5 text-blue-500" />
-                    <span>Click any vacant <strong className="text-foreground">+</strong> cell to book that room immediately</span>
                 </div>
             </div>
 
