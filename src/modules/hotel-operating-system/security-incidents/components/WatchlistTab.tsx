@@ -301,7 +301,7 @@ export function WatchlistTab({
                 <>
                   <div>
                     <label className="block font-semibold text-foreground mb-1">
-                      Guest Full Name *
+                      Guest Full Name <span className="text-red-500 dark:text-red-400">*</span>
                     </label>
                     <input
                       required
@@ -353,7 +353,7 @@ export function WatchlistTab({
 
               <div>
                 <label className="block font-semibold text-foreground mb-1">
-                  Restricted Security Note *
+                  Restricted Security Note <span className="text-red-500 dark:text-red-400">*</span>
                 </label>
                 <textarea
                   required
@@ -431,7 +431,7 @@ export function WatchlistTab({
                 <>
                   <div>
                     <label className="block font-semibold text-foreground mb-1">
-                      Manager Override PIN (4–6 digits) *
+                      Manager Override PIN (4–6 digits) <span className="text-red-500 dark:text-red-400">*</span>
                     </label>
                     <input
                       required
@@ -447,7 +447,7 @@ export function WatchlistTab({
                   </div>
                   <div>
                     <label className="block font-semibold text-foreground mb-1">
-                      Logged Override Reason *
+                      Logged Override Reason <span className="text-red-500 dark:text-red-400">*</span>
                     </label>
                     <textarea
                       required

@@ -334,7 +334,7 @@ export function BookingModal({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block font-semibold text-foreground mb-1">
-                Reservation / Guest Source *
+                Reservation / Guest Source <span className="text-red-500 dark:text-red-400">*</span>
               </label>
               <select
                 required
@@ -352,7 +352,7 @@ export function BookingModal({
             </div>
             <div>
               <label className="block font-semibold text-foreground mb-1">
-                Guest Full Name *
+                Guest Full Name <span className="text-red-500 dark:text-red-400">*</span>
               </label>
               <input
                 type="text"
@@ -408,7 +408,7 @@ export function BookingModal({
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>
               <label className="block font-semibold text-foreground mb-1">
-                Service Type *
+                Service Type <span className="text-red-500 dark:text-red-400">*</span>
               </label>
               <select
                 value={serviceType}
@@ -459,7 +459,7 @@ export function BookingModal({
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             <div>
               <label className="block font-semibold text-foreground mb-1">
-                Pickup Date *
+                Pickup Date <span className="text-red-500 dark:text-red-400">*</span>
               </label>
               <input
                 type="date"
@@ -490,7 +490,7 @@ export function BookingModal({
             </div>
             <div>
               <label className="block font-semibold text-foreground mb-1">
-                Pickup Time *
+                Pickup Time <span className="text-red-500 dark:text-red-400">*</span>
               </label>
               <input
                 type="time"
@@ -502,7 +502,7 @@ export function BookingModal({
             </div>
             <div>
               <label className="block font-semibold text-foreground mb-1">
-                Duration (Mins) *
+                Duration (Mins) <span className="text-red-500 dark:text-red-400">*</span>
               </label>
               <input
                 type="number"
@@ -520,7 +520,7 @@ export function BookingModal({
             </div>
             <div>
               <label className="block font-semibold text-foreground mb-1">
-                Passengers *
+                Passengers <span className="text-red-500 dark:text-red-400">*</span>
               </label>
               <input
                 type="number"
@@ -541,7 +541,7 @@ export function BookingModal({
             <div>
               <div className="flex items-center justify-between mb-1">
                 <label className="block font-semibold text-foreground">
-                  Pickup Location *
+                  Pickup Location <span className="text-red-500 dark:text-red-400">*</span>
                 </label>
                 <span className="text-[10px] text-muted-foreground tabular-nums">
                   {pickupLocation.length}/200
@@ -560,7 +560,7 @@ export function BookingModal({
             <div>
               <div className="flex items-center justify-between mb-1">
                 <label className="block font-semibold text-foreground">
-                  Drop-off Location *
+                  Drop-off Location <span className="text-red-500 dark:text-red-400">*</span>
                 </label>
                 <span className="text-[10px] text-muted-foreground tabular-nums">
                   {dropoffLocation.length}/200
@@ -669,7 +669,7 @@ export function BookingModal({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block font-semibold text-foreground mb-1">
-                Transfer Rate (PHP) *
+                Transfer Rate (PHP) <span className="text-red-500 dark:text-red-400">*</span>
               </label>
               <input
                 type="text"
@@ -696,7 +696,7 @@ export function BookingModal({
             {editingBooking ? (
               <div>
                 <label className="block font-semibold text-amber-800 dark:text-amber-300 mb-1">
-                  Schedule Change Reason *
+                  Schedule Change Reason <span className="text-red-500 dark:text-red-400">*</span>
                 </label>
                 <input
                   type="text"
@@ -774,7 +774,7 @@ export function CancelExceptionModal({
         <form onSubmit={handleSubmit} className="p-6 space-y-4 text-xs">
           <div>
             <label className="block font-semibold text-foreground mb-1">
-              Audit Reason *
+              Audit Reason <span className="text-red-500 dark:text-red-400">*</span>
             </label>
             <textarea
               required

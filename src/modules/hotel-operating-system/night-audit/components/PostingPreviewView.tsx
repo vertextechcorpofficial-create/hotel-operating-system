@@ -339,7 +339,7 @@ export function PostingPreviewView({
             >
               <div>
                 <label className="block font-semibold mb-1">
-                  Reference Reservation / Folio *
+                  Reference Reservation / Folio <span className="text-red-500 dark:text-red-400">*</span>
                 </label>
                 <input
                   required
@@ -351,7 +351,7 @@ export function PostingPreviewView({
               </div>
               <div>
                 <label className="block font-semibold mb-1">
-                  Signed Amount (PHP, negative for rebate/refund) *
+                  Signed Amount (PHP, negative for rebate/refund) <span className="text-red-500 dark:text-red-400">*</span>
                 </label>
                 <input
                   required
@@ -364,7 +364,7 @@ export function PostingPreviewView({
               </div>
               <div>
                 <label className="block font-semibold mb-1">
-                  Audit Reason *
+                  Audit Reason <span className="text-red-500 dark:text-red-400">*</span>
                 </label>
                 <input
                   required

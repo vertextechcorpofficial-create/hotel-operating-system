@@ -391,7 +391,7 @@ export function PatrolRoundsTab({
 
               <div>
                 <label className="block font-semibold text-foreground mb-1">
-                  Observation Notes *
+                  Observation Notes <span className="text-red-500 dark:text-red-400">*</span>
                 </label>
                 <textarea
                   required

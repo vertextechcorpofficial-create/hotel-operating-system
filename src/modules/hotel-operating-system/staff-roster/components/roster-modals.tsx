@@ -110,7 +110,7 @@ export function ShiftModal({
                   htmlFor="shift-override-reason"
                   className="block text-[11px] font-bold mb-1"
                 >
-                  Manager Override Reason (Required to Bypass Rest Rule) *
+                  Manager Override Reason (Required to Bypass Rest Rule) <span className="text-red-500 dark:text-red-400">*</span>
                 </label>
                 <textarea
                   id="shift-override-reason"
@@ -238,7 +238,7 @@ export function ExceptionModal({
               htmlFor="exception-audit-reason"
               className="block font-semibold text-foreground mb-1"
             >
-              Mandatory Audit Reason *
+              Mandatory Audit Reason <span className="text-red-500 dark:text-red-400">*</span>
             </label>
             <textarea
               id="exception-audit-reason"
@@ -429,7 +429,7 @@ export function RequestModal({
               htmlFor="req-notes-input"
               className="block font-semibold text-foreground mb-1"
             >
-              Reason / Notes *
+              Reason / Notes <span className="text-red-500 dark:text-red-400">*</span>
             </label>
             <textarea
               id="req-notes-input"

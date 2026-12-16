@@ -1008,7 +1008,7 @@ export default function QrCheckinModule() {
                       </div>
                       <div>
                         <label className="block text-[11px] font-medium text-muted-foreground mb-1">
-                          ID Last 4 Digits *
+                          ID Last 4 Digits <span className="text-red-500 dark:text-red-400">*</span>
                         </label>
                         <input
                           type="text"

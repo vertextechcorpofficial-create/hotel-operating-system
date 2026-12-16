@@ -324,7 +324,7 @@ export function RatePlansTab({
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block font-semibold text-foreground mb-1">
-                    Short Code *
+                    Short Code <span className="text-red-500 dark:text-red-400">*</span>
                   </label>
                   <input
                     required
@@ -353,7 +353,7 @@ export function RatePlansTab({
               </div>
               <div>
                 <label className="block font-semibold text-foreground mb-1">
-                  Display Name *
+                  Display Name <span className="text-red-500 dark:text-red-400">*</span>
                 </label>
                 <input
                   required
@@ -382,7 +382,7 @@ export function RatePlansTab({
                 </div>
                 <div>
                   <label className="block font-semibold text-foreground mb-1">
-                    Adjustment Value *
+                    Adjustment Value <span className="text-red-500 dark:text-red-400">*</span>
                   </label>
                   <input
                     required

@@ -52,7 +52,7 @@ export function OverrideModal({
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
             <label className="block text-xs font-semibold text-foreground mb-1">
-              Mandatory Audit Reason *
+              Mandatory Audit Reason <span className="text-red-500 dark:text-red-400">*</span>
             </label>
             <textarea
               required

@@ -262,7 +262,7 @@ export function YieldRulesTab({
             <form onSubmit={handleSubmit} className="p-6 space-y-3.5 text-xs">
               <div>
                 <label className="block font-semibold text-foreground mb-1">
-                  Rule Label *
+                  Rule Label <span className="text-red-500 dark:text-red-400">*</span>
                 </label>
                 <input
                   required

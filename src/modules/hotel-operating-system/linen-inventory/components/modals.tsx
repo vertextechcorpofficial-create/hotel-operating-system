@@ -260,7 +260,7 @@ export function LogFoundItemModal({
             {locType === "Room" ? (
               <div>
                 <label className="block font-semibold text-foreground mb-1">
-                  Room Number *
+                  Room Number <span className="text-red-500 dark:text-red-400">*</span>
                 </label>
                 <select
                   value={room}
@@ -280,7 +280,7 @@ export function LogFoundItemModal({
             ) : (
               <div>
                 <label className="block font-semibold text-foreground mb-1">
-                  Area / Location *
+                  Area / Location <span className="text-red-500 dark:text-red-400">*</span>
                 </label>
                 <input
                   type="text"
@@ -296,7 +296,7 @@ export function LogFoundItemModal({
 
             <div>
               <label className="block font-semibold text-foreground mb-1">
-                Found Date *
+                Found Date <span className="text-red-500 dark:text-red-400">*</span>
               </label>
               <input
                 type="date"
@@ -327,7 +327,7 @@ export function LogFoundItemModal({
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div className="sm:col-span-2">
               <label className="block font-semibold text-foreground mb-1">
-                Item Description *
+                Item Description <span className="text-red-500 dark:text-red-400">*</span>
               </label>
               <input
                 type="text"
@@ -597,7 +597,7 @@ export function ClaimModal({
           ) : null}
           <div>
             <label className="block font-semibold text-foreground mb-1">
-              Claimant Full Name *
+              Claimant Full Name <span className="text-red-500 dark:text-red-400">*</span>
             </label>
             <input
               type="text"
@@ -612,7 +612,7 @@ export function ClaimModal({
           </div>
           <div>
             <label className="block font-semibold text-foreground mb-1">
-              Government ID / Passport Number *
+              Government ID / Passport Number <span className="text-red-500 dark:text-red-400">*</span>
             </label>
             <input
               type="text"
@@ -854,7 +854,7 @@ export function StockAuditModal({
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="block font-semibold text-foreground mb-1">
-                Clean / In-Stock *
+                Clean / In-Stock <span className="text-red-500 dark:text-red-400">*</span>
               </label>
               <input
                 type="number"
@@ -872,7 +872,7 @@ export function StockAuditModal({
             {activeItem.category === "Linens" ? (
               <div>
                 <label className="block font-semibold text-foreground mb-1">
-                  Soiled Count *
+                  Soiled Count <span className="text-red-500 dark:text-red-400">*</span>
                 </label>
                 <input
                   type="number"
@@ -890,7 +890,7 @@ export function StockAuditModal({
           </div>
           <div>
             <label className="block font-semibold text-foreground mb-1">
-              Adjustment Reason *
+              Adjustment Reason <span className="text-red-500 dark:text-red-400">*</span>
             </label>
             <input
               type="text"

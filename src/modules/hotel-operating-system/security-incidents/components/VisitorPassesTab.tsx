@@ -410,7 +410,7 @@ export function VisitorPassesTab({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block font-semibold text-foreground mb-1">
-                    Visitor / Contractor Name *
+                    Visitor / Contractor Name <span className="text-red-500 dark:text-red-400">*</span>
                   </label>
                   <input
                     required
@@ -422,7 +422,7 @@ export function VisitorPassesTab({
                 </div>
                 <div>
                   <label className="block font-semibold text-foreground mb-1">
-                    Pass Type *
+                    Pass Type <span className="text-red-500 dark:text-red-400">*</span>
                   </label>
                   <select
                     value={visitorType}
@@ -441,7 +441,7 @@ export function VisitorPassesTab({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block font-semibold text-foreground mb-1">
-                    ID Type *
+                    ID Type <span className="text-red-500 dark:text-red-400">*</span>
                   </label>
                   <select
                     value={idType}
@@ -459,7 +459,7 @@ export function VisitorPassesTab({
                 </div>
                 <div>
                   <label className="block font-semibold text-foreground mb-1">
-                    ID Last 4 Digits / Chars *
+                    ID Last 4 Digits / Chars <span className="text-red-500 dark:text-red-400">*</span>
                   </label>
                   <input
                     required
@@ -476,7 +476,7 @@ export function VisitorPassesTab({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block font-semibold text-foreground mb-1">
-                    Sponsoring Host / Dept *
+                    Sponsoring Host / Dept <span className="text-red-500 dark:text-red-400">*</span>
                   </label>
                   <input
                     required
@@ -508,7 +508,7 @@ export function VisitorPassesTab({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block font-semibold text-foreground mb-1">
-                    Purpose of Visit *
+                    Purpose of Visit <span className="text-red-500 dark:text-red-400">*</span>
                   </label>
                   <input
                     required
@@ -520,7 +520,7 @@ export function VisitorPassesTab({
                 </div>
                 <div>
                   <label className="block font-semibold text-foreground mb-1">
-                    Expected Check-Out (Curfew) *
+                    Expected Check-Out (Curfew) <span className="text-red-500 dark:text-red-400">*</span>
                   </label>
                   <input
                     required

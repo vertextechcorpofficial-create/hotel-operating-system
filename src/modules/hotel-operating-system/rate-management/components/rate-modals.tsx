@@ -146,7 +146,7 @@ export function RateRuleModal({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label htmlFor="rm-name" className="block font-semibold text-foreground mb-1">
-                Rule Name *
+                Rule Name <span className="text-red-500 dark:text-red-400">*</span>
               </label>
               <input
                 id="rm-name"
@@ -159,7 +159,7 @@ export function RateRuleModal({
             </div>
             <div>
               <label htmlFor="rm-category" className="block font-semibold text-foreground mb-1">
-                Rule Category &amp; Priority *
+                Rule Category &amp; Priority <span className="text-red-500 dark:text-red-400">*</span>
               </label>
               <select
                 id="rm-category"
@@ -177,7 +177,7 @@ export function RateRuleModal({
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
               <label htmlFor="rm-adj-type" className="block font-semibold text-foreground mb-1">
-                Adjustment Type *
+                Adjustment Type <span className="text-red-500 dark:text-red-400">*</span>
               </label>
               <select
                 id="rm-adj-type"
@@ -191,7 +191,7 @@ export function RateRuleModal({
             </div>
             <div>
               <label htmlFor="rm-adj-val" className="block font-semibold text-foreground mb-1">
-                Value *
+                Value <span className="text-red-500 dark:text-red-400">*</span>
               </label>
               <input
                 id="rm-adj-val"
@@ -216,7 +216,7 @@ export function RateRuleModal({
             </div>
             <div>
               <label htmlFor="rm-status" className="block font-semibold text-foreground mb-1">
-                Status *
+                Status <span className="text-red-500 dark:text-red-400">*</span>
               </label>
               <select
                 id="rm-status"
@@ -236,7 +236,7 @@ export function RateRuleModal({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label htmlFor="rm-start" className="block font-semibold text-foreground mb-1">
-                Start Date *
+                Start Date <span className="text-red-500 dark:text-red-400">*</span>
               </label>
               <input
                 id="rm-start"
@@ -250,7 +250,7 @@ export function RateRuleModal({
             </div>
             <div>
               <label htmlFor="rm-end" className="block font-semibold text-foreground mb-1">
-                End Date *
+                End Date <span className="text-red-500 dark:text-red-400">*</span>
               </label>
               <input
                 id="rm-end"
@@ -266,7 +266,7 @@ export function RateRuleModal({
 
           <div>
             <span className="block font-semibold text-foreground mb-1.5">
-              Applicable Room Types *
+              Applicable Room Types <span className="text-red-500 dark:text-red-400">*</span>
             </span>
             <div className="grid grid-cols-2 gap-2">
               {roomTypes.map((rt) => (
@@ -290,7 +290,7 @@ export function RateRuleModal({
 
           <div>
             <span className="block font-semibold text-foreground mb-1.5">
-              Active Days of Week *
+              Active Days of Week <span className="text-red-500 dark:text-red-400">*</span>
             </span>
             <div className="flex flex-wrap gap-2">
               {DAY_LABELS.map((lbl, idx) => (
@@ -312,7 +312,7 @@ export function RateRuleModal({
 
           <div>
             <label htmlFor="rm-reason" className="block font-semibold text-foreground mb-1">
-              Audit Reason *
+              Audit Reason <span className="text-red-500 dark:text-red-400">*</span>
             </label>
             <input
               id="rm-reason"
@@ -476,7 +476,7 @@ export function PromoCodeModal({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label htmlFor="pm-code" className="block font-semibold text-foreground mb-1">
-                Promo Code *
+                Promo Code <span className="text-red-500 dark:text-red-400">*</span>
               </label>
               <input
                 id="pm-code"
@@ -491,7 +491,7 @@ export function PromoCodeModal({
             </div>
             <div>
               <label htmlFor="pm-desc" className="block font-semibold text-foreground mb-1">
-                Description *
+                Description <span className="text-red-500 dark:text-red-400">*</span>
               </label>
               <input
                 id="pm-desc"
@@ -507,7 +507,7 @@ export function PromoCodeModal({
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
               <label htmlFor="pm-disc-type" className="block font-semibold text-foreground mb-1">
-                Discount Type *
+                Discount Type <span className="text-red-500 dark:text-red-400">*</span>
               </label>
               <select
                 id="pm-disc-type"
@@ -521,7 +521,7 @@ export function PromoCodeModal({
             </div>
             <div>
               <label htmlFor="pm-disc-val" className="block font-semibold text-foreground mb-1">
-                Discount Value *
+                Discount Value <span className="text-red-500 dark:text-red-400">*</span>
               </label>
               <input
                 id="pm-disc-val"
@@ -539,7 +539,7 @@ export function PromoCodeModal({
             </div>
             <div>
               <label htmlFor="pm-status" className="block font-semibold text-foreground mb-1">
-                Status *
+                Status <span className="text-red-500 dark:text-red-400">*</span>
               </label>
               <select
                 id="pm-status"
@@ -559,7 +559,7 @@ export function PromoCodeModal({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label htmlFor="pm-from" className="block font-semibold text-foreground mb-1">
-                Valid From *
+                Valid From <span className="text-red-500 dark:text-red-400">*</span>
               </label>
               <input
                 id="pm-from"
@@ -573,7 +573,7 @@ export function PromoCodeModal({
             </div>
             <div>
               <label htmlFor="pm-until" className="block font-semibold text-foreground mb-1">
-                Valid Until *
+                Valid Until <span className="text-red-500 dark:text-red-400">*</span>
               </label>
               <input
                 id="pm-until"
@@ -624,7 +624,7 @@ export function PromoCodeModal({
             </div>
             <div>
               <label htmlFor="pm-cap" className="block font-semibold text-foreground mb-1">
-                Usage Cap *
+                Usage Cap <span className="text-red-500 dark:text-red-400">*</span>
               </label>
               <input
                 id="pm-cap"
@@ -643,7 +643,7 @@ export function PromoCodeModal({
 
           <div>
             <span className="block font-semibold text-foreground mb-1.5">
-              Eligible Room Types *
+              Eligible Room Types <span className="text-red-500 dark:text-red-400">*</span>
             </span>
             <div className="grid grid-cols-2 gap-2">
               {roomTypes.map((rt) => (
@@ -667,7 +667,7 @@ export function PromoCodeModal({
 
           <div>
             <label htmlFor="pm-reason" className="block font-semibold text-foreground mb-1">
-              Audit Reason *
+              Audit Reason <span className="text-red-500 dark:text-red-400">*</span>
             </label>
             <input
               id="pm-reason"
@@ -756,7 +756,7 @@ export function StatusAuditModal({
             htmlFor="status-audit-reason"
             className="block text-xs font-semibold text-foreground mb-1"
           >
-            Mandatory Audit Reason *
+            Mandatory Audit Reason <span className="text-red-500 dark:text-red-400">*</span>
           </label>
           <textarea
             id="status-audit-reason"

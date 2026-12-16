@@ -409,7 +409,7 @@ export function OrdersView({
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block font-semibold mb-1">
-                    Supplier Vendor *
+                    Supplier Vendor <span className="text-red-500 dark:text-red-400">*</span>
                   </label>
                   <select
                     value={vendorId}
@@ -425,7 +425,7 @@ export function OrdersView({
                 </div>
                 <div>
                   <label className="block font-semibold mb-1">
-                    Created By (Audit) *
+                    Created By (Audit) <span className="text-red-500 dark:text-red-400">*</span>
                   </label>
                   <select
                     value={createdBy}
@@ -448,7 +448,7 @@ export function OrdersView({
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block font-semibold mb-1">
-                    Item Name *
+                    Item Name <span className="text-red-500 dark:text-red-400">*</span>
                   </label>
                   <input
                     required
@@ -458,7 +458,7 @@ export function OrdersView({
                   />
                 </div>
                 <div>
-                  <label className="block font-semibold mb-1">SKU Code *</label>
+                  <label className="block font-semibold mb-1">SKU Code <span className="text-red-500 dark:text-red-400">*</span></label>
                   <input
                     required
                     value={sku}
@@ -472,7 +472,7 @@ export function OrdersView({
               <div className="grid grid-cols-3 gap-2.5">
                 <div>
                   <label className="block font-semibold mb-1">
-                    Qty Ordered *
+                    Qty Ordered <span className="text-red-500 dark:text-red-400">*</span>
                   </label>
                   <input
                     required
@@ -485,7 +485,7 @@ export function OrdersView({
                 </div>
                 <div>
                   <label className="block font-semibold mb-1">
-                    Unit Cost (PHP) *
+                    Unit Cost (PHP) <span className="text-red-500 dark:text-red-400">*</span>
                   </label>
                   <input
                     required
@@ -525,7 +525,7 @@ export function OrdersView({
                 </div>
                 <div>
                   <label className="block font-semibold mb-1">
-                    Expected Delivery Date *
+                    Expected Delivery Date <span className="text-red-500 dark:text-red-400">*</span>
                   </label>
                   <input
                     required

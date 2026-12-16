@@ -74,7 +74,7 @@ export function VoidOrderModal({
           </div>
           <div>
             <label className="block font-semibold text-foreground mb-1">
-              Logged Reason (Required for Audit) *
+              Logged Reason (Required for Audit) <span className="text-red-500 dark:text-red-400">*</span>
             </label>
             <textarea
               required
@@ -183,7 +183,7 @@ export function CatalogItemModal({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block font-semibold text-foreground mb-1">
-                Item Name *
+                Item Name <span className="text-red-500 dark:text-red-400">*</span>
               </label>
               <input
                 type="text"
@@ -196,7 +196,7 @@ export function CatalogItemModal({
             </div>
             <div>
               <label className="block font-semibold text-foreground mb-1">
-                Category *
+                Category <span className="text-red-500 dark:text-red-400">*</span>
               </label>
               <select
                 value={category}
@@ -214,7 +214,7 @@ export function CatalogItemModal({
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>
               <label className="block font-semibold text-foreground mb-1">
-                Unit Price (₱) *
+                Unit Price (₱) <span className="text-red-500 dark:text-red-400">*</span>
               </label>
               <input
                 type="number"

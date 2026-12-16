@@ -528,7 +528,7 @@ export function RoomDetailDrawer({
                   >
                     <div className="flex-1 min-w-[180px]">
                       <label className="block text-[11px] font-semibold text-muted-foreground mb-1">
-                        Guest Name *
+                        Guest Name <span className="text-red-500 dark:text-red-400">*</span>
                       </label>
                       <input
                         type="text"
@@ -607,7 +607,7 @@ export function RoomDetailDrawer({
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                       <div>
                         <label className="block text-[11px] font-semibold text-muted-foreground mb-1">
-                          Reason *
+                          Reason <span className="text-red-500 dark:text-red-400">*</span>
                         </label>
                         <input
                           type="text"

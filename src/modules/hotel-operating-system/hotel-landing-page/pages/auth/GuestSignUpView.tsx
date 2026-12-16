@@ -240,7 +240,7 @@ export function GuestSignUpView() {
               htmlFor="guest-signup-first"
               className="block text-[12px] font-medium text-zinc-900 mb-1"
             >
-              First name *
+              First name <span className="text-red-500 dark:text-red-400">*</span>
             </label>
             <input
               id="guest-signup-first"
@@ -269,7 +269,7 @@ export function GuestSignUpView() {
               htmlFor="guest-signup-last"
               className="block text-[12px] font-medium text-zinc-900 mb-1"
             >
-              Last name *
+              Last name <span className="text-red-500 dark:text-red-400">*</span>
             </label>
             <input
               id="guest-signup-last"
@@ -300,7 +300,7 @@ export function GuestSignUpView() {
               htmlFor="guest-signup-email"
               className="block text-[12px] font-medium text-zinc-900 mb-1"
             >
-              Email Address *
+              Email Address <span className="text-red-500 dark:text-red-400">*</span>
             </label>
             <input
               id="guest-signup-email"
@@ -329,7 +329,7 @@ export function GuestSignUpView() {
               htmlFor="guest-signup-phone"
               className="block text-[12px] font-medium text-zinc-900 mb-1"
             >
-              Contact Number *
+              Contact Number <span className="text-red-500 dark:text-red-400">*</span>
             </label>
             <div
               className={`flex items-center h-10 rounded-lg border overflow-hidden transition-colors ${errors.phone
@@ -372,7 +372,7 @@ export function GuestSignUpView() {
               htmlFor="guest-signup-password"
               className="block text-[12px] font-medium text-zinc-900 mb-1"
             >
-              Password *
+              Password <span className="text-red-500 dark:text-red-400">*</span>
             </label>
             <div className="relative">
               <input
@@ -411,7 +411,7 @@ export function GuestSignUpView() {
               htmlFor="guest-signup-confirm"
               className="block text-[12px] font-medium text-zinc-900 mb-1"
             >
-              Confirm Password *
+              Confirm Password <span className="text-red-500 dark:text-red-400">*</span>
             </label>
             <div className="relative">
               <input

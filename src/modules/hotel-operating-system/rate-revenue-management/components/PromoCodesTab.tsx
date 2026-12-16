@@ -222,7 +222,7 @@ export function PromoCodesTab({
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block font-semibold text-foreground mb-1">
-                    Promo Code *
+                    Promo Code <span className="text-red-500 dark:text-red-400">*</span>
                   </label>
                   <input
                     required
@@ -251,7 +251,7 @@ export function PromoCodesTab({
               <div className="grid grid-cols-3 gap-2.5">
                 <div>
                   <label className="block font-semibold text-foreground mb-1">
-                    Value *
+                    Value <span className="text-red-500 dark:text-red-400">*</span>
                   </label>
                   <input
                     required

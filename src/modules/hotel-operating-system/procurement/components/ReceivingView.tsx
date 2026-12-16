@@ -304,7 +304,7 @@ export function ReceivingView({
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block font-semibold mb-1">
-                    Receiving Now (Accepted) *
+                    Receiving Now (Accepted) <span className="text-red-500 dark:text-red-400">*</span>
                   </label>
                   <input
                     required

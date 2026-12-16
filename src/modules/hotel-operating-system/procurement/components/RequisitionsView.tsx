@@ -474,7 +474,7 @@ export function RequisitionsView({
                 </div>
               </div>
               <div>
-                <label className="block font-semibold mb-1">Item Name *</label>
+                <label className="block font-semibold mb-1">Item Name <span className="text-red-500 dark:text-red-400">*</span></label>
                 <input
                   required
                   value={itemName}
@@ -485,7 +485,7 @@ export function RequisitionsView({
               </div>
               <div className="grid grid-cols-3 gap-2.5">
                 <div>
-                  <label className="block font-semibold mb-1">SKU Code *</label>
+                  <label className="block font-semibold mb-1">SKU Code <span className="text-red-500 dark:text-red-400">*</span></label>
                   <input
                     required
                     value={sku}
@@ -523,7 +523,7 @@ export function RequisitionsView({
               </div>
               <div>
                 <label className="block font-semibold mb-1">
-                  Needed By Date *
+                  Needed By Date <span className="text-red-500 dark:text-red-400">*</span>
                 </label>
                 <input
                   required

@@ -340,7 +340,7 @@ export function NewGroupBlockModal({
         <form onSubmit={handleSubmit} noValidate className="space-y-3 text-xs">
           <div>
             <label className="block font-semibold text-foreground mb-1">
-              Group / Organization Name *
+              Group / Organization Name <span className="text-red-500 dark:text-red-400">*</span>
             </label>
             <input
               type="text"
@@ -366,7 +366,7 @@ export function NewGroupBlockModal({
           <div className="grid grid-cols-3 gap-3">
             <div>
               <label className="block font-semibold text-foreground mb-1">
-                Initial Block State *
+                Initial Block State <span className="text-red-500 dark:text-red-400">*</span>
               </label>
               <select
                 value={status}
@@ -389,7 +389,7 @@ export function NewGroupBlockModal({
             </div>
             <div>
               <label className="block font-semibold text-foreground mb-1">
-                Allotments (5–500) *
+                Allotments (5–500) <span className="text-red-500 dark:text-red-400">*</span>
               </label>
               <input
                 type="number"
@@ -416,7 +416,7 @@ export function NewGroupBlockModal({
             </div>
             <div>
               <label className="block font-semibold text-foreground mb-1">
-                Rate / Night (₱) *
+                Rate / Night (₱) <span className="text-red-500 dark:text-red-400">*</span>
               </label>
               <input
                 type="number"
@@ -450,7 +450,7 @@ export function NewGroupBlockModal({
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="block font-semibold text-foreground mb-1">
-                Room Type Mix *
+                Room Type Mix <span className="text-red-500 dark:text-red-400">*</span>
               </label>
               <input
                 type="text"
@@ -507,7 +507,7 @@ export function NewGroupBlockModal({
           <div className="grid grid-cols-3 gap-3">
             <div>
               <label className="block font-semibold text-foreground mb-1">
-                Arrival Date *
+                Arrival Date <span className="text-red-500 dark:text-red-400">*</span>
               </label>
               <input
                 type="date"
@@ -533,7 +533,7 @@ export function NewGroupBlockModal({
             </div>
             <div>
               <label className="block font-semibold text-foreground mb-1">
-                Departure Date *
+                Departure Date <span className="text-red-500 dark:text-red-400">*</span>
               </label>
               <input
                 type="date"
@@ -557,7 +557,7 @@ export function NewGroupBlockModal({
             </div>
             <div>
               <label className="block font-semibold text-foreground mb-1">
-                Cutoff Date *
+                Cutoff Date <span className="text-red-500 dark:text-red-400">*</span>
               </label>
               <input
                 type="date"
@@ -668,7 +668,7 @@ export function OverrideModal({
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
             <label className="block text-xs font-semibold text-foreground mb-1">
-              Mandatory Audit Reason *
+              Mandatory Audit Reason <span className="text-red-500 dark:text-red-400">*</span>
             </label>
             <textarea
               required

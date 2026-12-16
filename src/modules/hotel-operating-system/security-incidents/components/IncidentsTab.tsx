@@ -495,7 +495,7 @@ export function IncidentsTab({
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block font-semibold text-foreground mb-1">
-                    Category *
+                    Category <span className="text-red-500 dark:text-red-400">*</span>
                   </label>
                   <select
                     value={category}
@@ -513,7 +513,7 @@ export function IncidentsTab({
                 </div>
                 <div>
                   <label className="block font-semibold text-foreground mb-1">
-                    Severity *
+                    Severity <span className="text-red-500 dark:text-red-400">*</span>
                   </label>
                   <select
                     value={severity}
@@ -531,7 +531,7 @@ export function IncidentsTab({
 
               <div>
                 <label className="block font-semibold text-foreground mb-1">
-                  Incident Title *
+                  Incident Title <span className="text-red-500 dark:text-red-400">*</span>
                 </label>
                 <input
                   required
@@ -545,7 +545,7 @@ export function IncidentsTab({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block font-semibold text-foreground mb-1">
-                    Exact Location *
+                    Exact Location <span className="text-red-500 dark:text-red-400">*</span>
                   </label>
                   <input
                     required
@@ -610,7 +610,7 @@ export function IncidentsTab({
 
               <div>
                 <label className="block font-semibold text-foreground mb-1">
-                  Detailed Narrative *
+                  Detailed Narrative <span className="text-red-500 dark:text-red-400">*</span>
                 </label>
                 <textarea
                   required
