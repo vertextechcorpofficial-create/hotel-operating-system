@@ -14,7 +14,7 @@ const postSchema = z.object({
     department: z.enum(DEPARTMENTS),
     priority: z.enum(['normal', 'high', 'pinned']).default('normal'),
     category: z.enum(CATEGORIES).default('general'),
-    room_number: z.string().trim().max(10).optional(),
+    room_number: z.string().trim().max(10, 'Room number is too long. Use only the room number, like 204.').optional(),
     reservation_id: z.number().int().positive().optional(),
     message: z.string().trim().min(1, 'Write a note first.').max(1000),
     requires_followup: z.boolean().default(false),

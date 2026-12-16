@@ -202,7 +202,9 @@ export default function StaffOperationsModule({ page }: { page: PageKey }) {
     if (!message) return setMsg("Write the handover note first.");
     if (!live && priority === "pinned" && !canEdit(actor, dept)) return setMsg("Only the department head, HR or the GM can pin a note.");
     if (live) {
-      void sendLive("", "POST", { department: DEPT_LABEL[dept], priority, category: cat, room_number: tag || undefined, message, requires_followup: f.get("followup") === "on" })
+      const roomTag = tag.match(/^[a-z]?\d+[a-z]?/i)?.[0];
+      if (tag && !roomTag) return setMsg("Tag a room number, like @204.");
+      void sendLive("", "POST", { department: DEPT_LABEL[dept], priority, category: cat, room_number: roomTag?.toUpperCase(), message, requires_followup: f.get("followup") === "on" })
         .then((ok) => { if (ok) { form.reset(); setCat("general"); setMsg("Note saved to Directus."); } });
       return;
     }
