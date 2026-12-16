@@ -81,7 +81,10 @@ export const PEOPLE: Person[] = [
   P("gm1", "Ricardo Tan", undefined, "hr", "General Manager"),
 ];
 export const ROSTERED = PEOPLE.filter((p) => p.dept);
-export const personOf = (id: string) => PEOPLE.find((p) => p.id === id);
+/** Live mode: staff from staff_profiles_hos (id = emp_code). Set by the page before it renders live data. */
+let livePeople: Person[] = [];
+export const setLivePeople = (list: Person[]) => { livePeople = list; };
+export const personOf = (id: string) => PEOPLE.find((p) => p.id === id) ?? livePeople.find((p) => p.id === id);
 export const nameOf = (id: string) => personOf(id)?.name ?? id;
 export const isAttendant = (id: string) => { const p = personOf(id); return p?.dept === "Housekeeping" && p.role === "staff"; };
 export const canAck = (a: Person, d: Dept) => a.role === "hr" || (a.role === "supervisor" && a.dept === d);
@@ -182,7 +185,17 @@ export function overlapError(cand: Shift, all: Shift[]): string {
 export const ROOMS = 120;
 export const PER_ATTENDANT = 15;
 const BASE = [80, 70, 66, 73, 82, 90, 94]; // Sun..Sat
+/** Live mode: arrivals, departures and occupancy from reservations (the roster API overlay). One reservation counts as one room. */
+export interface LiveDay { date: string; arrivals: number; departures: number; occupancyPct: number | null }
+let liveDays: Record<string, LiveDay> = {};
+let liveRooms = 0;
+export const setLiveForecast = (days: LiveDay[], totalRooms: number) => { liveDays = Object.fromEntries(days.map((d) => [d.date, d])); liveRooms = totalRooms; };
 export function forecast(date: string) {
+  const live = liveDays[date];
+  if (live && live.occupancyPct !== null && liveRooms > 0) {
+    const occupied = Math.round((live.occupancyPct * liveRooms) / 100);
+    return { date, occ: live.occupancyPct, occupied, arrivals: live.arrivals, departures: live.departures, stayovers: Math.max(0, occupied - live.departures), par: Math.ceil(occupied / PER_ATTENDANT) };
+  }
   const d = dow(date);
   const occ = Math.min(98, BASE[d] + ((dayNumber(date) % 5) - 2));
   const occupied = Math.round((occ * ROOMS) / 100);

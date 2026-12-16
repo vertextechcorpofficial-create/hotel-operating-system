@@ -10,7 +10,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import {
   ACK_WINDOW, CATEGORIES, DEPTS, DEPT_LABEL, MIN_MS, PEOPLE, PRIORITIES, ROSTERED, ROSTER_CODES, SHIFT, SHIFT_CODES,
   addDays, canAck, canEdit, counted, currentShift, fmt, forecast, headcount, hhmm, hkAttendantsAM, hours,
-  isWork, label, manila, nameOf, overlapError, personOf, prevShift, required, seed, shiftIndex, shiftStart, shiftStatus, slots,
+  isWork, label, manila, nameOf, overlapError, personOf, prevShift, required, seed, setLiveForecast, setLivePeople, shiftIndex, shiftStart, shiftStatus, slots,
   understaffed, wakeTs, weekStart,
   type Ack, type Category, type Reservation, type Dept, type Note, type PageKey, type Person, type Priority, type RosterCode, type Shift, type ShiftCode, type Store, type Wake,
 } from "./data";
@@ -78,6 +78,10 @@ interface ApiNote { id: number; business_date: string; shift_code: ShiftCode; de
 interface ApiAck { id: number; business_date: string; shift_code: ShiftCode; department: string; acknowledged_by: number; acknowledged_at: string; notes: string | null }
 interface ApiWake { id: number; reservation_id: number; room_number: string; scheduled_date: string; scheduled_time: string; status: Wake["status"]; attempts: number; completed_by: number | null; completed_at: string | null }
 interface ApiRes { id: number; check_in: string; check_out: string; status: string }
+interface ApiShift { id: number; emp_code: string | null; department: string; shift_date: string; shift_code: RosterCode; start_time: string | null; end_time: string | null; assigned_zone_or_floor: string | null; status: Shift["status"]; published: boolean | number }
+interface ApiStaff { emp_code: string; full_name: string; role_title: string; department: string }
+interface ApiOverlay { date: string; arrivals: number; departures: number; occupancyPct: number | null }
+interface ApiRoster { roster: ApiShift[]; staff: ApiStaff[]; overlay: ApiOverlay[]; totalRooms: number; canEdit: boolean }
 const toWake = (w: ApiWake): Wake => ({
   id: w.id, reservationId: String(w.reservation_id), room: w.room_number, guest: `Reservation #${w.reservation_id}`, date: w.scheduled_date, time: w.scheduled_time.slice(0, 5),
   status: w.status, attempts: w.attempts, createdBy: "", completedBy: w.completed_by ? `User ${w.completed_by}` : undefined, completedAt: w.completed_at ? utc(w.completed_at) : undefined,
@@ -85,6 +89,13 @@ const toWake = (w: ApiWake): Wake => ({
 const toRes = (r: ApiRes): Reservation => ({ id: String(r.id), room: "", guest: `Reservation #${r.id}`, checkIn: r.check_in.slice(0, 10), checkOut: r.check_out.slice(0, 10), status: r.status === "Checked-In" ? "checked_in" : "confirmed" });
 const utc = (v: string) => Date.parse(`${v}Z`);
 const deptOf = (label: string) => (DEPTS.find((d) => DEPT_LABEL[d] === label) ?? "Front Desk") as Dept;
+const toShift = (s: ApiShift): Shift => ({
+  id: s.id, userId: s.emp_code ?? "", dept: deptOf(s.department), date: s.shift_date.slice(0, 10), code: s.shift_code, start: s.start_time?.slice(0, 5) ?? "", end: s.end_time?.slice(0, 5) ?? "",
+  zone: s.assigned_zone_or_floor ?? "", status: s.status, published: !!s.published,
+});
+// staff_profiles_hos has no supervisor flag, so heads are recognised by their job title.
+const HEAD_TITLE = /supervisor|head|manager|chief|executive|lead/i;
+const toPerson = (s: ApiStaff): Person => ({ id: s.emp_code, name: s.full_name, dept: deptOf(s.department), role: HEAD_TITLE.test(s.role_title) ? "supervisor" : "staff", title: s.role_title });
 const toNote = (n: ApiNote): Note => ({
   id: n.id, date: n.business_date, shift: n.shift_code, dept: deptOf(n.department), priority: n.priority, category: n.category, room: n.room_number ?? "",
   reservationId: n.reservation_id ? String(n.reservation_id) : undefined, message: n.message, followup: !!n.requires_followup, status: n.status,
@@ -109,10 +120,18 @@ export default function StaffOperationsModule({ page }: { page: PageKey }) {
   const [rep, setRep] = useState("compliance");
   const [add, setAdd] = useState({ userId: "fd1", date: "", code: "AM" as ShiftCode, start: "06:00", end: "14:00", zone: "" });
   const [live, setLive] = useState(false);
+  const [rosterLive, setRosterLive] = useState(false);
+  const [liveStaff, setLiveStaff] = useState<Person[]>([]);
+  const [canEditLive, setCanEditLive] = useState(true);
   const [, setTick] = useState(0);
 
-  // Handover notes and acknowledgments come from Directus when it is reachable. Wake-up calls and roster are still sample data.
+  // Handover notes, acknowledgments, wake-up calls and the roster come from Directus when it is reachable.
   const loadLive = useCallback(async () => {
+    const today0 = manila(now()).date;
+    const wk0 = week || weekStart(today0);
+    // Load the shown week and the next 7 days (alerts look ahead). One day earlier so a night shift that started yesterday is included.
+    const from = addDays(wk0 < today0 ? wk0 : today0, -1);
+    const to = addDays(wk0, 6) > addDays(today0, 6) ? addDays(wk0, 6) : addDays(today0, 6);
     try {
       const q = new URLSearchParams();
       if (dateF) q.set("date", dateF);
@@ -123,18 +142,30 @@ export default function StaffOperationsModule({ page }: { page: PageKey }) {
         if (json.source === "directus" && json.data) {
           const d = json.data;
           const get = (url: string) => fetch(`/api/hos/staff-operations${url}`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
-          const [wk, rs] = await Promise.all([get("/wakeup-calls"), get("/reservations")]) as [{ data?: { calls: ApiWake[] } } | null, { data?: { reservations: ApiRes[] } } | null];
+          const [wk, rs, ro] = await Promise.all([get("/wakeup-calls"), get("/reservations"), get(`/roster?from=${from}&to=${to}`)]) as [{ data?: { calls: ApiWake[] } } | null, { data?: { reservations: ApiRes[] } } | null, { source?: string; data?: ApiRoster } | null];
+          const r = ro?.source === "directus" ? ro.data : undefined;
+          const staff = r ? r.staff.map(toPerson) : [];
+          // These feed personOf() and forecast() in data.ts, so they are set before the new data is rendered.
+          setLivePeople(staff);
+          setLiveForecast(r?.overlay ?? [], r?.totalRooms ?? 0);
+          setLiveStaff(staff);
+          setCanEditLive(r?.canEdit ?? true);
+          setRosterLive(!!r);
           setLive(true);
           setStore((s) => ({
             ...(s ?? loadLocal()), notes: [...d.notes, ...d.carryover].map(toNote), acks: d.previousAcks.map(toAck),
             wakes: (wk?.data?.calls ?? []).map(toWake), reservations: (rs?.data?.reservations ?? []).map(toRes),
+            ...(r ? { shifts: r.roster.filter((x) => x.emp_code).map(toShift) } : {}),
           }));
           return;
         }
       }
     } catch { /* fall back to sample data */ }
+    setLivePeople([]);
+    setLiveForecast([], 0);
+    setRosterLive(false);
     setLive(false);
-  }, [dateF, shiftF]);
+  }, [dateF, shiftF, week]);
 
   useEffect(() => {
     const load = setTimeout(() => setStore((s) => s ?? loadLocal()), 0);
@@ -176,7 +207,7 @@ export default function StaffOperationsModule({ page }: { page: PageKey }) {
   const curIdx = shiftIndex(cur.date, cur.code);
   const carriedOf = (n: Note) => curIdx - shiftIndex(n.date, n.shift);
   const backlog = unresolved.filter((n) => carriedOf(n) >= 2);
-  const onDuty = shifts.filter((s) => isWork(s) && shiftStatus(s, ts) === "on_duty");
+  const onDuty = shifts.filter((s) => isWork(s) && shiftStatus(s, ts) === "on_duty" && (!rosterLive || s.published));
   const fToday = forecast(today);
   const hkNow = hkAttendantsAM(shifts, today);
   const cards = [
@@ -350,9 +381,21 @@ export default function StaffOperationsModule({ page }: { page: PageKey }) {
       <span className="text-sm font-semibold">{wk} to {addDays(wk, 6)}</span>
     </div>
   );
+  const rosterPeople = rosterLive ? liveStaff : ROSTERED;
+  const addUser = rosterPeople.some((p) => p.id === add.userId) ? add.userId : (rosterPeople[0]?.id ?? "");
   const noEdit = (d: Dept) => setMsg(`Only the ${d} head, HR or the GM can edit this roster.`);
   const setCell = (p: Person, date: string, code: string) => {
     const dept = p.dept as Dept;
+    if (rosterLive) {
+      if (!canEditLive) return setMsg("Only a department head, HR or manager can edit the roster.");
+      if (code === "") return setMsg("To clear a day, choose OFF.");
+      const existing = shifts.find((s) => s.userId === p.id && s.date === date);
+      const done = (json: unknown) => { if (json) setMsg(`${p.name}: ${code} on ${date} saved as draft.`); };
+      void (existing
+        ? sendApi("/roster", "PATCH", { id: existing.id, shift_code: code }).then(done)
+        : sendApi("/roster", "POST", { emp_code: p.id, department: DEPT_LABEL[dept], shift_date: date, shift_code: code }).then(done));
+      return;
+    }
     if (!canEdit(actor, dept)) return noEdit(dept);
     const existing = shifts.filter((s) => s.userId === p.id && s.date === date);
     const rest = shifts.filter((s) => !existing.includes(s));
@@ -368,6 +411,16 @@ export default function StaffOperationsModule({ page }: { page: PageKey }) {
   };
   const addShift = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    if (rosterLive) {
+      const lp = liveStaff.find((x) => x.id === addUser);
+      if (!lp?.dept) return setMsg("Choose a staff member.");
+      if (!canEditLive) return setMsg("Only a department head, HR or manager can edit the roster.");
+      if (add.start === add.end) return setMsg("Start and end time cannot be the same.");
+      const day = add.date || today;
+      void sendApi("/roster", "POST", { emp_code: lp.id, department: DEPT_LABEL[lp.dept], shift_date: day, shift_code: add.code, start_time: add.start, end_time: add.end, assigned_zone_or_floor: add.zone || undefined })
+        .then((json) => { if (json) setMsg(`${lp.name}: ${add.code} shift added on ${day} (draft).`); });
+      return;
+    }
     const p = personOf(add.userId);
     if (!p?.dept) return setMsg("Choose a staff member.");
     if (!canEdit(actor, p.dept)) return noEdit(p.dept);
@@ -378,7 +431,16 @@ export default function StaffOperationsModule({ page }: { page: PageKey }) {
     setMsg(`${p.name}: ${add.code} shift added on ${cand.date}.`);
     commit({ shifts: [...shifts, cand] }, "shift added", `${p.name} ${cand.date} ${add.start}-${add.end}`);
   };
-  const publish = () => {
+  const publish = async () => {
+    if (rosterLive) {
+      if (!canEditLive) return setMsg("Only a department head, HR or manager can publish the roster.");
+      const drafts = weekShifts.filter((s) => inDept(s.dept) && !s.published);
+      if (!drafts.length) return setMsg("No draft shifts to publish this week.");
+      const results = await Promise.all(drafts.map((s) => fetch("/api/hos/staff-operations/roster", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: s.id, published: true }) }).then((r) => r.ok).catch(() => false)));
+      const ok = results.filter(Boolean).length;
+      await loadLive();
+      return setMsg(ok === drafts.length ? `${ok} shifts published. Staff can now see them.` : `${ok} of ${drafts.length} shifts published. Press Publish again for the rest.`);
+    }
     const scope = weekShifts.filter((s) => inDept(s.dept) && canEdit(actor, s.dept) && !s.published);
     if (!scope.length) return setMsg("No draft shifts to publish in the departments you manage.");
     const ids = new Set(scope.map((s) => s.id));
@@ -386,13 +448,13 @@ export default function StaffOperationsModule({ page }: { page: PageKey }) {
     setMsg(`${scope.length} shifts published. Staff can now see them.`);
   };
   const cell = (p: Person, date: string) => {
-    const mine = shifts.filter((s) => s.userId === p.id && s.date === date && (actor.role !== "staff" || s.published));
-    const editable = actor.role !== "staff" && canEdit(actor, p.dept as Dept);
+    const mine = shifts.filter((s) => s.userId === p.id && s.date === date && (rosterLive ? canEditLive || s.published : actor.role !== "staff" || s.published));
+    const editable = rosterLive ? canEditLive : actor.role !== "staff" && canEdit(actor, p.dept as Dept);
     if (mine.length > 1) {
       return (
         <div className="flex flex-wrap items-center gap-1">
           {mine.map((s) => <span key={s.id} className={`rounded px-1.5 py-0.5 text-xs font-semibold ${CODE_TONE[s.code]}`} title={`${s.start}–${s.end}`}>{s.code}</span>)}
-          {editable && <Button size="sm" variant="ghost" className="h-6 px-1 text-xs" onClick={() => setCell(p, date, "")}>Clear</Button>}
+          {editable && !rosterLive && <Button size="sm" variant="ghost" className="h-6 px-1 text-xs" onClick={() => setCell(p, date, "")}>Clear</Button>}
         </div>
       );
     }
@@ -402,7 +464,7 @@ export default function StaffOperationsModule({ page }: { page: PageKey }) {
       <div className="flex items-center gap-1">
         <select className={`${SELECT} h-8 w-[5.5rem] px-1 text-xs ${s ? CODE_TONE[s.code] : ""}`} value={s?.code ?? ""} aria-label={`${p.name} ${date}`}
           title={s && isWork(s) ? `${s.start}–${s.end}${s.zone ? `, ${s.zone}` : ""}` : ""} onChange={(e) => setCell(p, date, e.target.value)}>
-          <option value="">-</option>{ROSTER_CODES.map((c) => <option key={c} value={c}>{c}</option>)}
+          <option value="" disabled={rosterLive && !!s}>-</option>{ROSTER_CODES.map((c) => <option key={c} value={c}>{c}</option>)}
         </select>
         {s && !s.published && <span className="text-muted-foreground text-[10px]">draft</span>}
       </div>
@@ -451,7 +513,7 @@ export default function StaffOperationsModule({ page }: { page: PageKey }) {
         return [shortDay(d), String(f.occ), String(f.arrivals), String(f.departures), String(shifts.filter((s) => s.date === d && counted(s)).length), String(hk), String(f.par), `${v > 0 ? "+" : ""}${v}`,
           understaffed(shifts, d) ? "Understaffed forecast" : Math.abs(v) <= 10 ? "Within ±10%" : "Outside ±10%"];
       }),
-      summary: `Week of ${wk}. Forecast is simulated until the availability-calendar link is built.`,
+      summary: `Week of ${wk}. ${rosterLive ? "Forecast comes from reservations (one reservation counts as one room)." : "Forecast is simulated until the availability-calendar link is built."}`,
     },
     attendance: (() => {
       const workedAll = weekShifts.filter((s) => isWork(s) && counted(s));
@@ -502,7 +564,7 @@ export default function StaffOperationsModule({ page }: { page: PageKey }) {
           </Card>
         ))}
       </div>
-      <p className="text-muted-foreground text-xs">{live ? "Handover notes, acknowledgments and wake-up calls are saved in Directus. The roster and the numbers built from it are still sample data." : "Sample mode: Directus is not reachable, changes stay in this browser."}</p>
+      <p className="text-muted-foreground text-xs">{rosterLive ? "Handover notes, acknowledgments, wake-up calls and the roster are saved in Directus. Occupancy comes from reservations (one reservation counts as one room). The audit trail page is still sample data." : live ? "Handover notes, acknowledgments and wake-up calls are saved in Directus. The roster could not be loaded, so the roster and the numbers built from it are sample data." : "Sample mode: Directus is not reachable, changes stay in this browser."}</p>
       {msg && <p role="status" className="bg-muted rounded-md px-3 py-2 text-sm">{msg}</p>}
       {dueWakes.length > 0 && page !== "wake-up" && (
         <p role="alert" className="animate-pulse rounded-md bg-orange-100 px-3 py-2 text-sm font-semibold text-orange-800">
@@ -614,17 +676,19 @@ export default function StaffOperationsModule({ page }: { page: PageKey }) {
       </>)}
 
       {page === "roster" && (() => {
-        const people = actor.role === "staff" ? ROSTERED.filter((p) => p.id === actor.id) : ROSTERED.filter((p) => inDept(p.dept as Dept));
+        const manager = rosterLive ? canEditLive : actor.role !== "staff";
+        const people = !rosterLive && actor.role === "staff" ? ROSTERED.filter((p) => p.id === actor.id) : rosterPeople.filter((p) => inDept(p.dept as Dept));
         const draft = weekShifts.filter((s) => !s.published && inDept(s.dept)).length;
         return (<>
           <div className="flex flex-wrap items-center justify-between gap-2">
             {weekNav}
             <div className="flex flex-wrap items-center gap-2">
-              {actor.role !== "staff" && pick(deptF, setDeptF, "All departments", DEPTS.map((d) => [d, DEPT_LABEL[d]]))}
-              {actor.role !== "staff" && <Button size="sm" onClick={publish}>Publish roster ({draft} draft)</Button>}
+              {manager && pick(deptF, setDeptF, "All departments", DEPTS.map((d) => [d, DEPT_LABEL[d]]))}
+              {manager && <Button size="sm" onClick={() => void publish()}>Publish roster ({draft} draft)</Button>}
             </div>
           </div>
-          {actor.role === "staff" && <p className="text-muted-foreground text-sm">Showing your published roster only. Supervisors, HR and the GM edit and publish rosters.</p>}
+          {!manager && <p className="text-muted-foreground text-sm">{rosterLive ? "Showing published shifts only." : "Showing your published roster only."} Supervisors, HR and the GM edit and publish rosters.</p>}
+          {rosterLive && rosterPeople.length === 0 && <p className="text-muted-foreground text-sm">No active staff found in the staff list.</p>}
           <Card className="overflow-x-auto p-0">
             <Table>
               <TableHeader><TableRow><TableHead className="min-w-44">Staff</TableHead>{days.map((d, i) => <TableHead key={d} className={d === today ? "text-blue-600" : ""}>{DAYS[i]} {d.slice(5)}</TableHead>)}</TableRow></TableHeader>
@@ -647,11 +711,11 @@ export default function StaffOperationsModule({ page }: { page: PageKey }) {
               </TableBody>
             </Table>
           </Card>
-          {actor.role !== "staff" && (
+          {manager && (
             <Card className="py-4"><CardContent className="space-y-2 px-4">
               <h2 className="font-semibold">Add a shift with custom hours</h2>
               <form onSubmit={addShift} className="grid gap-3 sm:grid-cols-3 lg:grid-cols-6">
-                <select className={SELECT} value={add.userId} onChange={(e) => setAdd({ ...add, userId: e.target.value })} aria-label="Staff member">{ROSTERED.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
+                <select className={SELECT} value={addUser} onChange={(e) => setAdd({ ...add, userId: e.target.value })} aria-label="Staff member">{rosterPeople.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
                 <Input type="date" value={add.date || today} onChange={(e) => setAdd({ ...add, date: e.target.value })} aria-label="Shift date" />
                 <select className={SELECT} value={add.code} aria-label="Shift code" onChange={(e) => { const c = e.target.value as ShiftCode; setAdd({ ...add, code: c, start: SHIFT[c].start, end: SHIFT[c].end }); }}>{SHIFT_CODES.map((c) => <option key={c} value={c}>{c}</option>)}</select>
                 <Input type="time" value={add.start} onChange={(e) => setAdd({ ...add, start: e.target.value })} aria-label="Start time" />
@@ -661,7 +725,7 @@ export default function StaffOperationsModule({ page }: { page: PageKey }) {
               </form>
             </CardContent></Card>
           )}
-          <p className="text-muted-foreground text-xs">Forecast row is simulated until the availability-calendar link is built. Hover a cell to see hours and zone. Edited cells become draft until published.</p>
+          <p className="text-muted-foreground text-xs">{rosterLive ? "Forecast rows come from reservations (one reservation counts as one room)." : "Forecast row is simulated until the availability-calendar link is built."} Hover a cell to see hours and zone. Edited cells become draft until published.</p>
         </>);
       })()}
 
