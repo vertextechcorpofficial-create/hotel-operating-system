@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
-import { addDays, directus, fail, filterParam, manilaNow, nowUtc, toMinutes, withStaff } from '../_lib';
+import { addDays, directus, fail, filterParam, manilaNow, nowUtc, toMinutes, userNames, withStaff } from '../_lib';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -28,8 +28,8 @@ export async function GET(request: Request) {
         const to = ok(q.get('to')) ? (q.get('to') as string) : addDays(from, 7);
         const where: Record<string, unknown>[] = [{ scheduled_date: { _between: [from, to] } }];
         if (q.get('status')) where.push({ status: { _eq: q.get('status') } });
-        const calls = await directus(`wakeup_calls_hos?${filterParam({ _and: where })}&sort=scheduled_time&limit=300`);
-        return NextResponse.json({ source: 'directus', data: { calls } });
+        const calls = await directus<{ completed_by: number | null }[]>(`wakeup_calls_hos?${filterParam({ _and: where })}&sort=scheduled_time&limit=300`);
+        return NextResponse.json({ source: 'directus', data: { calls, names: await userNames(calls.map((c) => c.completed_by)) } });
     });
 }
 

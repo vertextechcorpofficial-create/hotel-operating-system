@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
-import { currentShift, directus, fail, filterParam, isSupervisor, nowUtc, previousShift, withStaff } from '../../_lib';
+import { currentShift, directus, fail, filterParam, nowUtc, previousShift, withStaff } from '../../_lib';
 
 const schema = z.object({
     department: z.enum(['Front Desk', 'Housekeeping', 'Concierge / Bell', 'Engineering', 'Security']),
@@ -12,7 +12,6 @@ export async function POST(request: Request) {
     return withStaff(async (userId) => {
         const parsed = schema.safeParse(await request.json().catch(() => null));
         if (!parsed.success) return fail('Choose a department.', 400);
-        if (!(await isSupervisor())) return fail('Only a supervisor can acknowledge a handover.', 403);
 
         const prev = previousShift(currentShift());
         const where = { _and: [{ business_date: { _eq: prev.date } }, { shift_code: { _eq: prev.shift } }, { department: { _eq: parsed.data.department } }] };

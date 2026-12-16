@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
-import { addDays, dayNumber, directus, fail, filterParam, manilaNow, toMinutes, withStaff } from '../_lib';
+import { addDays, dayNumber, directus, fail, filterParam, manilaNow, windowOf, withStaff } from '../_lib';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -45,15 +45,6 @@ async function activeStaff() {
     const rows = await directus<Profile[]>(`staff_profiles_hos?${filterParam({ active: { _eq: true } })}&fields=emp_code,full_name,dept,role_title&sort=full_name&limit=500`);
     return rows.filter((r) => DEPT_MAP[r.dept]).map((r) => ({ emp_code: r.emp_code, full_name: r.full_name, role_title: r.role_title, department: DEPT_MAP[r.dept] }));
 }
-
-/** Absolute minutes window of a shift. A shift that ends before it starts crosses midnight. */
-const windowOf = (r: { shift_date: string; start_time: string | null; end_time: string | null }) => {
-    if (!r.start_time || !r.end_time) return null;
-    const start = dayNumber(r.shift_date) * 1440 + toMinutes(r.start_time);
-    let end = dayNumber(r.shift_date) * 1440 + toMinutes(r.end_time);
-    if (end <= start) end += 1440;
-    return [start, end] as const;
-};
 
 /** Spec 9.1: the same staff member (emp_code) cannot have overlapping shifts. Back-to-back shifts are allowed. */
 async function overlaps(empCode: string, d: string, start: string, end: string, excludeId?: number) {

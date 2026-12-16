@@ -12,7 +12,7 @@ import {
   addDays, canAck, canEdit, counted, currentShift, fmt, forecast, headcount, hhmm, hkAttendantsAM, hours,
   isWork, label, manila, nameOf, overlapError, personOf, prevShift, required, seed, setLiveForecast, setLivePeople, shiftIndex, shiftStart, shiftStatus, slots,
   understaffed, wakeTs, weekStart,
-  type Ack, type Category, type Reservation, type Dept, type Note, type PageKey, type Person, type Priority, type RosterCode, type Shift, type ShiftCode, type Store, type Wake,
+  type Ack, type Category, type Audit, type Reservation, type Dept, type Note, type PageKey, type Person, type Priority, type RosterCode, type Shift, type ShiftCode, type Store, type Wake,
 } from "./data";
 
 const KEY = "hos-staff-ops-v1";
@@ -82,9 +82,11 @@ interface ApiShift { id: number; emp_code: string | null; department: string; sh
 interface ApiStaff { emp_code: string; full_name: string; role_title: string; department: string }
 interface ApiOverlay { date: string; arrivals: number; departures: number; occupancyPct: number | null }
 interface ApiRoster { roster: ApiShift[]; staff: ApiStaff[]; overlay: ApiOverlay[]; totalRooms: number }
-const toWake = (w: ApiWake): Wake => ({
+type Names = Record<string, string>;
+const userName = (names: Names, id: number) => names[String(id)] ?? `User ${id}`;
+const toWake = (w: ApiWake, names: Names): Wake => ({
   id: w.id, reservationId: String(w.reservation_id), room: w.room_number, guest: `Reservation #${w.reservation_id}`, date: w.scheduled_date, time: w.scheduled_time.slice(0, 5),
-  status: w.status, attempts: w.attempts, createdBy: "", completedBy: w.completed_by ? `User ${w.completed_by}` : undefined, completedAt: w.completed_at ? utc(w.completed_at) : undefined,
+  status: w.status, attempts: w.attempts, createdBy: "", completedBy: w.completed_by ? userName(names, w.completed_by) : undefined, completedAt: w.completed_at ? utc(w.completed_at) : undefined,
 });
 const toRes = (r: ApiRes): Reservation => ({ id: String(r.id), room: "", guest: `Reservation #${r.id}`, checkIn: r.check_in.slice(0, 10), checkOut: r.check_out.slice(0, 10), status: r.status === "Checked-In" ? "checked_in" : "confirmed" });
 const utc = (v: string) => Date.parse(`${v}Z`);
@@ -96,12 +98,12 @@ const toShift = (s: ApiShift): Shift => ({
 // staff_profiles_hos has no supervisor flag, so heads are recognised by their job title.
 const HEAD_TITLE = /supervisor|head|manager|chief|executive|lead/i;
 const toPerson = (s: ApiStaff): Person => ({ id: s.emp_code, name: s.full_name, dept: deptOf(s.department), role: HEAD_TITLE.test(s.role_title) ? "supervisor" : "staff", title: s.role_title });
-const toNote = (n: ApiNote): Note => ({
+const toNote = (n: ApiNote, names: Names): Note => ({
   id: n.id, date: n.business_date, shift: n.shift_code, dept: deptOf(n.department), priority: n.priority, category: n.category, room: n.room_number ?? "",
   reservationId: n.reservation_id ? String(n.reservation_id) : undefined, message: n.message, followup: !!n.requires_followup, status: n.status,
-  createdBy: `User ${n.created_by}`, createdAt: utc(n.created_at), resolvedBy: n.resolved_by ? `User ${n.resolved_by}` : undefined, resolvedAt: n.resolved_at ? utc(n.resolved_at) : undefined,
+  createdBy: userName(names, n.created_by), createdAt: utc(n.created_at), resolvedBy: n.resolved_by ? userName(names, n.resolved_by) : undefined, resolvedAt: n.resolved_at ? utc(n.resolved_at) : undefined,
 });
-const toAck = (a: ApiAck): Ack => ({ id: a.id, date: a.business_date, shift: a.shift_code, dept: deptOf(a.department), by: `User ${a.acknowledged_by}`, at: utc(a.acknowledged_at), notes: a.notes ?? "" });
+const toAck = (a: ApiAck, names: Names): Ack => ({ id: a.id, date: a.business_date, shift: a.shift_code, dept: deptOf(a.department), by: userName(names, a.acknowledged_by), at: utc(a.acknowledged_at), notes: a.notes ?? "" });
 function loadLocal(): Store {
   try { const data = JSON.parse(localStorage.getItem(KEY) ?? "null") as Store | null; if (data) return data; } catch { /* use sample data */ }
   return seed(now());
@@ -122,6 +124,7 @@ export default function StaffOperationsModule({ page }: { page: PageKey }) {
   const [live, setLive] = useState(false);
   const [rosterLive, setRosterLive] = useState(false);
   const [liveStaff, setLiveStaff] = useState<Person[]>([]);
+  const [liveAudit, setLiveAudit] = useState<Audit[] | null>(null);
   const [, setTick] = useState(0);
 
   // Handover notes, acknowledgments, wake-up calls and the roster come from Directus when it is reachable.
@@ -137,11 +140,13 @@ export default function StaffOperationsModule({ page }: { page: PageKey }) {
       if (shiftF) q.set("shift", shiftF);
       const res = await fetch(`/api/hos/staff-operations/handover?${q}`, { cache: "no-store" });
       if (res.ok) {
-        const json = (await res.json()) as { source?: string; data?: { notes: ApiNote[]; carryover: ApiNote[]; previousAcks: ApiAck[] } };
+        const json = (await res.json()) as { source?: string; data?: { notes: ApiNote[]; carryover: ApiNote[]; previousAcks: ApiAck[]; names?: Names } };
         if (json.source === "directus" && json.data) {
           const d = json.data;
           const get = (url: string) => fetch(`/api/hos/staff-operations${url}`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
-          const [wk, rs, ro] = await Promise.all([get("/wakeup-calls"), get("/reservations"), get(`/roster?from=${from}&to=${to}`)]) as [{ data?: { calls: ApiWake[] } } | null, { data?: { reservations: ApiRes[] } } | null, { source?: string; data?: ApiRoster } | null];
+          const [wk, rs, ro, au] = await Promise.all([get("/wakeup-calls"), get("/reservations"), get(`/roster?from=${from}&to=${to}`), get("/audit")]) as [{ data?: { calls: ApiWake[]; names?: Names } } | null, { data?: { reservations: ApiRes[] } } | null, { source?: string; data?: ApiRoster } | null, { data?: { audit: Audit[] } } | null];
+          const names: Names = { ...(d.names ?? {}), ...(wk?.data?.names ?? {}) };
+          setLiveAudit(au?.data?.audit ?? null);
           const r = ro?.source === "directus" ? ro.data : undefined;
           const staff = r ? r.staff.map(toPerson) : [];
           // These feed personOf() and forecast() in data.ts, so they are set before the new data is rendered.
@@ -151,8 +156,8 @@ export default function StaffOperationsModule({ page }: { page: PageKey }) {
           setRosterLive(!!r);
           setLive(true);
           setStore((s) => ({
-            ...(s ?? loadLocal()), notes: [...d.notes, ...d.carryover].map(toNote), acks: d.previousAcks.map(toAck),
-            wakes: (wk?.data?.calls ?? []).map(toWake), reservations: (rs?.data?.reservations ?? []).map(toRes),
+            ...(s ?? loadLocal()), notes: [...d.notes, ...d.carryover].map((n) => toNote(n, names)), acks: d.previousAcks.map((a) => toAck(a, names)),
+            wakes: (wk?.data?.calls ?? []).map((w) => toWake(w, names)), reservations: (rs?.data?.reservations ?? []).map(toRes),
             ...(r ? { shifts: r.roster.filter((x) => x.emp_code).map(toShift) } : {}),
           }));
           return;
@@ -162,6 +167,7 @@ export default function StaffOperationsModule({ page }: { page: PageKey }) {
     setLivePeople([]);
     setLiveForecast([], 0);
     setRosterLive(false);
+    setLiveAudit(null);
     setLive(false);
   }, [dateF, shiftF, week]);
 
@@ -559,7 +565,7 @@ export default function StaffOperationsModule({ page }: { page: PageKey }) {
           </Card>
         ))}
       </div>
-      <p className="text-muted-foreground text-xs">{rosterLive ? "Handover notes, acknowledgments, wake-up calls and the roster are saved in Directus. Occupancy comes from reservations (one reservation counts as one room). The audit trail page is still sample data." : live ? "Handover notes, acknowledgments and wake-up calls are saved in Directus. The roster could not be loaded, so the roster and the numbers built from it are sample data." : "Sample mode: Directus is not reachable, changes stay in this browser."}</p>
+      <p className="text-muted-foreground text-xs">{rosterLive ? "Handover notes, acknowledgments, wake-up calls and the roster are saved in Directus. Occupancy comes from reservations (one reservation counts as one room). " : live ? "Handover notes, acknowledgments and wake-up calls are saved in Directus. The roster could not be loaded, so the roster and the numbers built from it are sample data." : "Sample mode: Directus is not reachable, changes stay in this browser."}</p>
       {msg && <p role="status" className="bg-muted rounded-md px-3 py-2 text-sm">{msg}</p>}
       {dueWakes.length > 0 && page !== "wake-up" && (
         <p role="alert" className="animate-pulse rounded-md bg-orange-100 px-3 py-2 text-sm font-semibold text-orange-800">
@@ -800,8 +806,8 @@ export default function StaffOperationsModule({ page }: { page: PageKey }) {
       </>)}
 
       {page === "audit-log" && (<>
-        <p className="text-muted-foreground text-sm">Every action is recorded with who and when. Entries cannot be edited or deleted here.</p>
-        <Grid head={["Time", "By", "Action", "Detail"]} rows={audit.map((a) => [fmt(a.at), a.by, a.action, a.detail])} />
+        <p className="text-muted-foreground text-sm">{liveAudit ? "Built from the author, resolver and sign-off records saved in Directus. Entries cannot be edited or deleted here. Roster changes are not listed yet." : "Every action is recorded with who and when. Entries cannot be edited or deleted here."}</p>
+        <Grid head={["Time", "By", "Action", "Detail"]} rows={(liveAudit ?? audit).map((a) => [fmt(a.at), a.by, a.action, a.detail])} />
       </>)}
     </div>
   );

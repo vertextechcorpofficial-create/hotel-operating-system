@@ -13,6 +13,7 @@ import { ShiftStatCards } from "./components/stat-cards";
 import { TransactionTable } from "./components/transaction-table";
 import { OpenShiftDialog } from "./components/open-shift-dialog";
 import { CloseShiftDialog } from "./components/close-shift-dialog";
+import { HandoverStatusLink } from "../staff-operations/widgets";
 
 interface ActiveShift {
     id: number;
@@ -248,6 +249,9 @@ export default function ShiftLedgerModule() {
                     </Button>
                 </div>
             ) : null}
+
+            {/* Staff Operations: Front Desk handover sign-off for the shift that just ended */}
+            <HandoverStatusLink />
 
             {/* Active Shift Banner */}
             {activeShift ? (

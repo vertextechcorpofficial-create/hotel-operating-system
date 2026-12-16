@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { AlertTriangle, Clock, CheckCircle2, Loader2, Wrench, Filter } from "lucide-react";
 import { toast } from "sonner";
+import { OnDutyStrip } from "../staff-operations/widgets";
 
 export default function HousekeepingDispatchModule() {
     const [tasks, setTasks] = useState<{ id: string | number; room_id?: { room_number?: string }; task_type: string; estimated_duration_minutes?: number; task_description?: string; blocks_availability?: number; status: string; priority?: string; actual_completion_time?: string; }[]>([]);
@@ -106,6 +107,9 @@ export default function HousekeepingDispatchModule() {
                     </Button>
                 </div>
             ) : null}
+
+            {/* Staff Operations roster: who is on duty now */}
+            <OnDutyStrip department="Housekeeping" />
 
             {/* Metric Cards */}
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">

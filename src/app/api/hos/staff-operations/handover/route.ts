@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
-import { currentShift, directus, fail, filterParam, isSupervisor, nowUtc, previousShift, withStaff } from '../_lib';
+import { currentShift, directus, fail, filterParam, nowUtc, previousShift, userNames, withStaff } from '../_lib';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -8,7 +8,8 @@ export const dynamic = 'force-dynamic';
 const DEPARTMENTS = ['Front Desk', 'Housekeeping', 'Concierge / Bell', 'Engineering', 'Security'] as const;
 const CATEGORIES = ['vip_alert', 'guest_request', 'room_issue', 'cash_note', 'general'] as const;
 
-interface Note { id: number; business_date: string; shift_code: string; department: string; priority: string; requires_followup: boolean; status: string }
+interface Note { id: number; business_date: string; shift_code: string; department: string; priority: string; requires_followup: boolean; status: string; created_by: number | null; resolved_by: number | null }
+interface Ack { acknowledged_by: number | null }
 
 const postSchema = z.object({
     department: z.enum(DEPARTMENTS),
@@ -39,11 +40,12 @@ export async function GET(request: Request) {
             directus<Note[]>(`shift_handover_notes_hos?${filterParam({ _and: where })}&sort=-created_at&limit=200`),
             // Spec 6.1: follow-up notes that are not resolved roll into every later shift.
             directus<Note[]>(`shift_handover_notes_hos?${filterParam({ _and: [{ requires_followup: { _eq: true } }, { status: { _neq: 'resolved' } }] })}&sort=business_date&limit=500`),
-            directus<unknown[]>(`shift_handover_acks_hos?${filterParam({ _and: [{ business_date: { _eq: prev.date } }, { shift_code: { _eq: prev.shift } }] })}&limit=50`),
+            directus<Ack[]>(`shift_handover_acks_hos?${filterParam({ _and: [{ business_date: { _eq: prev.date } }, { shift_code: { _eq: prev.shift } }] })}&limit=50`),
         ]);
         const carryover = open.filter((n) => n.business_date < date || (n.business_date === date && n.shift_code !== shift))
             .filter((n) => !dept || dept === 'All' || n.department === dept);
-        return NextResponse.json({ source: 'directus', data: { date, shift, previous: prev, notes, carryover, previousAcks: acks } });
+        const names = await userNames([...notes, ...carryover].flatMap((n) => [n.created_by, n.resolved_by]).concat(acks.map((a) => a.acknowledged_by)));
+        return NextResponse.json({ source: 'directus', data: { date, shift, previous: prev, notes, carryover, previousAcks: acks, names } });
     });
 }
 
@@ -53,7 +55,6 @@ export async function POST(request: Request) {
         const parsed = postSchema.safeParse(await request.json().catch(() => null));
         if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? 'Invalid note.', 400);
         const b = parsed.data;
-        if (b.priority === 'pinned' && !(await isSupervisor())) return fail('Only a supervisor can pin a note.', 403);
         const cur = currentShift();
         const created = await directus('shift_handover_notes_hos', {
             method: 'POST',

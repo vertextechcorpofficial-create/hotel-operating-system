@@ -33,6 +33,7 @@ import type {
   TransportDispatchPayload,
   TransportRole,
 } from "./types";
+import { OnDutyStrip } from "../staff-operations/widgets";
 
 type ActiveTab = "dispatch" | "timeline" | "folios";
 
@@ -466,6 +467,9 @@ export default function TransportConciergeModule() {
           </button>
         </div>
       </div>
+
+      {/* Staff Operations roster: bell and concierge staff on duty now */}
+      <OnDutyStrip department="Concierge / Bell" />
 
       {/* Status / Flight Alert Banner */}
       <div className="bg-[#fffbeb] dark:bg-amber-950/30 border border-[#fde68a] dark:border-amber-800/60 rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-3 no-print">

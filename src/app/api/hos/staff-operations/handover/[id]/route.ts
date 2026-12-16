@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
-import { directus, fail, isSupervisor, nowUtc, withStaff } from '../../_lib';
+import { directus, fail, nowUtc, withStaff } from '../../_lib';
 
 const patchSchema = z.object({
     status: z.enum(['in_progress', 'resolved']).optional(),
@@ -22,7 +22,6 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
         if (status && !NEXT[note.status]?.includes(status)) return fail(`Cannot change ${note.status} to ${status}.`, 409);
         if (priority) {
             if (note.priority !== 'pinned') return fail('This note is not pinned.', 409);
-            if (!(await isSupervisor())) return fail('Only a supervisor can unpin a note.', 403);
         }
         const updated = await directus(`shift_handover_notes_hos/${id}`, {
             method: 'PATCH',

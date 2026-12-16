@@ -50,19 +50,7 @@ export async function staffUserId(): Promise<number | null> {
     return Number.isFinite(id) && id > 0 ? id : null;
 }
 
-/**
- * Pinning, unpinning and acknowledging are for supervisors (spec 2.3, 7.1). Role names are not fixed in the app,
- * so allowed roles come from STAFF_OPS_SUPERVISOR_ROLES in .env (comma separated, example: Admin,Manager,Supervisor).
- * If the variable is empty, the check is off and everyone is allowed.
- */
-export async function isSupervisor(): Promise<boolean> {
-    const allowed = (process.env.STAFF_OPS_SUPERVISOR_ROLES ?? '').split(',').map((r) => r.trim().toLowerCase()).filter(Boolean);
-    if (!allowed.length) return true;
-    const token = (await cookies()).get(COOKIE_NAME)?.value;
-    const role = (token ? decodeJwtPayload(token)?.role : '') ?? '';
-    return allowed.includes(String(role).trim().toLowerCase());
-}
-
+/** No role checks yet: no HOS module has RBAC. When roles are defined, add the checks inside withStaff or in each route. */
 /** Login check and error handling shared by all staff-operations routes. */
 export async function withStaff(run: (userId: number) => Promise<NextResponse>) {
     try {
@@ -85,3 +73,42 @@ export function manilaNow(now = new Date()) {
 }
 export const toMinutes = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
 export const dayNumber = (date: string) => Math.floor(Date.parse(`${date}T00:00:00Z`) / 86400000);
+
+/**
+ * Absolute minutes window of a roster shift (Asia/Manila). A shift that ends before it starts crosses midnight.
+ * OFF and LEAVE have no hours, so they return null.
+ */
+export const windowOf = (r: { shift_date: string; start_time: string | null; end_time: string | null }) => {
+    if (!r.start_time || !r.end_time) return null;
+    const start = dayNumber(r.shift_date) * 1440 + toMinutes(r.start_time);
+    let end = dayNumber(r.shift_date) * 1440 + toMinutes(r.end_time);
+    if (end <= start) end += 1440;
+    return [start, end] as const;
+};
+
+/** Absolute minutes for a Manila date and clock time, the same scale as windowOf. */
+export const absMinutes = (date: string, minutes: number) => dayNumber(date) * 1440 + minutes;
+
+/** Directus stores times in UTC without a zone. This returns epoch milliseconds, or null when empty. */
+export const utcMs = (v: string | null | undefined) => (v ? Date.parse(/[zZ]|[+-]\d{2}:?\d{2}$/.test(v) ? v : `${v}Z`) : null);
+
+/**
+ * Names for user ids (created_by, resolved_by and so on). Reads /users in Directus. If the token cannot read users,
+ * the names stay empty and the pages fall back to "User 370".
+ */
+export async function userNames(ids: (number | null | undefined)[]): Promise<Record<number, string>> {
+    const list = [...new Set(ids.filter((n): n is number => typeof n === 'number' && n > 0))];
+    if (!list.length || !API_BASE_URL) return {};
+    try {
+        const token = process.env.DIRECTUS_STATIC_TOKEN;
+        const res = await fetch(`${API_BASE_URL}/users?filter=${encodeURIComponent(JSON.stringify({ id: { _in: list } }))}&fields=id,first_name,last_name,email&limit=${list.length}`, {
+            cache: 'no-store',
+            headers: token ? { Authorization: `Bearer ${token}` } : {},
+        });
+        if (!res.ok) return {};
+        const rows = ((await res.json()) as { data?: { id: number | string; first_name: string | null; last_name: string | null; email: string | null }[] }).data ?? [];
+        return Object.fromEntries(rows.map((u) => [Number(u.id), [u.first_name, u.last_name].filter(Boolean).join(' ').trim() || u.email || `User ${u.id}`]));
+    } catch {
+        return {};
+    }
+}

@@ -13,6 +13,7 @@ import { DeparturesTable } from "./components/departures-table";
 import { CheckInDialog } from "./components/check-in-dialog";
 import { ExtendStayDialog } from "./components/extend-stay-dialog";
 import { GuestFolioSheet } from "./components/guest-folio-sheet";
+import { StaffOpsWidget } from "../staff-operations/widgets";
 
 interface StatsData {
     totalRooms: number;
@@ -187,6 +188,9 @@ export default function FrontDeskDashboardModule() {
 
             {/* Stat Cards */}
             <StatCards stats={stats} isLoading={loading} />
+
+            {/* Staff Operations: pinned handover notes and wake-up calls (spec section 4) */}
+            <StaffOpsWidget />
 
             {/* Arrivals & Departures Side-by-Side */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
