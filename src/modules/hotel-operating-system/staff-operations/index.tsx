@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { BellRing, ClipboardCheck, History, Users } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -77,7 +77,7 @@ function CoverageChart({ days, shifts }: { days: string[]; shifts: Shift[] }) {
 interface ApiNote { id: number; business_date: string; shift_code: ShiftCode; department: string; priority: Priority; category: Category; room_number: string | null; reservation_id: number | null; message: string; requires_followup: boolean | number; status: Note["status"]; created_by: number; created_at: string; resolved_by: number | null; resolved_at: string | null }
 interface ApiAck { id: number; business_date: string; shift_code: ShiftCode; department: string; acknowledged_by: number; acknowledged_at: string; notes: string | null }
 interface ApiWake { id: number; reservation_id: number; room_number: string; scheduled_date: string; scheduled_time: string; status: Wake["status"]; attempts: number; completed_by: number | null; completed_at: string | null }
-interface ApiRes { id: number; check_in: string; check_out: string; status: string }
+interface ApiRes { id: number; check_in: string; check_out: string; status: string; rooms?: string[] }
 interface ApiShift { id: number; emp_code: string | null; department: string; shift_date: string; shift_code: RosterCode; start_time: string | null; end_time: string | null; assigned_zone_or_floor: string | null; status: Shift["status"]; published: boolean | number }
 interface ApiStaff { emp_code: string; full_name: string; role_title: string; department: string }
 interface ApiOverlay { date: string; arrivals: number; departures: number; occupancyPct: number | null }
@@ -88,7 +88,7 @@ const toWake = (w: ApiWake, names: Names): Wake => ({
   id: w.id, reservationId: String(w.reservation_id), room: w.room_number, guest: `Reservation #${w.reservation_id}`, date: w.scheduled_date, time: w.scheduled_time.slice(0, 5),
   status: w.status, attempts: w.attempts, createdBy: "", completedBy: w.completed_by ? userName(names, w.completed_by) : undefined, completedAt: w.completed_at ? utc(w.completed_at) : undefined,
 });
-const toRes = (r: ApiRes): Reservation => ({ id: String(r.id), room: "", guest: `Reservation #${r.id}`, checkIn: r.check_in.slice(0, 10), checkOut: r.check_out.slice(0, 10), status: r.status === "Checked-In" ? "checked_in" : "confirmed" });
+const toRes = (r: ApiRes): Reservation => ({ id: String(r.id), room: r.rooms?.[0] ?? "", guest: `Reservation #${r.id}`, checkIn: r.check_in.slice(0, 10), checkOut: r.check_out.slice(0, 10), status: r.status === "Checked-In" ? "checked_in" : "confirmed" });
 const utc = (v: string) => Date.parse(`${v}Z`);
 const deptOf = (label: string) => (DEPTS.find((d) => DEPT_LABEL[d] === label) ?? "Front Desk") as Dept;
 const toShift = (s: ApiShift): Shift => ({
@@ -126,6 +126,7 @@ export default function StaffOperationsModule({ page }: { page: PageKey }) {
   const [liveStaff, setLiveStaff] = useState<Person[]>([]);
   const [liveAudit, setLiveAudit] = useState<Audit[] | null>(null);
   const [, setTick] = useState(0);
+  const wasLive = useRef(false);
 
   // Handover notes, acknowledgments, wake-up calls and the roster come from Directus when it is reachable.
   const loadLive = useCallback(async () => {
@@ -140,7 +141,7 @@ export default function StaffOperationsModule({ page }: { page: PageKey }) {
       if (shiftF) q.set("shift", shiftF);
       const res = await fetch(`/api/hos/staff-operations/handover?${q}`, { cache: "no-store" });
       if (res.ok) {
-        const json = (await res.json()) as { source?: string; data?: { notes: ApiNote[]; carryover: ApiNote[]; previousAcks: ApiAck[]; names?: Names } };
+        const json = (await res.json()) as { source?: string; data?: { notes: ApiNote[]; carryover: ApiNote[]; previousAcks: ApiAck[]; ackHistory?: ApiAck[]; names?: Names } };
         if (json.source === "directus" && json.data) {
           const d = json.data;
           const get = (url: string) => fetch(`/api/hos/staff-operations${url}`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
@@ -155,8 +156,9 @@ export default function StaffOperationsModule({ page }: { page: PageKey }) {
           setLiveStaff(staff);
           setRosterLive(!!r);
           setLive(true);
+          wasLive.current = true;
           setStore((s) => ({
-            ...(s ?? loadLocal()), notes: [...d.notes, ...d.carryover].map((n) => toNote(n, names)), acks: d.previousAcks.map((a) => toAck(a, names)),
+            ...(s ?? loadLocal()), notes: [...d.notes, ...d.carryover].map((n) => toNote(n, names)), acks: (d.ackHistory ?? d.previousAcks).map((a) => toAck(a, names)),
             wakes: (wk?.data?.calls ?? []).map((w) => toWake(w, names)), reservations: (rs?.data?.reservations ?? []).map(toRes),
             ...(r ? { shifts: r.roster.filter((x) => x.emp_code).map(toShift) } : {}),
           }));
@@ -164,6 +166,8 @@ export default function StaffOperationsModule({ page }: { page: PageKey }) {
         }
       }
     } catch { /* fall back to sample data */ }
+    // A failed refresh must not swap real records for sample ones.
+    if (wasLive.current) return setMsg("Could not refresh from Directus. Showing the last loaded data.");
     setLivePeople([]);
     setLiveForecast([], 0);
     setRosterLive(false);
@@ -178,7 +182,9 @@ export default function StaffOperationsModule({ page }: { page: PageKey }) {
   }, []);
   useEffect(() => {
     const load = setTimeout(() => { void loadLive(); }, 0);
-    return () => clearTimeout(load);
+    // Refresh so calls and notes saved on another computer show up and can alert.
+    const poll = setInterval(() => { void loadLive(); }, 30000);
+    return () => { clearTimeout(load); clearInterval(poll); };
   }, [loadLive]);
 
   if (!store) return <p className="text-muted-foreground p-6 text-sm">Loading…</p>;
@@ -201,7 +207,8 @@ export default function StaffOperationsModule({ page }: { page: PageKey }) {
   const judged = slotList.filter((s) => s.result !== "pending");
   const outShift = prevShift(cur.date, cur.code);
   const liveAcked = DEPTS.filter((d) => acks.some((a) => a.date === outShift.date && a.shift === outShift.code && a.dept === d)).length;
-  const signOff = live ? Math.round((liveAcked / DEPTS.length) * 100) : judged.length ? Math.round((judged.filter((s) => s.result === "on_time").length / judged.length) * 100) : 100;
+  const onTimeNow = slotList.filter((s) => s.date === cur.date && s.code === cur.code && s.result === "on_time").length;
+  const signOff = live ? Math.round((onTimeNow / DEPTS.length) * 100) : judged.length ? Math.round((judged.filter((s) => s.result === "on_time").length / judged.length) * 100) : 100;
   const wakeDiff = (w: Wake) => (wakeTs(w) - ts) / MIN_MS;
   const pendingWakes = wakes.filter((w) => w.status === "scheduled" || w.status === "no_answer");
   const dueWakes = wakes.filter((w) => w.status === "scheduled" && wakeDiff(w) <= 10 && wakeDiff(w) >= -5);
@@ -215,7 +222,7 @@ export default function StaffOperationsModule({ page }: { page: PageKey }) {
   const fToday = forecast(today);
   const hkNow = hkAttendantsAM(shifts, today);
   const cards = [
-    { title: "Handover sign-off", value: `${signOff}%`, note: live ? `${DEPTS.length - liveAcked} of ${DEPTS.length} departments not acknowledged yet` : `${judged.filter((s) => s.result !== "on_time").length} late or missing. Target 100% within 30 min`, pct: signOff, pill: signOff === 100 ? "On target" : "Below SLA", Icon: ClipboardCheck, tone: signOff === 100 ? "from-emerald-500/15 text-emerald-600" : "from-rose-500/15 text-rose-600" },
+    { title: "Handover sign-off", value: `${signOff}%`, note: live ? `${DEPTS.length - liveAcked} of ${DEPTS.length} not acknowledged, ${liveAcked - onTimeNow} late. Counts sign-offs within 30 min` : `${judged.filter((s) => s.result !== "on_time").length} late or missing. Target 100% within 30 min`, pct: signOff, pill: signOff === 100 ? "On target" : "Below SLA", Icon: ClipboardCheck, tone: signOff === 100 ? "from-emerald-500/15 text-emerald-600" : "from-rose-500/15 text-rose-600" },
     { title: "Wake-up calls pending", value: pendingWakes.length, note: `${dueWakes.length} due within 10 min, ${overdueWakes.length} overdue, ${escalate.length} to escalate`, pct: pendingWakes.length ? ((overdueWakes.length + escalate.length) / pendingWakes.length) * 100 : 0, pill: overdueWakes.length + escalate.length ? "Needs action" : "On track", Icon: BellRing, tone: overdueWakes.length + escalate.length ? "from-rose-500/15 text-rose-600" : "from-orange-500/15 text-orange-600" },
     { title: "Open carryover", value: unresolved.length, note: `${backlog.length} carried over 2 or more shifts`, pct: unresolved.length ? (backlog.length / unresolved.length) * 100 : 0, pill: backlog.length ? "Backlog" : "Clear", Icon: History, tone: backlog.length ? "from-rose-500/15 text-rose-600" : "from-blue-500/15 text-blue-600" },
     { title: "On duty now", value: onDuty.length, note: `Housekeeping today: ${hkNow} attendants, par ${fToday.par}`, pct: Math.min(100, (hkNow / (fToday.par || 1)) * 100), pill: understaffed(shifts, today) ? "Understaffed" : "Staffed", Icon: Users, tone: understaffed(shifts, today) ? "from-rose-500/15 text-rose-600" : "from-emerald-500/15 text-emerald-600" },
@@ -262,7 +269,8 @@ export default function StaffOperationsModule({ page }: { page: PageKey }) {
     if (live) {
       const roomTag = tag.match(/^[a-z]?\d+[a-z]?/i)?.[0];
       if (tag && !roomTag) return setMsg("Tag a room number, like @204.");
-      void sendLive("", "POST", { department: DEPT_LABEL[dept], priority, category: cat, room_number: roomTag?.toUpperCase(), message, requires_followup: f.get("followup") === "on" })
+      const stay = reservations.find((r) => r.room && r.room.toLowerCase() === roomTag);
+      void sendLive("", "POST", { department: DEPT_LABEL[dept], priority, category: cat, room_number: roomTag?.toUpperCase(), reservation_id: stay ? Number(stay.id) : undefined, message, requires_followup: f.get("followup") === "on" })
         .then((ok) => { if (ok) { form.reset(); setCat("general"); setMsg("Note saved to Directus."); } });
       return;
     }
@@ -317,7 +325,7 @@ export default function StaffOperationsModule({ page }: { page: PageKey }) {
             <div className="flex gap-2">
               {n.status === "open" && <Button size="sm" variant="outline" onClick={() => updateNote(n, { status: "in_progress" }, "note in progress")}>Start</Button>}
               <Button size="sm" variant="outline" onClick={() => updateNote(n, { status: "resolved", resolvedBy: actor.name, resolvedAt: now() }, "note resolved")}>Resolve</Button>
-              {n.priority === "pinned" && canEdit(actor, n.dept) && <Button size="sm" variant="ghost" onClick={() => updateNote(n, { priority: "high" }, "note unpinned")}>Unpin</Button>}
+              {n.priority === "pinned" && (live || canEdit(actor, n.dept)) && <Button size="sm" variant="ghost" onClick={() => updateNote(n, { priority: "high" }, "note unpinned")}>Unpin</Button>}
             </div>
           )}
         </div>
@@ -448,6 +456,10 @@ export default function StaffOperationsModule({ page }: { page: PageKey }) {
     commit({ shifts: shifts.map((s) => (ids.has(s.id) ? { ...s, published: true } : s)) }, "roster published", `${scope.length} shifts, week of ${wk}`);
     setMsg(`${scope.length} shifts published. Staff can now see them.`);
   };
+  const setAbsent = (s: Shift, name: string) => {
+    const status = s.status === "absent" ? "scheduled" : "absent";
+    void sendApi("/roster", "PATCH", { id: s.id, status }).then((json) => { if (json) setMsg(`${name}: ${status === "absent" ? "marked absent" : "absence removed"} on ${s.date}.`); });
+  };
   const cell = (p: Person, date: string) => {
     const mine = shifts.filter((s) => s.userId === p.id && s.date === date && (rosterLive ? true : actor.role !== "staff" || s.published));
     const editable = rosterLive ? true : actor.role !== "staff" && canEdit(actor, p.dept as Dept);
@@ -468,6 +480,11 @@ export default function StaffOperationsModule({ page }: { page: PageKey }) {
           <option value="" disabled={rosterLive && !!s}>-</option>{ROSTER_CODES.map((c) => <option key={c} value={c}>{c}</option>)}
         </select>
         {s && !s.published && <span className="text-muted-foreground text-[10px]">draft</span>}
+        {rosterLive && s && s.published && isWork(s) && date <= today && (
+          <button type="button" className={`text-[10px] underline ${s.status === "absent" ? "font-semibold text-rose-600" : "text-muted-foreground"}`} onClick={() => setAbsent(s, p.name)}>
+            {s.status === "absent" ? "absent (undo)" : "mark absent"}
+          </button>
+        )}
       </div>
     );
   };
@@ -514,7 +531,7 @@ export default function StaffOperationsModule({ page }: { page: PageKey }) {
         return [shortDay(d), String(f.occ), String(f.arrivals), String(f.departures), String(shifts.filter((s) => s.date === d && counted(s)).length), String(hk), String(f.par), `${v > 0 ? "+" : ""}${v}`,
           understaffed(shifts, d) ? "Understaffed forecast" : Math.abs(v) <= 10 ? "Within ±10%" : "Outside ±10%"];
       }),
-      summary: `Week of ${wk}. ${rosterLive ? "Forecast comes from reservations (one reservation counts as one room)." : "Forecast is simulated until the availability-calendar link is built."}`,
+      summary: `Week of ${wk}. ${rosterLive ? "Forecast comes from the rooms booked per night." : "Forecast is simulated until the availability-calendar link is built."}`,
     },
     attendance: (() => {
       const workedAll = weekShifts.filter((s) => isWork(s) && counted(s));
@@ -565,7 +582,7 @@ export default function StaffOperationsModule({ page }: { page: PageKey }) {
           </Card>
         ))}
       </div>
-      <p className="text-muted-foreground text-xs">{rosterLive ? "Handover notes, acknowledgments, wake-up calls and the roster are saved in Directus. Occupancy comes from reservations (one reservation counts as one room). " : live ? "Handover notes, acknowledgments and wake-up calls are saved in Directus. The roster could not be loaded, so the roster and the numbers built from it are sample data." : "Sample mode: Directus is not reachable, changes stay in this browser."}</p>
+      <p className="text-muted-foreground text-xs">{rosterLive ? "Handover notes, acknowledgments, wake-up calls and the roster are saved in Directus. Occupancy comes from the rooms booked per night. " : live ? "Handover notes, acknowledgments and wake-up calls are saved in Directus. The roster could not be loaded, so the roster and the numbers built from it are sample data." : "Sample mode: Directus is not reachable, changes stay in this browser."}</p>
       {msg && <p role="status" className="bg-muted rounded-md px-3 py-2 text-sm">{msg}</p>}
       {dueWakes.length > 0 && page !== "wake-up" && (
         <p role="alert" className="animate-pulse rounded-md bg-orange-100 px-3 py-2 text-sm font-semibold text-orange-800">
@@ -610,7 +627,7 @@ export default function StaffOperationsModule({ page }: { page: PageKey }) {
                   {a ? <span className="text-emerald-700">Acknowledged by {a.by} at {fmt(a.at)}{a.notes && `. ${a.notes}`}</span> : (<>
                     <Badge className={late ? "bg-rose-600 text-white" : ""} variant={late ? "default" : "outline"}>{late ? "Unacknowledged, past 30 min" : "Waiting for sign-off"}</Badge>
                     <Input name="notes" className="max-w-xs" placeholder="Sign-off notes (optional)" />
-                    <Button size="sm" type="submit" disabled={!canAck(actor, d)} title={canAck(actor, d) ? "" : `Only the ${d} supervisor, HR or GM`}>Acknowledge Previous Shift Handover</Button>
+                    <Button size="sm" type="submit" disabled={!live && !canAck(actor, d)} title={live || canAck(actor, d) ? "" : `Only the ${d} supervisor, HR or GM`}>Acknowledge Previous Shift Handover</Button>
                   </>)}
                 </form>
               );
@@ -621,7 +638,7 @@ export default function StaffOperationsModule({ page }: { page: PageKey }) {
             <form key={actor.id} onSubmit={postNote} className="grid gap-3 md:grid-cols-4">
               <Input name="message" className="md:col-span-4" placeholder={`Handover note for ${cur.date} ${cur.code}…`} />
               <Input name="tag" list="room-tags" placeholder="@room or reservation (optional)" />
-              <datalist id="room-tags">{options.map((r) => <option key={r.id} value={`@${r.room} ${r.guest} (${r.id})`} />)}</datalist>
+              <datalist id="room-tags">{options.filter((r) => r.room).map((r) => <option key={r.id} value={live ? `@${r.room} (${r.guest})` : `@${r.room} ${r.guest} (${r.id})`} />)}</datalist>
               <select name="dept" className={SELECT} defaultValue={actor.dept ?? "Front Desk"} aria-label="Department">{DEPTS.map((d) => <option key={d} value={d}>{DEPT_LABEL[d]}</option>)}</select>
               <select name="priority" className={SELECT} defaultValue="normal" aria-label="Priority">{PRIORITIES.map((p) => <option key={p} value={p}>{p}</option>)}</select>
               <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="followup" />Requires follow-up</label>
@@ -652,9 +669,10 @@ export default function StaffOperationsModule({ page }: { page: PageKey }) {
         )}
         <Card className="py-4"><CardContent className="px-4">
           <form onSubmit={scheduleWake} className="grid gap-3 sm:grid-cols-4">
-            <select name="reservation" className={`${SELECT} sm:col-span-2`} aria-label="Reservation" defaultValue="">
+            <select name="reservation" className={`${SELECT} sm:col-span-2`} aria-label="Reservation" defaultValue=""
+              onChange={(e) => { const box = e.currentTarget.form?.elements.namedItem("room"); if (box instanceof HTMLInputElement) box.value = reservations.find((r) => r.id === e.target.value)?.room ?? ""; }}>
               <option value="" disabled>Reservation</option>
-              {reservations.map((r) => <option key={r.id} value={r.id}>{live ? `Reservation #${r.id}` : `Room ${r.room}, ${r.guest}, ${r.id}`} ({label(r.status)}, {r.checkIn} to {r.checkOut})</option>)}
+              {reservations.map((r) => <option key={r.id} value={r.id}>{live ? `${r.room ? `Room ${r.room}, ` : ""}Reservation #${r.id}` : `Room ${r.room}, ${r.guest}, ${r.id}`} ({label(r.status)}, {r.checkIn} to {r.checkOut})</option>)}
             </select>
             {live && <Input name="room" placeholder="Room number" aria-label="Room number" />}
             <Input name="date" type="date" defaultValue={addDays(today, 1)} aria-label="Wake-up date" />
@@ -726,7 +744,7 @@ export default function StaffOperationsModule({ page }: { page: PageKey }) {
               </form>
             </CardContent></Card>
           )}
-          <p className="text-muted-foreground text-xs">{rosterLive ? "Forecast rows come from reservations (one reservation counts as one room)." : "Forecast row is simulated until the availability-calendar link is built."} Hover a cell to see hours and zone. Edited cells become draft until published.</p>
+          <p className="text-muted-foreground text-xs">{rosterLive ? "Forecast rows come from the rooms booked per night." : "Forecast row is simulated until the availability-calendar link is built."} Hover a cell to see hours and zone. Edited cells become draft until published.</p>
         </>);
       })()}
 
@@ -757,7 +775,7 @@ export default function StaffOperationsModule({ page }: { page: PageKey }) {
           <h2 className="font-semibold">Live on-duty list (what dispatch modules will read)</h2>
           <Grid head={["Department", "On duty now", "Dispatch module"]}
             rows={DEPTS.map((d) => [DEPT_LABEL[d], dutyNow(d).map((s) => `${nameOf(s.userId)}${s.zone ? ` (${s.zone})` : ""}`).join(", ") || "Nobody on duty",
-              d === "Housekeeping" ? "Housekeeping Dispatch assignee picker" : d === "Concierge" ? "Transport Concierge driver picker" : d === "Engineering" ? "Maintenance Engineering assignee picker" : "-"])} />
+              d === "Housekeeping" ? "Housekeeping Dispatch (on-duty strip)" : d === "Concierge" ? "Transport drivers and Amenity therapists" : d === "Engineering" ? "No maintenance module yet" : "-"])} />
         </>);
       })()}
 

@@ -27,6 +27,7 @@ import type {
   GuestBillingMode,
   ResourceCategory,
 } from "./types";
+import { OnDutyStrip } from "../staff-operations/widgets";
 
 type SubView = "grid" | "catalog";
 
@@ -453,6 +454,9 @@ export default function AmenitySchedulingModule() {
 
   return (
     <div className="max-w-[1440px] w-full mx-auto px-2 sm:px-4 py-2 space-y-6">
+      {/* Staff Operations roster: spa and concierge staff on duty now */}
+      <OnDutyStrip department="Concierge / Bell" />
+
       {/* Page Title & Metadata Header */}
       <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
         <div>

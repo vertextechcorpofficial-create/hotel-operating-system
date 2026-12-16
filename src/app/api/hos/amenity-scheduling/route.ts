@@ -5,6 +5,7 @@ import {
   validateSlotReservation,
 } from "@/modules/hotel-operating-system/amenity-scheduling/lib/slot-engine";
 import { getDeptScheduleAvailability } from "@/modules/hotel-operating-system/staff-roster/lib/roster-store";
+import { withStaffOpsRoster } from "@/modules/hotel-operating-system/staff-operations/availability";
 import {
   API_BASE_URL,
   FALLBACK_AMENITY_RESERVATIONS,
@@ -196,10 +197,10 @@ export async function GET() {
       ? abResult.data.map((row, idx) => mapDirectusAmenityRow(row, today, idx))
       : store.bookings;
 
-  const rosterAvailability = await getDeptScheduleAvailability(
+  const rosterAvailability = await withStaffOpsRoster(await getDeptScheduleAvailability(
     "Spa & Concierge",
     today
-  ).catch(() => []);
+  ).catch(() => []));
 
   const syncedResources = store.resources.map((res) => {
     if (res.category !== "Therapist") return res;

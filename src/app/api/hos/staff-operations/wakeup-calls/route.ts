@@ -19,16 +19,19 @@ const patchSchema = z.object({ id: z.number().int().positive(), outcome: z.enum(
 
 interface Call { id: number; status: string; attempts: number }
 
-/** GET /api/hos/staff-operations/wakeup-calls?from=&to=&status= (default: today and the next 7 days) */
+/** GET /api/hos/staff-operations/wakeup-calls?from=&to=&status= (default: last 7 to next 7 days, plus every unfinished call) */
 export async function GET(request: Request) {
     return withStaff(async () => {
         const q = new URL(request.url).searchParams;
         const ok = (v: string | null) => /^\d{4}-\d{2}-\d{2}$/.test(v ?? '');
-        const from = ok(q.get('from')) ? (q.get('from') as string) : manilaNow().date;
-        const to = ok(q.get('to')) ? (q.get('to') as string) : addDays(from, 7);
-        const where: Record<string, unknown>[] = [{ scheduled_date: { _between: [from, to] } }];
+        const today = manilaNow().date;
+        const from = ok(q.get('from')) ? (q.get('from') as string) : addDays(today, -7);
+        const to = ok(q.get('to')) ? (q.get('to') as string) : addDays(today, 7);
+        const inRange = { scheduled_date: { _between: [from, to] } };
+        const unfinished = { _and: [{ scheduled_date: { _lt: from } }, { status: { _in: ['scheduled', 'no_answer'] } }] };
+        const where: Record<string, unknown>[] = [q.get('from') ? inRange : { _or: [inRange, unfinished] }];
         if (q.get('status')) where.push({ status: { _eq: q.get('status') } });
-        const calls = await directus<{ completed_by: number | null }[]>(`wakeup_calls_hos?${filterParam({ _and: where })}&sort=scheduled_time&limit=300`);
+        const calls = await directus<{ completed_by: number | null }[]>(`wakeup_calls_hos?${filterParam({ _and: where })}&sort=-scheduled_date,scheduled_time&limit=500`);
         return NextResponse.json({ source: 'directus', data: { calls, names: await userNames(calls.map((c) => c.completed_by)) } });
     });
 }

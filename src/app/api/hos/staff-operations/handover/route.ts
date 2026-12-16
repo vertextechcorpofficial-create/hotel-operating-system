@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
-import { currentShift, directus, fail, filterParam, nowUtc, previousShift, userNames, withStaff } from '../_lib';
+import { addDays, currentShift, directus, fail, filterParam, nowUtc, previousShift, userNames, withStaff } from '../_lib';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -36,16 +36,18 @@ export async function GET(request: Request) {
         if (q.get('pinned') === '1') where.push({ priority: { _eq: 'pinned' } });
         if (q.get('followup') === '1') where.push({ requires_followup: { _eq: true } });
 
-        const [notes, open, acks] = await Promise.all([
+        const [notes, open, acks, ackHistory] = await Promise.all([
             directus<Note[]>(`shift_handover_notes_hos?${filterParam({ _and: where })}&sort=-created_at&limit=200`),
-            // Spec 6.1: follow-up notes that are not resolved roll into every later shift.
-            directus<Note[]>(`shift_handover_notes_hos?${filterParam({ _and: [{ requires_followup: { _eq: true } }, { status: { _neq: 'resolved' } }] })}&sort=business_date&limit=500`),
+            // Spec 6.1: follow-up notes that are not resolved roll into every later shift. Pinned notes stay until unpinned or resolved.
+            directus<Note[]>(`shift_handover_notes_hos?${filterParam({ _and: [{ _or: [{ requires_followup: { _eq: true } }, { priority: { _eq: 'pinned' } }] }, { status: { _neq: 'resolved' } }] })}&sort=business_date&limit=500`),
             directus<Ack[]>(`shift_handover_acks_hos?${filterParam({ _and: [{ business_date: { _eq: prev.date } }, { shift_code: { _eq: prev.shift } }] })}&limit=50`),
+            directus<Ack[]>(`shift_handover_acks_hos?${filterParam({ business_date: { _gte: addDays(cur.date, -3) } })}&limit=100`),
         ]);
-        const carryover = open.filter((n) => n.business_date < date || (n.business_date === date && n.shift_code !== shift))
+        const shown = new Set(notes.map((n) => n.id));
+        const carryover = open.filter((n) => !shown.has(n.id))
             .filter((n) => !dept || dept === 'All' || n.department === dept);
-        const names = await userNames([...notes, ...carryover].flatMap((n) => [n.created_by, n.resolved_by]).concat(acks.map((a) => a.acknowledged_by)));
-        return NextResponse.json({ source: 'directus', data: { date, shift, previous: prev, notes, carryover, previousAcks: acks, names } });
+        const names = await userNames([...notes, ...carryover].flatMap((n) => [n.created_by, n.resolved_by]).concat([...acks, ...ackHistory].map((a) => a.acknowledged_by)));
+        return NextResponse.json({ source: 'directus', data: { date, shift, previous: prev, notes, carryover, previousAcks: acks, ackHistory, names } });
     });
 }
 

@@ -5,6 +5,7 @@ import {
   checkResourceConflicts,
 } from "@/modules/hotel-operating-system/transport-concierge/lib/dispatch-engine";
 import { getDeptScheduleAvailability } from "@/modules/hotel-operating-system/staff-roster/lib/roster-store";
+import { withStaffOpsRoster } from "@/modules/hotel-operating-system/staff-operations/availability";
 import {
   API_BASE_URL,
   FALLBACK_RESERVATIONS,
@@ -266,10 +267,10 @@ export async function GET() {
     ...liveTransportCharges.filter((p) => !seenPostingIds.has(p.postingId)),
   ];
 
-  const rosterAvailability = await getDeptScheduleAvailability(
+  const rosterAvailability = await withStaffOpsRoster(await getDeptScheduleAvailability(
     "Spa & Concierge",
     today
-  ).catch(() => []);
+  ).catch(() => []));
 
   const syncedDrivers = store.drivers.map((drv) => {
     const rosterMatch = rosterAvailability.find(

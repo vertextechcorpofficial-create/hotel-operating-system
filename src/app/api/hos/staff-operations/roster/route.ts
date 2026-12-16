@@ -73,22 +73,25 @@ export async function GET(request: Request) {
         const where: Record<string, unknown>[] = [{ shift_date: { _between: [from, to] } }];
         if (q.get('department') && q.get('department') !== 'All') where.push({ department: { _eq: q.get('department') } });
 
-        const [rows, rooms, stays, staff] = await Promise.all([
+        const [rows, rooms, stays, staff, nights] = await Promise.all([
             directus<Row[]>(`staff_roster_hos?${filterParam({ _and: where })}&sort=shift_date&limit=1000`),
             directus<{ count: { id: string } }[]>('rooms_hos?aggregate[count]=id').catch(() => []),
             directus<{ check_in: string; check_out: string }[]>(`reservations_hos?${filterParam({ _and: [{ status: { _in: ['Checked-In', 'paid'] } }, { check_in: { _lte: `${to}T23:59:59` } }, { check_out: { _gte: from } }] })}&fields=check_in,check_out&limit=3000`).catch(() => []),
             activeStaff(),
+            directus<{ night_date: string; room_id: number | null; reservation_id: { id: number } | null }[]>(`reservation_items_hos?${filterParam({ _and: [{ night_date: { _between: [from, to] } }, { reservation_id: { status: { _in: ['Checked-In', 'paid'] } } }] })}&fields=night_date,room_id,reservation_id.id&limit=-1`).catch(() => null),
         ]);
         const nowAbs = dayNumber(now.date) * 1440 + now.minutes;
         const roster = rows.map((r) => {
             const w = windowOf(r);
             return { ...r, onDuty: !!w && r.published && r.status !== 'absent' && r.status !== 'leave' && nowAbs >= w[0] && nowAbs < w[1] };
         });
-        // Overlay: one active reservation counts as one occupied room (an approximation).
+        // Overlay: rooms booked per night. If the nightly rows cannot be read, one active reservation counts as one room.
         const totalRooms = Number(rooms[0]?.count?.id ?? 0);
         const overlay = Array.from({ length: dayNumber(to) - dayNumber(from) + 1 }, (_, i) => {
             const d = addDays(from, i);
-            const occupied = stays.filter((s) => s.check_in.slice(0, 10) <= d && s.check_out.slice(0, 10) > d).length;
+            const occupied = nights
+                ? new Set(nights.filter((n) => n.night_date.slice(0, 10) === d).map((n) => n.room_id ?? `r${n.reservation_id?.id}`)).size
+                : stays.filter((s) => s.check_in.slice(0, 10) <= d && s.check_out.slice(0, 10) > d).length;
             return {
                 date: d,
                 arrivals: stays.filter((s) => s.check_in.slice(0, 10) === d).length,
