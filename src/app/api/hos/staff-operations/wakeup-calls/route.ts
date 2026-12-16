@@ -64,7 +64,9 @@ export async function PATCH(request: Request) {
         const { id, outcome } = parsed.data;
         const call = await directus<Call>(`wakeup_calls_hos/${id}`).catch(() => null);
         if (!call) return fail('Wake-up call not found.', 404);
-        if (call.status !== 'scheduled') return fail(`This call is already ${call.status}.`, 409);
+        // After two failed calls the status is no_answer, but Bell or Security can still knock, so it can still be completed or logged again.
+        if (call.status !== 'scheduled' && call.status !== 'no_answer') return fail(`This call is already ${call.status}.`, 409);
+        if (call.status === 'no_answer' && outcome === 'cancelled') return fail('Escalated calls cannot be cancelled. Log the knock result.', 409);
 
         const attempts = outcome === 'cancelled' ? call.attempts : call.attempts + 1;
         const escalate = outcome === 'no_answer' && attempts >= 2;
