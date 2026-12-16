@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
-import { addDays, dayNumber, directus, fail, filterParam, isSupervisor, manilaNow, toMinutes, withStaff } from '../_lib';
+import { addDays, dayNumber, directus, fail, filterParam, manilaNow, toMinutes, withStaff } from '../_lib';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -82,12 +82,11 @@ export async function GET(request: Request) {
         const where: Record<string, unknown>[] = [{ shift_date: { _between: [from, to] } }];
         if (q.get('department') && q.get('department') !== 'All') where.push({ department: { _eq: q.get('department') } });
 
-        const [rows, rooms, stays, staff, canEdit] = await Promise.all([
+        const [rows, rooms, stays, staff] = await Promise.all([
             directus<Row[]>(`staff_roster_hos?${filterParam({ _and: where })}&sort=shift_date&limit=1000`),
             directus<{ count: { id: string } }[]>('rooms_hos?aggregate[count]=id').catch(() => []),
             directus<{ check_in: string; check_out: string }[]>(`reservations_hos?${filterParam({ _and: [{ status: { _in: ['Checked-In', 'paid'] } }, { check_in: { _lte: `${to}T23:59:59` } }, { check_out: { _gte: from } }] })}&fields=check_in,check_out&limit=3000`).catch(() => []),
             activeStaff(),
-            isSupervisor(),
         ]);
         const nowAbs = dayNumber(now.date) * 1440 + now.minutes;
         const roster = rows.map((r) => {
@@ -106,16 +105,16 @@ export async function GET(request: Request) {
                 occupancyPct: totalRooms ? Math.round((occupied / totalRooms) * 100) : null,
             };
         });
-        return NextResponse.json({ source: 'directus', data: { from, to, roster, staff, canEdit, overlay, totalRooms } });
+        return NextResponse.json({ source: 'directus', data: { from, to, roster, staff, overlay, totalRooms } });
     });
 }
 
-/** POST: add a shift to the roster (not published yet). The staff member comes from staff_profiles_hos by emp_code. */
+/** No role checks yet: no HOS module has RBAC. Add them here when roles are defined.
+ * POST: add a shift to the roster (not published yet). The staff member comes from staff_profiles_hos by emp_code. */
 export async function POST(request: Request) {
     return withStaff(async () => {
         const parsed = postSchema.safeParse(await request.json().catch(() => null));
         if (!parsed.success) return fail('Check the shift details.', 400);
-        if (!(await isSupervisor())) return fail('Only a department head, HR or manager can edit the roster.', 403);
         const b = parsed.data;
         const person = (await activeStaff()).find((p) => p.emp_code === b.emp_code);
         if (!person) return fail('Staff member not found or not active.', 404);
@@ -147,7 +146,6 @@ export async function PATCH(request: Request) {
     return withStaff(async () => {
         const parsed = patchSchema.safeParse(await request.json().catch(() => null));
         if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? 'Invalid change.', 400);
-        if (!(await isSupervisor())) return fail('Only a department head, HR or manager can edit the roster.', 403);
         const { id, shift_code, ...rest } = parsed.data;
         const row = await directus<Row>(`staff_roster_hos/${id}`).catch(() => null);
         if (!row) return fail('Shift not found.', 404);

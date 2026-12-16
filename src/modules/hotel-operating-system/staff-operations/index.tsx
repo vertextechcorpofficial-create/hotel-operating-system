@@ -81,7 +81,7 @@ interface ApiRes { id: number; check_in: string; check_out: string; status: stri
 interface ApiShift { id: number; emp_code: string | null; department: string; shift_date: string; shift_code: RosterCode; start_time: string | null; end_time: string | null; assigned_zone_or_floor: string | null; status: Shift["status"]; published: boolean | number }
 interface ApiStaff { emp_code: string; full_name: string; role_title: string; department: string }
 interface ApiOverlay { date: string; arrivals: number; departures: number; occupancyPct: number | null }
-interface ApiRoster { roster: ApiShift[]; staff: ApiStaff[]; overlay: ApiOverlay[]; totalRooms: number; canEdit: boolean }
+interface ApiRoster { roster: ApiShift[]; staff: ApiStaff[]; overlay: ApiOverlay[]; totalRooms: number }
 const toWake = (w: ApiWake): Wake => ({
   id: w.id, reservationId: String(w.reservation_id), room: w.room_number, guest: `Reservation #${w.reservation_id}`, date: w.scheduled_date, time: w.scheduled_time.slice(0, 5),
   status: w.status, attempts: w.attempts, createdBy: "", completedBy: w.completed_by ? `User ${w.completed_by}` : undefined, completedAt: w.completed_at ? utc(w.completed_at) : undefined,
@@ -122,7 +122,6 @@ export default function StaffOperationsModule({ page }: { page: PageKey }) {
   const [live, setLive] = useState(false);
   const [rosterLive, setRosterLive] = useState(false);
   const [liveStaff, setLiveStaff] = useState<Person[]>([]);
-  const [canEditLive, setCanEditLive] = useState(true);
   const [, setTick] = useState(0);
 
   // Handover notes, acknowledgments, wake-up calls and the roster come from Directus when it is reachable.
@@ -149,7 +148,6 @@ export default function StaffOperationsModule({ page }: { page: PageKey }) {
           setLivePeople(staff);
           setLiveForecast(r?.overlay ?? [], r?.totalRooms ?? 0);
           setLiveStaff(staff);
-          setCanEditLive(r?.canEdit ?? true);
           setRosterLive(!!r);
           setLive(true);
           setStore((s) => ({
@@ -387,7 +385,6 @@ export default function StaffOperationsModule({ page }: { page: PageKey }) {
   const setCell = (p: Person, date: string, code: string) => {
     const dept = p.dept as Dept;
     if (rosterLive) {
-      if (!canEditLive) return setMsg("Only a department head, HR or manager can edit the roster.");
       if (code === "") return setMsg("To clear a day, choose OFF.");
       const existing = shifts.find((s) => s.userId === p.id && s.date === date);
       const done = (json: unknown) => { if (json) setMsg(`${p.name}: ${code} on ${date} saved as draft.`); };
@@ -414,7 +411,6 @@ export default function StaffOperationsModule({ page }: { page: PageKey }) {
     if (rosterLive) {
       const lp = liveStaff.find((x) => x.id === addUser);
       if (!lp?.dept) return setMsg("Choose a staff member.");
-      if (!canEditLive) return setMsg("Only a department head, HR or manager can edit the roster.");
       if (add.start === add.end) return setMsg("Start and end time cannot be the same.");
       const day = add.date || today;
       void sendApi("/roster", "POST", { emp_code: lp.id, department: DEPT_LABEL[lp.dept], shift_date: day, shift_code: add.code, start_time: add.start, end_time: add.end, assigned_zone_or_floor: add.zone || undefined })
@@ -433,7 +429,6 @@ export default function StaffOperationsModule({ page }: { page: PageKey }) {
   };
   const publish = async () => {
     if (rosterLive) {
-      if (!canEditLive) return setMsg("Only a department head, HR or manager can publish the roster.");
       const drafts = weekShifts.filter((s) => inDept(s.dept) && !s.published);
       if (!drafts.length) return setMsg("No draft shifts to publish this week.");
       const results = await Promise.all(drafts.map((s) => fetch("/api/hos/staff-operations/roster", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: s.id, published: true }) }).then((r) => r.ok).catch(() => false)));
@@ -448,8 +443,8 @@ export default function StaffOperationsModule({ page }: { page: PageKey }) {
     setMsg(`${scope.length} shifts published. Staff can now see them.`);
   };
   const cell = (p: Person, date: string) => {
-    const mine = shifts.filter((s) => s.userId === p.id && s.date === date && (rosterLive ? canEditLive || s.published : actor.role !== "staff" || s.published));
-    const editable = rosterLive ? canEditLive : actor.role !== "staff" && canEdit(actor, p.dept as Dept);
+    const mine = shifts.filter((s) => s.userId === p.id && s.date === date && (rosterLive ? true : actor.role !== "staff" || s.published));
+    const editable = rosterLive ? true : actor.role !== "staff" && canEdit(actor, p.dept as Dept);
     if (mine.length > 1) {
       return (
         <div className="flex flex-wrap items-center gap-1">
@@ -676,7 +671,7 @@ export default function StaffOperationsModule({ page }: { page: PageKey }) {
       </>)}
 
       {page === "roster" && (() => {
-        const manager = rosterLive ? canEditLive : actor.role !== "staff";
+        const manager = rosterLive ? true : actor.role !== "staff";
         const people = !rosterLive && actor.role === "staff" ? ROSTERED.filter((p) => p.id === actor.id) : rosterPeople.filter((p) => inDept(p.dept as Dept));
         const draft = weekShifts.filter((s) => !s.published && inDept(s.dept)).length;
         return (<>
