@@ -29,7 +29,7 @@ export type ShiftCode = 'AM' | 'PM' | 'GY';
 export const SHIFT_START_HOUR: Record<ShiftCode, number> = { AM: 6, PM: 14, GY: 22 };
 const manila = (d = new Date()) => new Date(d.getTime() + 8 * 3600000);
 const isoDate = (d: Date) => d.toISOString().slice(0, 10);
-const addDays = (date: string, n: number) => isoDate(new Date(Date.parse(`${date}T00:00:00Z`) + n * 86400000));
+export const addDays = (date: string, n: number) => isoDate(new Date(Date.parse(`${date}T00:00:00Z`) + n * 86400000));
 
 export function currentShift(now = new Date()): { date: string; shift: ShiftCode } {
     const m = manila(now), h = m.getUTCHours();
@@ -77,3 +77,11 @@ export async function withStaff(run: (userId: number) => Promise<NextResponse>) 
         return fail('Server Error', 500);
     }
 }
+
+/** Current Asia/Manila date and minutes since midnight. */
+export function manilaNow(now = new Date()) {
+    const m = new Date(now.getTime() + 8 * 3600000);
+    return { date: m.toISOString().slice(0, 10), minutes: m.getUTCHours() * 60 + m.getUTCMinutes() };
+}
+export const toMinutes = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
+export const dayNumber = (date: string) => Math.floor(Date.parse(`${date}T00:00:00Z`) / 86400000);
