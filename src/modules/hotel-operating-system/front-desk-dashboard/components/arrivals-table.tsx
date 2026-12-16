@@ -20,6 +20,8 @@ interface ArrivalItem {
     status: string;
     roomId: number | null;
     roomNumber: string | null;
+    groupId?: string | null;
+    isGroupBlock?: boolean;
 }
 
 interface ArrivalsTableProps {
@@ -314,6 +316,12 @@ export function ArrivalsTable({
                                     );
                                     const firstId = sortedItems[0].reservationId;
                                     const lastId = sortedItems[sortedItems.length - 1].reservationId;
+                                    const groupTargetId =
+                                        sortedItems.find((i) => i.groupId)?.groupId ||
+                                        `GRP-RES-${firstId}`;
+                                    const isFormalGroupBlock = sortedItems.some(
+                                        (i) => i.isGroupBlock
+                                    );
                                     const checkedInCount = sortedItems.filter(
                                         (i) => i.status === "Checked-In"
                                     ).length;
@@ -385,7 +393,7 @@ export function ArrivalsTable({
                                                             {pendingItems.length} Pending Check-In
                                                         </span>
                                                         <div className="flex flex-wrap items-center justify-end gap-1.5">
-                                                            {pendingItems.length > 0 ? (
+                                                            {pendingItems.length > 0 && !isFormalGroupBlock ? (
                                                                 <button
                                                                     type="button"
                                                                     onClick={() => onCheckIn(pendingItems[0])}
@@ -395,7 +403,7 @@ export function ArrivalsTable({
                                                                 </button>
                                                             ) : null}
                                                             <Link
-                                                                href="/hos/group-bookings"
+                                                                href={`/hos/group-bookings?group=${encodeURIComponent(groupTargetId)}`}
                                                                 className="inline-flex items-center px-2.5 py-1.5 rounded-lg border border-border bg-card hover:bg-muted text-xs font-semibold text-foreground transition"
                                                             >
                                                                 Manage Group
@@ -451,6 +459,14 @@ export function ArrivalsTable({
                                                                                     <CheckCircle2 className="w-3 h-3" />
                                                                                     Checked In
                                                                                 </span>
+                                                                            ) : item.isGroupBlock ? (
+                                                                                <Link
+                                                                                    href={`/hos/group-bookings?group=${encodeURIComponent(groupTargetId)}`}
+                                                                                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-2xs transition"
+                                                                                >
+                                                                                    <LogIn className="w-3.5 h-3.5" />
+                                                                                    <span>Check In in Group</span>
+                                                                                </Link>
                                                                             ) : (
                                                                                 <button
                                                                                     type="button"

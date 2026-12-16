@@ -70,7 +70,14 @@ export default function GroupBookingsModule() {
         throw new Error(json.error || "Failed to load group blocks.");
       }
       setData(json.data);
+      const urlGroup =
+        typeof window !== "undefined"
+          ? new URLSearchParams(window.location.search).get("group")
+          : null;
       setSelectedGroupId((prev) => {
+        if (urlGroup && json.data!.groupBlocks.some((g) => g.id === urlGroup)) {
+          return urlGroup;
+        }
         if (prev && json.data!.groupBlocks.some((g) => g.id === prev)) {
           return prev;
         }

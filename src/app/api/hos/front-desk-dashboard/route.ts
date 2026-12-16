@@ -99,7 +99,18 @@ export async function GET() {
         }
 
         // --- Build arrivals response ---
-        const arrivals = arrivalsList.map((r: { id: number; status: string; guest_id?: { first_name?: string; last_name?: string } }) => {
+        const arrivals: Array<{
+            reservationId: number;
+            guestName: string;
+            roomTypeName: string;
+            roomTypeId: number | null;
+            status: string;
+            roomId: number | null;
+            roomNumber: string | null;
+            roomHousekeepingStatusId: number | null;
+            groupId?: string | null;
+            isGroupBlock?: boolean;
+        }> = arrivalsList.map((r: { id: number; status: string; guest_id?: { first_name?: string; last_name?: string } }) => {
             const items = itemsMap[r.id] || [];
             const firstItem = items[0];
             return {
@@ -111,8 +122,94 @@ export async function GET() {
                 roomId: firstItem?.room_id?.id || null,
                 roomNumber: firstItem?.room_id?.room_number || null,
                 roomHousekeepingStatusId: firstItem?.room_id?.housekeeping_status_id || null,
+                groupId: null,
+                isGroupBlock: false,
             };
         });
+
+        // --- Merge today's confirmed group_blocks_hos entries (non-fatal) ---
+        try {
+            const groupFilter = JSON.stringify({
+                arrival_date: { _eq: today },
+                status: { _in: ['Definite / Confirmed', 'In-House'] },
+            });
+            const groupRes = await fetch(
+                `${API_BASE_URL}/items/group_blocks_hos?limit=50&filter=${encodeURIComponent(groupFilter)}`,
+                { headers, cache: 'no-store', signal: AbortSignal.timeout(4000) }
+            );
+            if (groupRes.ok) {
+                const groupJson = (await groupRes.json()) as {
+                    data?: Array<{
+                        id?: number;
+                        block_code?: string;
+                        group_name?: string;
+                        room_type_mix?: string;
+                        allotted_rooms?: number;
+                        status?: string;
+                        rooming_list?: Array<{
+                            id?: string;
+                            firstName?: string;
+                            lastName?: string;
+                            roomType?: string;
+                            roomNumber?: string;
+                            status?: string;
+                        }>;
+                    }>;
+                };
+                const existingResIds = new Set(arrivals.map((a) => a.reservationId));
+                let syntheticSeq = 900000;
+                for (const blk of groupJson.data || []) {
+                    const blockCode = blk.block_code || `GRP-${blk.id ?? syntheticSeq}`;
+                    const groupName = blk.group_name || blockCode;
+                    const rooming = Array.isArray(blk.rooming_list) ? blk.rooming_list : [];
+                    if (rooming.length > 0) {
+                        for (const entry of rooming) {
+                            const numMatch = typeof entry.id === 'string' ? entry.id.match(/\d+/) : null;
+                            const parsedId = numMatch ? Number(numMatch[0]) : ++syntheticSeq;
+                            if (existingResIds.has(parsedId)) continue;
+                            existingResIds.add(parsedId);
+                            arrivals.push({
+                                reservationId: parsedId,
+                                guestName: groupName,
+                                roomTypeName: entry.roomType || blk.room_type_mix || 'Group Room',
+                                roomTypeId: null,
+                                status: entry.status === 'Checked In' ? 'Checked-In' : 'Pending',
+                                roomId: null,
+                                roomNumber:
+                                    entry.roomNumber && entry.roomNumber !== 'Unassigned'
+                                        ? entry.roomNumber
+                                        : null,
+                                roomHousekeepingStatusId: null,
+                                groupId: blockCode,
+                                isGroupBlock: true,
+                            });
+                        }
+                    } else if ((blk.allotted_rooms || 0) > 0) {
+                        const count = Math.min(Number(blk.allotted_rooms || 0), 50);
+                        for (let idx = 0; idx < count; idx++) {
+                            const syntheticId = ++syntheticSeq;
+                            arrivals.push({
+                                reservationId: syntheticId,
+                                guestName: groupName,
+                                roomTypeName: blk.room_type_mix || 'Group Allotment',
+                                roomTypeId: null,
+                                status: blk.status === 'In-House' ? 'Checked-In' : 'Pending',
+                                roomId: null,
+                                roomNumber: null,
+                                roomHousekeepingStatusId: null,
+                                groupId: blockCode,
+                                isGroupBlock: true,
+                            });
+                        }
+                    }
+                }
+            }
+        } catch {
+            // Non-fatal: reservations_hos arrivals still load normally
+        }
+
+        const mergedPendingArrivals = arrivals.filter((a) => a.status === 'Pending').length;
+        const mergedTotalArrivals = arrivals.length;
 
         // --- Build departures response (only Checked-In for action, but include Checked-Out for count) ---
         const departures = departuresList
@@ -135,8 +232,8 @@ export async function GET() {
                 stats: {
                     totalRooms,
                     availableRooms,
-                    pendingArrivals,
-                    totalArrivals,
+                    pendingArrivals: Math.max(pendingArrivals, mergedPendingArrivals),
+                    totalArrivals: Math.max(totalArrivals, mergedTotalArrivals),
                     pendingDepartures,
                     totalDepartures,
                     completedCheckouts,
