@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import {
   AlertCircle,
   AlertOctagon,
@@ -61,7 +62,35 @@ const QUEUE_STATUS_FILTERS: ("All" | ServiceOrderStatus)[] = [
   "Voided",
 ];
 
-export default function PosServicesModule() {
+const SECTION_META: Record<
+  "pos" | "queue" | "catalog",
+  { title: string; subtitle: string }
+> = {
+  pos: {
+    title: "Fast Post — Room Service & POS",
+    subtitle:
+      "Order meals, mini-bar items, spa treatments, and transfers with room-folio posting and cash drawer settlement.",
+  },
+  queue: {
+    title: "POS Fulfillment Queue",
+    subtitle:
+      "Track active room-service tickets from preparation through delivery, cancellations, and folio voids.",
+  },
+  catalog: {
+    title: "POS Service Catalog",
+    subtitle:
+      "Manage menu items, SKUs, categories, pricing, and availability for room service and guest amenities.",
+  },
+};
+
+export default function PosServicesModule({
+  initialTab = "pos",
+  standalone = false,
+}: {
+  initialTab?: "pos" | "queue" | "catalog";
+  standalone?: boolean;
+} = {}) {
+  const router = useRouter();
   const [data, setData] = useState<PosServicesPayload | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -69,7 +98,7 @@ export default function PosServicesModule() {
 
   const [activeRole, setActiveRole] = useState<PosRole>("Manager / Supervisor");
   const [activeTab, setActiveTab] = useState<"pos" | "queue" | "catalog">(
-    "pos"
+    initialTab
   );
 
   // Fast POS state
@@ -273,6 +302,20 @@ export default function PosServicesModule() {
     );
   };
 
+  const visibleCategories = useMemo(() => {
+    const items = data?.catalog ?? [];
+    const counts = new Map<string, number>();
+    for (const item of items) {
+      counts.set(item.category, (counts.get(item.category) ?? 0) + 1);
+    }
+    return POS_CATEGORIES.filter(
+      (cat) => cat === "All" || (counts.get(cat) ?? 0) > 0
+    ).map((cat) => ({
+      category: cat,
+      count: cat === "All" ? items.length : (counts.get(cat) ?? 0),
+    }));
+  }, [data]);
+
   const filteredCatalog = useMemo(() => {
     if (!data) return [];
     const q = posSearch.toLowerCase().trim();
@@ -345,13 +388,15 @@ export default function PosServicesModule() {
               <ShoppingBag className="w-4 h-4" />
             </span>
             <h1 className="text-2xl font-extrabold tracking-tight text-foreground">
-              Room Service, POS &amp; Amenities Ordering
+              {standalone
+                ? SECTION_META[initialTab].title
+                : "Room Service, POS & Amenities Ordering"}
             </h1>
           </div>
           <p className="text-xs sm:text-sm text-muted-foreground mt-1">
-            Order meals, mini-bar items, spa treatments, and transfers with
-            room-folio posting, cash drawer settlement, and fulfillment
-            tracking.
+            {standalone
+              ? SECTION_META[initialTab].subtitle
+              : "Order meals, mini-bar items, spa treatments, and transfers with room-folio posting, cash drawer settlement, and fulfillment tracking."}
           </p>
         </div>
 
@@ -436,76 +481,86 @@ export default function PosServicesModule() {
           shiftEntries={data.shiftEntries}
           catalog={data.catalog}
           shiftState={data.shiftState}
-          onSelectQueueTab={() => setActiveTab("queue")}
+          onSelectQueueTab={() =>
+            standalone
+              ? router.push("/hos/pos-fulfillment-queue")
+              : setActiveTab("queue")
+          }
           onOpenFolios={() => setFoliosOpen(true)}
           onOpenShift={() => setShiftOpen(true)}
-          onSelectCatalogTab={() => setActiveTab("catalog")}
+          onSelectCatalogTab={() =>
+            standalone
+              ? router.push("/hos/pos-service-catalog")
+              : setActiveTab("catalog")
+          }
         />
       ) : null}
 
       {/* Main Three-Tab Workspace */}
       <section className="bg-card text-card-foreground border border-border rounded-xl shadow-2xs overflow-hidden no-print">
-        <div className="px-5 pt-3 border-b border-border flex flex-wrap items-center justify-between gap-4">
-          <nav
-            className="flex space-x-6 overflow-x-auto"
-            aria-label="POS Workspace Tabs"
-          >
-            <button
-              type="button"
-              onClick={() => setActiveTab("pos")}
-              className={`pb-3 border-b-2 text-xs flex items-center gap-2 whitespace-nowrap shrink-0 transition ${
-                activeTab === "pos"
-                  ? "border-[#1a68ff] font-semibold text-[#1a68ff] dark:text-blue-400"
-                  : "border-transparent font-medium text-muted-foreground hover:text-foreground"
-              }`}
+        {!standalone ? (
+          <div className="px-5 pt-3 border-b border-border flex flex-wrap items-center justify-between gap-4">
+            <nav
+              className="flex space-x-6 overflow-x-auto"
+              aria-label="POS Workspace Tabs"
             >
-              <ShoppingBag className="w-3.5 h-3.5" />
-              <span>Fast POS</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab("queue")}
-              className={`pb-3 border-b-2 text-xs flex items-center gap-2 whitespace-nowrap shrink-0 transition ${
-                activeTab === "queue"
-                  ? "border-[#1a68ff] font-semibold text-[#1a68ff] dark:text-blue-400"
-                  : "border-transparent font-medium text-muted-foreground hover:text-foreground"
-              }`}
-            >
-              <ClipboardList className="w-3.5 h-3.5" />
-              <span>Fulfillment Queue</span>
-              <span className="bg-blue-50 dark:bg-blue-950/60 text-[#1a68ff] dark:text-blue-300 text-[11px] px-2 py-0.5 rounded-full font-semibold tabular-nums whitespace-nowrap shrink-0">
-                {data?.orders.filter((o) =>
-                  ["Ordered", "Preparing", "Out for Delivery"].includes(
-                    o.status
-                  )
-                ).length ?? 0}
-              </span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab("catalog")}
-              className={`pb-3 border-b-2 text-xs flex items-center gap-2 whitespace-nowrap shrink-0 transition ${
-                activeTab === "catalog"
-                  ? "border-[#1a68ff] font-semibold text-[#1a68ff] dark:text-blue-400"
-                  : "border-transparent font-medium text-muted-foreground hover:text-foreground"
-              }`}
-            >
-              <BookOpen className="w-3.5 h-3.5" />
-              <span>Service Catalog</span>
-            </button>
-          </nav>
+              <button
+                type="button"
+                onClick={() => setActiveTab("pos")}
+                className={`pb-3 border-b-2 text-xs flex items-center gap-2 whitespace-nowrap shrink-0 transition ${
+                  activeTab === "pos"
+                    ? "border-[#1a68ff] font-semibold text-[#1a68ff] dark:text-blue-400"
+                    : "border-transparent font-medium text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                <ShoppingBag className="w-3.5 h-3.5" />
+                <span>Fast POS</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab("queue")}
+                className={`pb-3 border-b-2 text-xs flex items-center gap-2 whitespace-nowrap shrink-0 transition ${
+                  activeTab === "queue"
+                    ? "border-[#1a68ff] font-semibold text-[#1a68ff] dark:text-blue-400"
+                    : "border-transparent font-medium text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                <ClipboardList className="w-3.5 h-3.5" />
+                <span>Fulfillment Queue</span>
+                <span className="bg-blue-50 dark:bg-blue-950/60 text-[#1a68ff] dark:text-blue-300 text-[11px] px-2 py-0.5 rounded-full font-semibold tabular-nums whitespace-nowrap shrink-0">
+                  {data?.orders.filter((o) =>
+                    ["Ordered", "Preparing", "Out for Delivery"].includes(
+                      o.status
+                    )
+                  ).length ?? 0}
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab("catalog")}
+                className={`pb-3 border-b-2 text-xs flex items-center gap-2 whitespace-nowrap shrink-0 transition ${
+                  activeTab === "catalog"
+                    ? "border-[#1a68ff] font-semibold text-[#1a68ff] dark:text-blue-400"
+                    : "border-transparent font-medium text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                <BookOpen className="w-3.5 h-3.5" />
+                <span>Service Catalog</span>
+              </button>
+            </nav>
 
-          <div className="pb-2.5 text-[11px] text-muted-foreground hidden md:flex items-center gap-2">
-            <span>
-              Business Date:{" "}
-              <strong className="text-foreground">
-                {data?.businessDate || "2026-12-01"}
-              </strong>
-            </span>
-            <span>•</span>
-            <span>10% Service Charge Applied</span>
+            <div className="pb-2.5 text-[11px] text-muted-foreground hidden md:flex items-center gap-2">
+              <span>
+                Business Date:{" "}
+                <strong className="text-foreground">
+                  {data?.businessDate || "2026-12-01"}
+                </strong>
+              </span>
+              <span>•</span>
+              <span>10% Service Charge Applied</span>
+            </div>
           </div>
-        </div>
+        ) : null}
 
         {loading && !data ? (
           <div className="p-12 text-center space-y-3">
@@ -530,21 +585,21 @@ export default function PosServicesModule() {
                       className="w-full pl-9 pr-3 py-2 text-xs bg-background border border-border rounded-lg text-foreground focus:outline-none focus:border-[#1a68ff]"
                     />
                   </div>
-                  <div className="flex flex-wrap gap-1.5">
-                    {POS_CATEGORIES.map((cat) => {
+                  <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+                    {visibleCategories.map(({ category: cat, count }) => {
                       const isAct = cat === activeCategory;
                       return (
                         <button
                           key={cat}
                           type="button"
                           onClick={() => setActiveCategory(cat)}
-                          className={`px-2.5 py-1 rounded-full text-[11px] font-medium border whitespace-nowrap transition ${
+                          className={`px-2.5 py-1 rounded-full text-[11px] font-medium border whitespace-nowrap shrink-0 transition cursor-pointer ${
                             isAct
                               ? "bg-[#1a68ff] text-white border-[#1a68ff]"
                               : "bg-card text-muted-foreground border-border hover:bg-muted hover:text-foreground"
                           }`}
                         >
-                          {cat}
+                          {cat} ({count})
                         </button>
                       );
                     })}
@@ -568,7 +623,7 @@ export default function PosServicesModule() {
                     </button>
                   </div>
                 ) : (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-stretch">
                     {filteredCatalog.map((item) => {
                       const isOos = item.tracked && item.stock === 0;
                       const isDisabled = !item.active || isOos;
@@ -578,7 +633,7 @@ export default function PosServicesModule() {
                       return (
                         <div
                           key={item.sku}
-                          className={`border rounded-xl p-3.5 flex flex-col justify-between gap-3 transition ${
+                          className={`h-full border rounded-xl p-3.5 flex flex-col justify-between gap-3 transition ${
                             isDisabled
                               ? "bg-muted/40 border-border opacity-60"
                               : "bg-card border-border hover:border-[#1a68ff] hover:shadow-xs"

@@ -9,79 +9,14 @@ import {
 import { Separator } from "@/components/ui/separator";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import { NavUser } from "@/components/shared/app-sidebar/nav-user";
-import { cookies } from "next/headers";
-
 import PosServicesModule from "@/modules/hotel-operating-system/pos-services";
+import { getPosHeaderUser } from "@/modules/hotel-operating-system/pos-services/lib/page-helper";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const COOKIE_NAME = "vos_access_token";
-
-function decodeJwtPayload(token: string): Record<string, unknown> | null {
-  try {
-    const parts = token.split(".");
-    if (parts.length < 2) return null;
-
-    const p = parts[1];
-    const b64 = p.replace(/-/g, "+").replace(/_/g, "/");
-    const padded = b64 + "=".repeat((4 - (b64.length % 4)) % 4);
-
-    const json = Buffer.from(padded, "base64").toString("utf8");
-    return JSON.parse(json);
-  } catch {
-    return null;
-  }
-}
-
-function pickString(
-  obj: Record<string, unknown> | null | undefined,
-  keys: string[]
-): string {
-  for (const k of keys) {
-    const v = obj ? obj[k] : undefined;
-    if (typeof v === "string" && v.trim()) return v.trim();
-  }
-  return "";
-}
-
-function buildHeaderUserFromToken(token: string | null | undefined) {
-  const payload = token ? decodeJwtPayload(token) : null;
-
-  const first = pickString(payload, [
-    "Firstname",
-    "FirstName",
-    "firstName",
-    "firstname",
-    "first_name",
-  ]);
-  const last = pickString(payload, [
-    "Lastname",
-    "LastName",
-    "lastName",
-    "lastname",
-    "last_name",
-  ]);
-  const email = pickString(payload, ["email", "Email"]) || "user@example.com";
-
-  const fullName =
-    [first, last].filter(Boolean).join(" ") ||
-    pickString(payload, ["name", "username", "sub"]) ||
-    "User";
-
-  const avatar = pickString(payload, ["avatar", "avatarUrl", "image"]) || "";
-
-  return {
-    name: fullName,
-    email,
-    avatar,
-  };
-}
-
 export default async function PosServicesPage() {
-  const cookieStore = await cookies();
-  const token = cookieStore.get(COOKIE_NAME)?.value;
-  const headerUser = buildHeaderUserFromToken(token);
+  const headerUser = await getPosHeaderUser();
 
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
@@ -103,7 +38,7 @@ export default async function PosServicesPage() {
                 <BreadcrumbSeparator className="hidden md:block shrink-0" />
                 <BreadcrumbItem className="min-w-0 overflow-hidden">
                   <BreadcrumbPage className="truncate max-w-[56vw] sm:max-w-[60vw] md:max-w-none">
-                    Room Service, POS &amp; Amenities Ordering
+                    Fast Post
                   </BreadcrumbPage>
                 </BreadcrumbItem>
               </BreadcrumbList>
@@ -117,7 +52,7 @@ export default async function PosServicesPage() {
       </header>
 
       <main className="min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden p-2 sm:p-4">
-        <PosServicesModule />
+        <PosServicesModule initialTab="pos" standalone />
       </main>
     </div>
   );
