@@ -8,8 +8,10 @@ import {
   validateCsvRoomingRows,
 } from "@/modules/hotel-operating-system/group-bookings/lib/group-engine";
 import {
+  API_BASE_URL,
   findDirectusGroupBlockByCode,
   getAuthActor,
+  getDirectusHeaders,
   getGroupStore,
   getManilaBusinessDate,
   getManilaTimestamp,
@@ -111,20 +113,6 @@ export async function PATCH(
   const store = getGroupStore();
   const liveMatch = await findDirectusGroupBlockByCode(id, getManilaBusinessDate());
   const group = liveMatch?.groupBlock ?? store.groupBlocks.find((g) => g.id === id);
-  if (!group) {
-    return NextResponse.json({ error: "Group block not found." }, { status: 404 });
-  }
-
-  async function respondWithSync(resBody: Record<string, unknown>) {
-    if (liveMatch && group) {
-      const synced = await syncDirectusGroupBlock(liveMatch.rowId, group);
-      if (!synced.ok) {
-        return NextResponse.json({ error: synced.error }, { status: 502 });
-      }
-    }
-    return NextResponse.json(resBody);
-  }
-
   let body: unknown;
   try {
     body = await request.json();
@@ -143,6 +131,210 @@ export async function PATCH(
   const payload = parsed.data;
   const role = payload.role as GroupRole;
   const nowTs = getManilaTimestamp();
+
+  if (!group && id.startsWith("GRP-RES-") && API_BASE_URL) {
+    const leadIdMatch = id.match(/^GRP-RES-(\d+)$/);
+    const leadId = leadIdMatch ? Number(leadIdMatch[1]) : 0;
+    if (leadId > 0) {
+      const base = API_BASE_URL.replace(/\/$/, "");
+      const headers = getDirectusHeaders();
+      const leadRes = await fetch(
+        `${base}/items/reservations_hos/${leadId}?fields=id,guest_id,check_in,check_out,status`,
+        { headers, cache: "no-store" }
+      );
+      if (leadRes.ok) {
+        const leadJson = (await leadRes.json()) as {
+          data?: {
+            id: number;
+            guest_id?: number;
+            check_in?: string;
+            check_out?: string;
+            status?: string;
+          };
+        };
+        const lead = leadJson.data;
+        if (lead && lead.guest_id) {
+          const clusterFilter = JSON.stringify({
+            _and: [
+              { guest_id: { _eq: lead.guest_id } },
+              { check_in: { _eq: lead.check_in } },
+              { check_out: { _eq: lead.check_out } },
+              { status: { _in: ["Pending", "Checked-In"] } },
+            ],
+          });
+          const clusterRes = await fetch(
+            `${base}/items/reservations_hos?limit=100&fields=id,status&filter=${encodeURIComponent(
+              clusterFilter
+            )}`,
+            { headers, cache: "no-store" }
+          );
+          const clusterRows = clusterRes.ok
+            ? ((await clusterRes.json()) as { data?: Array<{ id: number; status: string }> })
+                .data || []
+            : [];
+          const clusterIds = clusterRows.map((r) => r.id);
+
+          if (clusterIds.length > 0) {
+            if (payload.action === "transition" && payload.targetState === "Cancelled") {
+              if (!canRoleTransitionPreArrival(role)) {
+                return NextResponse.json(
+                  { error: "Only Managers can cancel group allotments." },
+                  { status: 403 }
+                );
+              }
+              const itemsRes = await fetch(
+                `${base}/items/reservation_items_hos?limit=-1&fields=room_id&filter=${encodeURIComponent(
+                  JSON.stringify({ reservation_id: { _in: clusterIds } })
+                )}`,
+                { headers, cache: "no-store" }
+              );
+              const assignedRoomIds = new Set<number>();
+              if (itemsRes.ok) {
+                const itemsJson = (await itemsRes.json()) as {
+                  data?: Array<{ room_id?: number | null }>;
+                };
+                for (const it of itemsJson.data || []) {
+                  if (it.room_id) assignedRoomIds.add(it.room_id);
+                }
+              }
+              await Promise.all([
+                ...clusterIds.map((rid) =>
+                  fetch(`${base}/items/reservations_hos/${rid}`, {
+                    method: "PATCH",
+                    headers,
+                    body: JSON.stringify({ status: "Cancelled" }),
+                  })
+                ),
+                ...Array.from(assignedRoomIds).map((roomId) =>
+                  fetch(`${base}/items/rooms_hos/${roomId}`, {
+                    method: "PATCH",
+                    headers,
+                    body: JSON.stringify({ operational_status_id: 1 }),
+                  })
+                ),
+              ]);
+              return NextResponse.json({
+                success: true,
+                data: { id, status: "Cancelled" },
+              });
+            }
+
+            if (payload.action === "transition" && payload.targetState === "Checked Out") {
+              const checkedInIds = clusterRows
+                .filter((r) => r.status === "Checked-In")
+                .map((r) => r.id);
+              const itemsRes = await fetch(
+                `${base}/items/reservation_items_hos?limit=-1&fields=room_id&filter=${encodeURIComponent(
+                  JSON.stringify({ reservation_id: { _in: checkedInIds } })
+                )}`,
+                { headers, cache: "no-store" }
+              );
+              const assignedRoomIds = new Set<number>();
+              if (itemsRes.ok) {
+                const itemsJson = (await itemsRes.json()) as {
+                  data?: Array<{ room_id?: number | null }>;
+                };
+                for (const it of itemsJson.data || []) {
+                  if (it.room_id) assignedRoomIds.add(it.room_id);
+                }
+              }
+              await Promise.all([
+                ...checkedInIds.map((rid) =>
+                  fetch(`${base}/items/reservations_hos/${rid}`, {
+                    method: "PATCH",
+                    headers,
+                    body: JSON.stringify({ status: "Checked-Out" }),
+                  })
+                ),
+                ...Array.from(assignedRoomIds).map((roomId) =>
+                  fetch(`${base}/items/rooms_hos/${roomId}`, {
+                    method: "PATCH",
+                    headers,
+                    body: JSON.stringify({
+                      operational_status_id: 1,
+                      housekeeping_status_id: 2,
+                    }),
+                  })
+                ),
+              ]);
+              return NextResponse.json({
+                success: true,
+                data: { id, status: "Checked Out" },
+              });
+            }
+
+            if (payload.action === "remove_guest") {
+              const resNumMatch = payload.resId.match(/\d+/);
+              const targetResId = resNumMatch ? Number(resNumMatch[0]) : 0;
+              const targetRow = clusterRows.find((r) => r.id === targetResId);
+              if (!targetRow) {
+                return NextResponse.json(
+                  { error: "Reservation not found in group." },
+                  { status: 404 }
+                );
+              }
+              const nextStatus =
+                targetRow.status === "Checked-In" ? "Checked-Out" : "Cancelled";
+              const itemsRes = await fetch(
+                `${base}/items/reservation_items_hos?limit=10&fields=room_id&filter=${encodeURIComponent(
+                  JSON.stringify({ reservation_id: { _eq: targetResId } })
+                )}`,
+                { headers, cache: "no-store" }
+              );
+              const itemsJson = itemsRes.ok
+                ? ((await itemsRes.json()) as { data?: Array<{ room_id?: number | null }> })
+                : { data: [] };
+              const roomIds = Array.from(
+                new Set(
+                  (itemsJson.data || [])
+                    .map((i) => i.room_id)
+                    .filter((x): x is number => Boolean(x))
+                )
+              );
+              await Promise.all([
+                fetch(`${base}/items/reservations_hos/${targetResId}`, {
+                  method: "PATCH",
+                  headers,
+                  body: JSON.stringify({ status: nextStatus }),
+                }),
+                ...roomIds.map((roomId) =>
+                  fetch(`${base}/items/rooms_hos/${roomId}`, {
+                    method: "PATCH",
+                    headers,
+                    body: JSON.stringify({
+                      operational_status_id: 1,
+                      ...(nextStatus === "Checked-Out"
+                        ? { housekeeping_status_id: 2 }
+                        : {}),
+                    }),
+                  })
+                ),
+              ]);
+              return NextResponse.json({
+                success: true,
+                data: { id, removedResId: payload.resId },
+              });
+            }
+          }
+        }
+      }
+    }
+  }
+
+  if (!group) {
+    return NextResponse.json({ error: "Group block not found." }, { status: 404 });
+  }
+
+  async function respondWithSync(resBody: Record<string, unknown>) {
+    if (liveMatch && group) {
+      const synced = await syncDirectusGroupBlock(liveMatch.rowId, group);
+      if (!synced.ok) {
+        return NextResponse.json({ error: synced.error }, { status: 502 });
+      }
+    }
+    return NextResponse.json(resBody);
+  }
+
   const isClosedBlock =
     group.status === "Cancelled" || group.status === "Checked Out";
 
