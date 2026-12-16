@@ -93,22 +93,21 @@ export const absMinutes = (date: string, minutes: number) => dayNumber(date) * 1
 export const utcMs = (v: string | null | undefined) => (v ? Date.parse(/[zZ]|[+-]\d{2}:?\d{2}$/.test(v) ? v : `${v}Z`) : null);
 
 /**
- * Names for user ids (created_by, resolved_by and so on). Reads /users in Directus. If the token cannot read users,
- * the names stay empty and the pages fall back to "User 370".
+ * Names for user ids (created_by, resolved_by and so on). The ids are the app's own `user` collection (the login token
+ * `sub`), not Directus system users. Only the display name leaves the server. If a user cannot be read, the pages fall
+ * back to "User 370".
  */
 export async function userNames(ids: (number | null | undefined)[]): Promise<Record<number, string>> {
     const list = [...new Set(ids.filter((n): n is number => typeof n === 'number' && n > 0))];
-    if (!list.length || !API_BASE_URL) return {};
-    try {
-        const token = process.env.DIRECTUS_STATIC_TOKEN;
-        const res = await fetch(`${API_BASE_URL}/users?filter=${encodeURIComponent(JSON.stringify({ id: { _in: list } }))}&fields=id,first_name,last_name,email&limit=${list.length}`, {
-            cache: 'no-store',
-            headers: token ? { Authorization: `Bearer ${token}` } : {},
-        });
-        if (!res.ok) return {};
-        const rows = ((await res.json()) as { data?: { id: number | string; first_name: string | null; last_name: string | null; email: string | null }[] }).data ?? [];
-        return Object.fromEntries(rows.map((u) => [Number(u.id), [u.first_name, u.last_name].filter(Boolean).join(' ').trim() || u.email || `User ${u.id}`]));
-    } catch {
-        return {};
-    }
+    const found = await Promise.all(list.map(async (id) => {
+        try {
+            const u = await directus<Record<string, unknown>>(`user/${id}`);
+            const text = (key: string) => (typeof u[key] === 'string' ? (u[key] as string).trim() : '');
+            const name = [text('user_fname'), text('user_lname')].filter(Boolean).join(' ') || text('user_email');
+            return name ? ([id, name] as const) : null;
+        } catch {
+            return null;
+        }
+    }));
+    return Object.fromEntries(found.filter((e) => e !== null));
 }
