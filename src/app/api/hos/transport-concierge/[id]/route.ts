@@ -49,7 +49,15 @@ const patchSchema = z.discriminatedUnion("action", [
     role: z.enum(["Concierge", "Driver", "Billing", "Admin"]),
     reservationId: z.string().min(1),
     numericReservationId: z.number().int().nullable().optional(),
-    guestName: z.string().min(1).max(160),
+    guestName: z
+      .string()
+      .trim()
+      .min(2, "Guest name must be at least 2 characters.")
+      .max(80, "Guest name cannot exceed 80 characters.")
+      .refine(
+        (v) => /[A-Za-z]{2,}/.test(v) && !/\d/.test(v) && !/(.)\1{5,}/.test(v),
+        "Guest name must contain valid letters without numbers or repeated spam characters."
+      ),
     room: z.string().max(120),
     folioId: z.string().nullable().optional(),
     serviceType: z.enum([
@@ -58,7 +66,17 @@ const patchSchema = z.discriminatedUnion("action", [
       "Chauffeur Charter",
       "Local Tour",
     ]),
-    flightNo: z.string().max(40),
+    flightNo: z
+      .string()
+      .trim()
+      .max(12, "Flight number cannot exceed 12 characters.")
+      .refine(
+        (v) =>
+          v === "" ||
+          v.toUpperCase() === "N/A" ||
+          /^[A-Za-z0-9]{2,3}\s?-?\d{1,4}$/.test(v),
+        "Flight number must be in airline format (e.g. PR 103)."
+      ),
     flightStatus: z.enum([
       "On Time",
       "Delayed (+45m)",
@@ -69,13 +87,29 @@ const patchSchema = z.discriminatedUnion("action", [
     date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
     pickupTime: z.string().regex(/^\d{2}:\d{2}$/),
     durationMins: z.coerce.number().int().min(15).max(720),
-    pax: z.coerce.number().int().min(1).max(50),
-    pickupLocation: z.string().min(1).max(200),
-    dropoffLocation: z.string().min(1).max(200),
+    pax: z.coerce.number().int().min(1).max(15),
+    pickupLocation: z
+      .string()
+      .trim()
+      .min(3, "Pickup location must be at least 3 characters.")
+      .max(200)
+      .refine(
+        (v) => /[A-Za-z]{2,}/.test(v) && !/(.)\1{5,}/.test(v),
+        "Pickup location must contain meaningful text without repeated spam characters."
+      ),
+    dropoffLocation: z
+      .string()
+      .trim()
+      .min(3, "Drop-off location must be at least 3 characters.")
+      .max(200)
+      .refine(
+        (v) => /[A-Za-z]{2,}/.test(v) && !/(.)\1{5,}/.test(v),
+        "Drop-off location must contain meaningful text without repeated spam characters."
+      ),
     vehicleId: z.string().default(""),
     driverId: z.string().default(""),
     rate: z.coerce.number().min(0).max(500000),
-    editReason: z.string().min(1).max(300),
+    editReason: z.string().trim().min(1).max(300),
   }),
   z.object({
     action: z.literal("transition"),

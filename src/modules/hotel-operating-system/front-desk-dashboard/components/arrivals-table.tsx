@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { ArrowDownToLine, CheckCircle2, LogIn, Plus, RefreshCw } from "lucide-react";
 
 interface ArrivalItem {
@@ -83,13 +84,12 @@ export function ArrivalsTable({
 
                 <div className="flex items-center gap-2">
                     {onAddArrival ? (
-                        <button
-                            type="button"
-                            onClick={onAddArrival}
+                        <Link
+                            href="/hos/room-booking"
                             className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-foreground hover:bg-muted transition cursor-pointer"
                         >
                             <Plus className="w-3.5 h-3.5" /> Add Arrival
-                        </button>
+                        </Link>
                     ) : null}
                     {onRefresh ? (
                         <button

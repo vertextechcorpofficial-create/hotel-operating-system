@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { format, addDays } from "date-fns";
 import {
     ArrowLeftRight,
@@ -38,6 +39,7 @@ interface InspectedReservation {
 }
 
 export function TimelineGrid({ data, startDate, numDays, scrollResetTick = 0 }: TimelineGridProps) {
+    const router = useRouter();
     const scrollContainerRef = useRef<HTMLDivElement | null>(null);
     const dragStateRef = useRef<{ isDragging: boolean; startX: number; scrollLeft: number }>({
         isDragging: false,
@@ -729,13 +731,20 @@ export function TimelineGrid({ data, startDate, numDays, scrollResetTick = 0 }: 
                                 Close
                             </button>
                             {inspectedRes.roomId ? (
-                                <Link
-                                    href={`/hos/room-management?room=${inspectedRes.roomId}`}
-                                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-xs transition"
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        const targetRoomId = inspectedRes.roomId;
+                                        setInspectedRes(null);
+                                        if (targetRoomId) {
+                                            router.push(`/hos/room-management?room=${targetRoomId}`);
+                                        }
+                                    }}
+                                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-xs transition cursor-pointer"
                                 >
                                     <span>Open in Room Management</span>
                                     <ExternalLink className="w-3.5 h-3.5" />
-                                </Link>
+                                </button>
                             ) : null}
                         </div>
                     </div>

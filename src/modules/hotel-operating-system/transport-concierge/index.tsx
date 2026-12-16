@@ -28,6 +28,7 @@ import {
   canActorManageBookings,
   canActorPerformTransition,
 } from "./lib/dispatch-engine";
+import { broadcastHosSync, useHosAutoSync } from "./lib/use-auto-sync";
 import type {
   BookingStatus,
   TransportBooking,
@@ -77,47 +78,70 @@ export default function TransportConciergeModule({
   );
   const [mutatingId, setMutatingId] = useState<string | null>(null);
 
-  const fetchDispatchData = useCallback(async (showRefreshToast = false) => {
-    setLoading(true);
-    setError(null);
-    try {
-      const res = await fetch("/api/hos/transport-concierge", {
-        cache: "no-store",
-      });
-      const json = (await res.json()) as {
-        success?: boolean;
-        data?: TransportDispatchPayload;
-        error?: string;
-      };
-      if (!res.ok || !json.success || !json.data) {
-        throw new Error(json.error || "Failed to load transport dispatch data.");
+  const fetchDispatchData = useCallback(
+    async (showRefreshToast = false, silent = false) => {
+      if (!silent) {
+        setLoading(true);
+        setError(null);
       }
-
-      setData(json.data);
-      setFilterDate((prev) => prev || json.data!.meta.businessDate);
-      setSelectedBookingId((prev) => {
-        if (prev && json.data!.bookings.some((b) => b.id === prev)) {
-          return prev;
+      try {
+        const res = await fetch("/api/hos/transport-concierge", {
+          cache: "no-store",
+        });
+        const json = (await res.json()) as {
+          success?: boolean;
+          data?: TransportDispatchPayload;
+          error?: string;
+        };
+        if (!res.ok || !json.success || !json.data) {
+          throw new Error(
+            json.error || "Failed to load transport dispatch data."
+          );
         }
-        return json.data!.bookings[1]?.id || json.data!.bookings[0]?.id || null;
-      });
-      if (showRefreshToast) {
-        toast.info("Dispatch ledger refreshed.");
+
+        setData(json.data);
+        setFilterDate((prev) => prev || json.data!.meta.businessDate);
+        setSelectedBookingId((prev) => {
+          if (prev && json.data!.bookings.some((b) => b.id === prev)) {
+            return prev;
+          }
+          return json.data!.bookings[1]?.id || json.data!.bookings[0]?.id || null;
+        });
+        if (showRefreshToast) {
+          toast.info("Dispatch ledger refreshed.");
+        }
+      } catch (err) {
+        if (!silent) {
+          const msg =
+            err instanceof Error
+              ? err.message
+              : "Failed to load transport dispatch data.";
+          setError(msg);
+        }
+      } finally {
+        if (!silent) {
+          setLoading(false);
+        }
       }
-    } catch (err) {
-      const msg =
-        err instanceof Error
-          ? err.message
-          : "Failed to load transport dispatch data.";
-      setError(msg);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+    },
+    []
+  );
 
   useEffect(() => {
     void fetchDispatchData(false);
   }, [fetchDispatchData]);
+
+  useHosAutoSync(
+    ["transport"],
+    () => fetchDispatchData(false, true),
+    {
+      paused:
+        bookingModalOpen ||
+        cancelTarget !== null ||
+        manifestOpen ||
+        fleetOpen,
+    }
+  );
 
   useEffect(() => {
     const onRoleChange = (e: Event) => {
@@ -183,7 +207,8 @@ export default function TransportConciergeModule({
           ? `Booking ${json.data.id} updated & audit logged.`
           : `Created ${json.data.id} (${json.data.status}).`
       );
-      await fetchDispatchData(false);
+      broadcastHosSync("transport");
+      await fetchDispatchData(false, true);
       return null;
     } catch (err) {
       return err instanceof Error ? err.message : "Network error saving booking.";
@@ -218,7 +243,8 @@ export default function TransportConciergeModule({
         return;
       }
       toast.success(`${bookingId} updated to ${targetState}.`);
-      await fetchDispatchData(false);
+      broadcastHosSync("transport");
+      await fetchDispatchData(false, true);
     } catch {
       toast.error("Network error updating status.");
     } finally {
@@ -294,7 +320,8 @@ export default function TransportConciergeModule({
           json.data?.posting?.targetAccount || "folio"
         }.`
       );
-      await fetchDispatchData(false);
+      broadcastHosSync("transport");
+      await fetchDispatchData(false, true);
     } catch {
       toast.error("Network error posting charge.");
     } finally {
@@ -320,7 +347,8 @@ export default function TransportConciergeModule({
       }
       setSelectedBookingId(null);
       toast.info(`Unbilled record ${bookingId} deleted.`);
-      await fetchDispatchData(false);
+      broadcastHosSync("transport");
+      await fetchDispatchData(false, true);
     } catch {
       toast.error("Network error deleting booking.");
     } finally {
@@ -354,7 +382,8 @@ export default function TransportConciergeModule({
           json.data.active ? "In Service" : "Maintenance"
         }.`
       );
-      await fetchDispatchData(false);
+      broadcastHosSync("transport");
+      await fetchDispatchData(false, true);
     } catch {
       toast.error("Network error updating vehicle.");
     } finally {

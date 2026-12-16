@@ -83,7 +83,17 @@ export function BookingForm() {
     const [lastName, setLastName] = useState("");
     const [email, setEmail] = useState("");
     const [phone, setPhone] = useState("");
+    const [idType, setIdType] = useState<"passport" | "drivers_license" | "national_id" | "other">("passport");
     const [idPassport, setIdPassport] = useState("");
+    const [idError, setIdError] = useState<string | null>(null);
+    const [matchedGuestProfile, setMatchedGuestProfile] = useState<{
+        firstName: string;
+        lastName: string;
+        email: string;
+        phone: string;
+        idPassport: string;
+    } | null>(null);
+    const [emailMismatchConfirmed, setEmailMismatchConfirmed] = useState(false);
 
     // Date States (default: today to tomorrow)
     const [checkInDate, setCheckInDate] = useState(getTodayStr());
@@ -199,10 +209,43 @@ export function BookingForm() {
         }
     }, [isWalkIn, selectedRoomId]);
 
+    const validateIdDocument = (
+        raw: string,
+        type: "passport" | "drivers_license" | "national_id" | "other"
+    ): string | null => {
+        const val = raw.trim();
+        if (!val) return null;
+        if (val.length < 6 || val.length > 20) {
+            return "ID / Passport Number must be 6–20 characters.";
+        }
+        if (/(.)\1{5,}/.test(val)) {
+            return "ID / Passport Number appears invalid (repeated characters).";
+        }
+        if (type === "passport" && !/^[A-Za-z0-9]{6,12}$/.test(val)) {
+            return "Passport number must be 6–12 alphanumeric characters (no spaces/hyphens).";
+        }
+        if (type === "drivers_license" && !/^[A-Za-z0-9-]{8,16}$/.test(val)) {
+            return "Driver's License must be 8–16 alphanumeric characters or hyphens.";
+        }
+        if (!/^[A-Za-z0-9-]{6,20}$/.test(val)) {
+            return "ID Number may only contain 6–20 letters, numbers, or hyphens.";
+        }
+        return null;
+    };
+
+    const hasNameEmailMismatch = Boolean(
+        matchedGuestProfile &&
+            matchedGuestProfile.email.toLowerCase() === email.trim().toLowerCase() &&
+            (firstName.trim().toLowerCase() !== matchedGuestProfile.firstName.toLowerCase() ||
+                lastName.trim().toLowerCase() !== matchedGuestProfile.lastName.toLowerCase())
+    );
+
     // Guest lookup trigger
     const handleEmailBlur = async () => {
         const trimmedEmail = email.trim();
         if (!trimmedEmail || !trimmedEmail.includes("@")) {
+            setMatchedGuestProfile(null);
+            setEmailMismatchConfirmed(false);
             return;
         }
 
@@ -213,13 +256,37 @@ export function BookingForm() {
 
             if (result.found && result.data) {
                 const guest = result.data;
-                setFirstName(guest.first_name || "");
-                setLastName(guest.last_name || "");
-                setPhone(guest.contact_number || guest.phone_number || "");
-                setIdPassport(guest.id_passport_number || "");
+                const profile = {
+                    firstName: (guest.first_name || "").trim(),
+                    lastName: (guest.last_name || "").trim(),
+                    email: trimmedEmail,
+                    phone: guest.contact_number || guest.phone_number || "",
+                    idPassport: guest.id_passport_number || "",
+                };
+                setMatchedGuestProfile(profile);
                 setLookupStatus("found");
-                toast.success(`Welcome back! Found existing profile for ${guest.first_name}.`);
+
+                const hasTypedName = Boolean(firstName.trim() || lastName.trim());
+                const matchesTyped =
+                    firstName.trim().toLowerCase() === profile.firstName.toLowerCase() &&
+                    lastName.trim().toLowerCase() === profile.lastName.toLowerCase();
+
+                if (!hasTypedName || matchesTyped) {
+                    setFirstName(profile.firstName);
+                    setLastName(profile.lastName);
+                    setPhone(profile.phone);
+                    setIdPassport(profile.idPassport);
+                    setEmailMismatchConfirmed(false);
+                    toast.success(`Welcome back! Found existing profile for ${profile.firstName}.`);
+                } else {
+                    setEmailMismatchConfirmed(false);
+                    toast.warning(
+                        `Email matches existing guest ${profile.firstName} ${profile.lastName}. Confirm staying guest details below.`
+                    );
+                }
             } else {
+                setMatchedGuestProfile(null);
+                setEmailMismatchConfirmed(false);
                 setLookupStatus("new");
             }
         } catch {
@@ -244,7 +311,11 @@ export function BookingForm() {
         setLastName("");
         setEmail("");
         setPhone("");
+        setIdType("passport");
         setIdPassport("");
+        setIdError(null);
+        setMatchedGuestProfile(null);
+        setEmailMismatchConfirmed(false);
         setCheckInDate(getTodayStr());
         setCheckOutDate(getTomorrowStr());
         setSelectedRoomTypeId("");
@@ -271,6 +342,19 @@ export function BookingForm() {
             toast.error("Please enter a valid guest Email Address.");
             return;
         }
+
+        if (hasNameEmailMismatch && !emailMismatchConfirmed) {
+            toast.error("Please confirm the guest name & email mismatch or use the existing guest profile.");
+            return;
+        }
+
+        const docErr = validateIdDocument(idPassport, idType);
+        if (docErr) {
+            setIdError(docErr);
+            toast.error(docErr);
+            return;
+        }
+        setIdError(null);
 
         if (!selectedRoomTypeId) {
             toast.error("Please select a Room Type.");
@@ -511,12 +595,51 @@ export function BookingForm() {
                                             onChange={(e) => {
                                                 setEmail(e.target.value);
                                                 if (lookupStatus !== "idle") setLookupStatus("idle");
+                                                if (matchedGuestProfile) {
+                                                    setMatchedGuestProfile(null);
+                                                    setEmailMismatchConfirmed(false);
+                                                }
                                             }}
                                             onBlur={handleEmailBlur}
                                             className="rounded-xl border border-muted-foreground/20 focus-visible:ring-1 focus-visible:ring-ring"
                                             required
                                         />
                                     </div>
+                                    {hasNameEmailMismatch && matchedGuestProfile ? (
+                                        <div className="mt-2 rounded-lg border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 p-2.5 text-xs text-amber-900 dark:text-amber-200 space-y-2">
+                                            <p className="font-medium">
+                                                This email is linked to{" "}
+                                                <strong>
+                                                    {matchedGuestProfile.firstName} {matchedGuestProfile.lastName}
+                                                </strong>
+                                                , which differs from the entered guest name.
+                                            </p>
+                                            <div className="flex flex-wrap items-center justify-between gap-2">
+                                                <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                                                    <input
+                                                        type="checkbox"
+                                                        checked={emailMismatchConfirmed}
+                                                        onChange={(e) => setEmailMismatchConfirmed(e.target.checked)}
+                                                        className="rounded border-amber-400"
+                                                    />
+                                                    <span>Keep staying guest name (use as booker contact)</span>
+                                                </label>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => {
+                                                        setFirstName(matchedGuestProfile.firstName);
+                                                        setLastName(matchedGuestProfile.lastName);
+                                                        setPhone(matchedGuestProfile.phone);
+                                                        setIdPassport(matchedGuestProfile.idPassport);
+                                                        setEmailMismatchConfirmed(false);
+                                                    }}
+                                                    className="font-semibold underline hover:no-underline cursor-pointer"
+                                                >
+                                                    Use Existing Profile
+                                                </button>
+                                            </div>
+                                        </div>
+                                    ) : null}
                                 </div>
 
                                 <div className="space-y-1.5">
@@ -563,17 +686,59 @@ export function BookingForm() {
                                 </div>
                             </div>
 
-                            <div className="space-y-1.5">
-                                <Label htmlFor="idPassport" className="text-sm font-semibold">
-                                    ID / Passport Number
-                                </Label>
-                                <Input
-                                    id="idPassport"
-                                    placeholder="e.g. passport or driving license ID"
-                                    value={idPassport}
-                                    onChange={(e) => setIdPassport(e.target.value)}
-                                    className="rounded-xl border border-muted-foreground/20"
-                                />
+                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                                <div className="space-y-1.5">
+                                    <Label htmlFor="idType" className="text-sm font-semibold">
+                                        ID Type
+                                    </Label>
+                                    <Select
+                                        value={idType}
+                                        onValueChange={(val) => {
+                                            const nextType = val as "passport" | "drivers_license" | "national_id" | "other";
+                                            setIdType(nextType);
+                                            setIdError(validateIdDocument(idPassport, nextType));
+                                        }}
+                                    >
+                                        <SelectTrigger id="idType" className="rounded-xl border border-muted-foreground/20 bg-background text-foreground">
+                                            <SelectValue />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem value="passport">Passport</SelectItem>
+                                            <SelectItem value="drivers_license">Driver&apos;s License</SelectItem>
+                                            <SelectItem value="national_id">National ID</SelectItem>
+                                            <SelectItem value="other">Other Government ID</SelectItem>
+                                        </SelectContent>
+                                    </Select>
+                                </div>
+
+                                <div className="sm:col-span-2 space-y-1.5">
+                                    <Label htmlFor="idPassport" className="text-sm font-semibold">
+                                        ID / Passport Number
+                                    </Label>
+                                    <Input
+                                        id="idPassport"
+                                        maxLength={20}
+                                        placeholder={
+                                            idType === "passport"
+                                                ? "e.g. P1234567A (6–12 chars)"
+                                                : idType === "drivers_license"
+                                                ? "e.g. N01-12-345678 (8–16 chars)"
+                                                : "6–20 alphanumeric chars or hyphens"
+                                        }
+                                        value={idPassport}
+                                        onChange={(e) => {
+                                            const nextVal = e.target.value;
+                                            setIdPassport(nextVal);
+                                            setIdError(validateIdDocument(nextVal, idType));
+                                        }}
+                                        className={`rounded-xl border ${
+                                            idError ? "border-destructive" : "border-muted-foreground/20"
+                                        }`}
+                                    />
+                                    {idError ? (
+                                        <p className="text-xs font-medium text-destructive">{idError}</p>
+                                    ) : null}
+                                </div>
                             </div>
                         </CardContent>
                     </Card>
@@ -681,13 +846,36 @@ export function BookingForm() {
                                                         Leave Unassigned (Assign at Check-in)
                                                     </SelectItem>
                                                 )}
-                                                {availableRooms.map((room) => (
-                                                    <SelectItem key={room.id} value={room.id.toString()}>
-                                                        Room {room.room_number} {room.floor_number != null && `(Floor ${room.floor_number})`}
+                                                {availableRooms.length === 0 ? (
+                                                    <SelectItem value="__no_rooms" disabled>
+                                                        No Ready rooms available for selected dates
                                                     </SelectItem>
-                                                ))}
+                                                ) : (
+                                                    availableRooms.map((room) => (
+                                                        <SelectItem key={room.id} value={room.id.toString()}>
+                                                            Room {room.room_number} {room.floor_number != null && `(Floor ${room.floor_number})`}
+                                                        </SelectItem>
+                                                    ))
+                                                )}
                                             </SelectContent>
                                         </Select>
+                                        {!selectedRoomTypeId ? (
+                                            <p className="text-[11px] text-muted-foreground">
+                                                Select a Room Type first to view eligible Ready rooms.
+                                            </p>
+                                        ) : loadingRooms ? (
+                                            <p className="text-[11px] text-muted-foreground">
+                                                Checking available Ready rooms...
+                                            </p>
+                                        ) : availableRooms.length === 0 ? (
+                                            <p className="text-[11px] text-amber-600 dark:text-amber-400">
+                                                No Ready rooms available for this type and date range.
+                                            </p>
+                                        ) : (
+                                            <p className="text-[11px] text-emerald-600 dark:text-emerald-400">
+                                                {availableRooms.length} Ready room(s) available for assignment.
+                                            </p>
+                                        )}
                                     </div>
                                 </div>
 

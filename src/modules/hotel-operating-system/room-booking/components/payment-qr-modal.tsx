@@ -27,6 +27,7 @@ interface PaymentQrModalProps {
 
 export function PaymentQrModal({ open, onOpenChange, bookingData, onPaymentComplete }: PaymentQrModalProps) {
     const [referenceNumber, setReferenceNumber] = useState("");
+    const [refError, setRefError] = useState<string | null>(null);
     const [verifying, setVerifying] = useState(false);
     const [verified, setVerified] = useState(false);
     const [checkoutUrl, setCheckoutUrl] = useState("");
@@ -54,13 +55,57 @@ export function PaymentQrModal({ open, onOpenChange, bookingData, onPaymentCompl
 
     const remainingBalance = bookingData.totalAmount - bookingData.paymentAmount;
 
+    const validateReferenceNumber = (raw: string): string | null => {
+        const ref = raw.trim();
+        if (!ref) return "Payment reference number is required.";
+        if (/(.)\1{6,}/.test(ref)) {
+            return "Reference number appears invalid (repeated characters).";
+        }
+        if (bookingData.paymentMethod === "GCash") {
+            if (!/^\d{13}$/.test(ref)) {
+                return "GCash reference number must be exactly 13 digits.";
+            }
+            return null;
+        }
+        if (!/^[A-Za-z0-9-]{8,20}$/.test(ref)) {
+            return "Reference number must be 8–20 alphanumeric characters.";
+        }
+        return null;
+    };
+
     const handleVerifyPayment = async () => {
-        if (!referenceNumber.trim()) {
+        const trimmedRef = referenceNumber.trim();
+        const err = validateReferenceNumber(trimmedRef);
+        if (err) {
+            setRefError(err);
             return;
         }
+        setRefError(null);
 
         setVerifying(true);
         try {
+            const existingRes = await fetch(
+                `/api/hos/folio?reservationId=${encodeURIComponent(String(bookingData.reservationId))}`,
+                { cache: "no-store" }
+            );
+            if (existingRes.ok) {
+                const existingJson = (await existingRes.json()) as {
+                    data?: { transactions?: Array<{ reference_number?: string }> };
+                };
+                const txs = existingJson.data?.transactions || [];
+                if (
+                    txs.some(
+                        (tx) =>
+                            tx.reference_number &&
+                            tx.reference_number.trim().toLowerCase() === trimmedRef.toLowerCase()
+                    )
+                ) {
+                    setRefError("This payment reference number has already been recorded.");
+                    setVerifying(false);
+                    return;
+                }
+            }
+
             const paidVal = bookingData.paymentAmount;
             const roomPayAmount = Math.max(0, paidVal - 1000);
             const depositAmount = Math.min(paidVal, 1000);
@@ -74,8 +119,8 @@ export function PaymentQrModal({ open, onOpenChange, bookingData, onPaymentCompl
                         reservationId: bookingData.reservationId,
                         amount: roomPayAmount,
                         payment_method: bookingData.paymentMethod,
-                        reference_number: referenceNumber.trim(),
-                        notes: `Payment collected at booking via ${bookingData.paymentMethod}`,
+                        reference_number: trimmedRef,
+                        notes: `Manual reference entry (pending reconciliation) via ${bookingData.paymentMethod}`,
                     }),
                 });
                 if (!res.ok) throw new Error("Failed to record room payment");
@@ -90,8 +135,8 @@ export function PaymentQrModal({ open, onOpenChange, bookingData, onPaymentCompl
                         reservationId: bookingData.reservationId,
                         amount: depositAmount,
                         payment_method: bookingData.paymentMethod,
-                        reference_number: referenceNumber.trim(),
-                        notes: "Incidental Deposit Hold",
+                        reference_number: trimmedRef,
+                        notes: "Incidental Deposit Hold (pending reconciliation)",
                     }),
                 });
                 if (!res.ok) throw new Error("Failed to record deposit payment");
@@ -103,9 +148,11 @@ export function PaymentQrModal({ open, onOpenChange, bookingData, onPaymentCompl
             setTimeout(() => {
                 setVerified(false);
                 setReferenceNumber("");
+                setRefError(null);
                 onPaymentComplete();
             }, 2000);
         } catch {
+            setRefError("Unable to verify payment right now. Please retry.");
             setVerifying(false);
         }
     };
@@ -163,7 +210,7 @@ export function PaymentQrModal({ open, onOpenChange, bookingData, onPaymentCompl
                             width={cellSize}
                             height={cellSize}
                             rx={1}
-                            className="fill-foreground"
+                            className="fill-neutral-950"
                         />
                     );
                 }
@@ -329,15 +376,33 @@ export function PaymentQrModal({ open, onOpenChange, bookingData, onPaymentCompl
                                 </Label>
                                 <Input
                                     id="qr-ref"
-                                    placeholder="e.g. GC-998877"
+                                    placeholder={
+                                        bookingData.paymentMethod === "GCash"
+                                            ? "13-digit GCash ref (e.g. 9012345678901)"
+                                            : "8–20 char reference code"
+                                    }
+                                    maxLength={bookingData.paymentMethod === "GCash" ? 13 : 20}
                                     value={referenceNumber}
-                                    onChange={(e) => setReferenceNumber(e.target.value)}
-                                    className="rounded-xl border border-muted-foreground/20 text-center font-mono text-sm"
+                                    onChange={(e) => {
+                                        setReferenceNumber(e.target.value);
+                                        if (refError) setRefError(null);
+                                    }}
+                                    className={`rounded-xl border text-center font-mono text-sm ${
+                                        refError ? "border-destructive" : "border-muted-foreground/20"
+                                    }`}
                                     disabled={verifying || verified}
                                 />
-                                <p className="text-[10px] text-muted-foreground text-center italic">
-                                    Read the reference code from the guest&apos;s payment confirmation screen
-                                </p>
+                                {refError ? (
+                                    <p className="text-[11px] font-medium text-destructive text-center">
+                                        {refError}
+                                    </p>
+                                ) : (
+                                    <p className="text-[10px] text-muted-foreground text-center italic">
+                                        {bookingData.paymentMethod === "GCash"
+                                            ? "Enter the 13-digit GCash reference number from the guest's receipt"
+                                            : "Read the reference code from the guest's payment confirmation screen"}
+                                    </p>
+                                )}
                             </div>
 
                             <Button

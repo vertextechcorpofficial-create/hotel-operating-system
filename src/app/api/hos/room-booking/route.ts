@@ -23,7 +23,15 @@ const roomBookingSchema = z.object({
         email: z.string().trim().email().optional().or(z.literal('')),
         contact_number: z.string().trim().max(40).optional(),
         phone_number: z.string().trim().max(40).optional(),
-        id_passport_number: z.string().trim().max(80).optional(),
+        id_passport_number: z
+            .string()
+            .trim()
+            .max(20, 'ID / Passport Number cannot exceed 20 characters.')
+            .refine(
+                (v) => v === '' || (/^[A-Za-z0-9-]{6,20}$/.test(v) && !/(.)\1{5,}/.test(v)),
+                'ID / Passport Number must be 6–20 valid alphanumeric characters or hyphens.'
+            )
+            .optional(),
         address: z.string().trim().max(255).optional(),
     }).passthrough(),
     check_in_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
