@@ -8,6 +8,8 @@ import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
 import { Loader2, CheckCircle2, Clock, AlertTriangle } from "lucide-react";
 
+import { EscalateButton } from "./escalate-button";
+
 interface TaskQueueProps {
     tasks: { id: string | number; room_id?: { room_number?: string }; task_type?: string; estimated_duration_minutes?: number; task_description?: string; blocks_availability?: number; status?: string; priority?: string; actual_completion_time?: string; }[];
     onTaskUpdated: () => void;
@@ -143,7 +145,8 @@ export function TaskQueue({ tasks, onTaskUpdated }: TaskQueueProps) {
             cell: ({ row }) => {
                 const task = row.original;
                 return (
-                    <div className="flex justify-end w-full pr-4">
+                    <div className="flex justify-end items-center gap-2 w-full pr-4">
+                        {task.status !== "Completed" && task.room_id?.room_number && <EscalateButton task={task} />}
                         {task.status === "Pending" && (
                             <Button 
                                 size="sm" 

@@ -6,6 +6,7 @@ import {
     getRoomOpsStore,
     pushRoomOpsAudit,
 } from '@/modules/hotel-operating-system/room-management/lib/room-ops-store';
+import { syncRoomOoo } from '../../maintenance-engineering/_lib';
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL || process.env.API_BASE_URL;
 
@@ -255,6 +256,9 @@ export async function POST(request: Request) {
             `Checked out RES-${reservationId}; room set Vacant/Dirty and 5m power grace delay started.`,
             `Staff #${userId}`
         );
+
+        // Apply a Maintenance block that was waiting for this guest to leave. It must not fail the check-out.
+        await syncRoomOoo(roomId, userId).catch((e) => console.error('Maintenance OOO sync failed:', e));
 
         return NextResponse.json({ success: true, message: 'Check-out completed successfully.' });
     } catch (error) {
