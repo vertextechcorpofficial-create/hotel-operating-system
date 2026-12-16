@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { Calendar } from "lucide-react";
 import {
   AMENITY_HOURS,
@@ -136,7 +136,7 @@ export function AvailabilityGrid({
               max="2028-12-31"
               value={dateFilter}
               onChange={(e) => onDateFilterChange(e.target.value)}
-              className="w-full rounded-lg border border-border bg-background px-3 py-2 text-xs font-medium text-foreground focus:outline-none focus:border-[#1a68ff] dark:[&>option]:bg-card dark:[&>option]:text-foreground"
+              className="w-full rounded-lg border border-border bg-background px-3 py-2 text-xs font-medium text-foreground focus:outline-none focus:border-[#1a68ff] dark:[color-scheme:dark] dark:[&>option]:bg-card dark:[&>option]:text-foreground"
             />
           </div>
           <div>
@@ -146,7 +146,7 @@ export function AvailabilityGrid({
             <select
               value={categoryFilter}
               onChange={(e) => onCategoryFilterChange(e.target.value)}
-              className="w-full rounded-lg border border-border bg-background px-3 py-2 text-xs font-medium text-foreground focus:outline-none focus:border-[#1a68ff] dark:[&>option]:bg-card dark:[&>option]:text-foreground"
+              className="w-full rounded-lg border border-border bg-background px-3 py-2 text-xs font-medium text-foreground focus:outline-none focus:border-[#1a68ff] dark:[color-scheme:dark] dark:[&>option]:bg-card dark:[&>option]:text-foreground"
             >
               <option value="ALL">All Facilities &amp; Staff</option>
               <option value="Spa Room">Massage &amp; Spa Suites</option>
@@ -162,7 +162,7 @@ export function AvailabilityGrid({
             <select
               value={statusFilter}
               onChange={(e) => onStatusFilterChange(e.target.value)}
-              className="w-full rounded-lg border border-border bg-background px-3 py-2 text-xs font-medium text-foreground focus:outline-none focus:border-[#1a68ff] dark:[&>option]:bg-card dark:[&>option]:text-foreground"
+              className="w-full rounded-lg border border-border bg-background px-3 py-2 text-xs font-medium text-foreground focus:outline-none focus:border-[#1a68ff] dark:[color-scheme:dark] dark:[&>option]:bg-card dark:[&>option]:text-foreground"
             >
               <option value="ALL">All Statuses</option>
               <option value="Reserved">Reserved</option>
@@ -216,53 +216,77 @@ export function AvailabilityGrid({
                   </td>
                 </tr>
               ) : (
-                filteredResources.map((res) => (
-                  <tr
-                    key={res.id}
-                    className="hover:bg-muted/30 transition"
-                  >
-                    <td className="py-3.5 px-4 sticky left-0 bg-card z-10 border-r border-border">
-                      <div className="font-bold text-foreground text-sm leading-snug flex items-center gap-1.5">
-                        <span>{res.name}</span>
-                        {!res.active ? (
-                          <span className="px-1.5 py-0.5 bg-red-100 dark:bg-red-950/60 text-red-700 dark:text-red-300 rounded text-[9px]">
-                            Inactive
-                          </span>
-                        ) : null}
-                      </div>
-                      <div className="text-xs text-muted-foreground mt-0.5">
-                        {res.category} • Cap: {res.capacity}
-                      </div>
-                    </td>
+                filteredResources.map((res, idx) => {
+                  const prevRes = idx > 0 ? filteredResources[idx - 1] : null;
+                  const startsTherapistGroup =
+                    idx > 0 &&
+                    res.category === "Therapist" &&
+                    prevRes?.category !== "Therapist";
+                  const endsTherapistGroup =
+                    idx > 0 &&
+                    res.category !== "Therapist" &&
+                    prevRes?.category === "Therapist";
 
-                    {AMENITY_HOURS.map((h) => {
-                      const occ = getSlotOccupancy(
-                        res.id,
-                        dateFilter,
-                        h,
-                        resources,
-                        bookings,
-                        nowMs || undefined
-                      );
-
-                      if (
-                        statusFilter !== "ALL" &&
-                        occ.state === "booked" &&
-                        occ.booking?.status !== statusFilter
-                      ) {
-                        return (
-                          <td key={h} className="p-2 text-center">
-                            <div className="h-11 rounded-lg bg-muted/30 border border-border/50 opacity-40" />
+                  return (
+                    <Fragment key={res.id}>
+                      {startsTherapistGroup || endsTherapistGroup ? (
+                        <tr aria-hidden="true">
+                          <td
+                            colSpan={10}
+                            className="px-4 py-2 bg-muted/40 border-y border-border/80 text-xs font-normal text-muted-foreground"
+                          >
+                            {startsTherapistGroup
+                              ? "Spa Therapists"
+                              : "Facilities & Venues"}
                           </td>
-                        );
-                      }
+                        </tr>
+                      ) : null}
+                      <tr
+                        key={res.id}
+                        className="hover:bg-muted/30 transition"
+                      >
+                        <td className="py-4 px-4 sticky left-0 bg-card z-10 border-r border-border">
+                          <div className="font-bold text-foreground text-sm leading-snug flex items-center gap-1.5">
+                            <span>{res.name}</span>
+                            {!res.active ? (
+                              <span className="px-1.5 py-0.5 bg-red-100 dark:bg-red-950/60 text-red-700 dark:text-red-300 rounded text-[9px]">
+                                Inactive
+                              </span>
+                            ) : null}
+                          </div>
+                          <div className="text-xs text-muted-foreground mt-1">
+                            {res.category} • Cap: {res.capacity}
+                          </div>
+                        </td>
 
-                      if (occ.state === "open") {
-                        const isSelected =
-                          selectedSlot?.entityId === res.id &&
-                          selectedSlot?.hour === h;
-                        return (
-                          <td key={h} className="p-2 text-center">
+                        {AMENITY_HOURS.map((h) => {
+                          const occ = getSlotOccupancy(
+                            res.id,
+                            dateFilter,
+                            h,
+                            resources,
+                            bookings,
+                            nowMs || undefined
+                          );
+
+                          if (
+                            statusFilter !== "ALL" &&
+                            occ.state === "booked" &&
+                            occ.booking?.status !== statusFilter
+                          ) {
+                            return (
+                              <td key={h} className="p-2.5 text-center">
+                                <div className="h-11 rounded-lg bg-muted/30 border border-border/50 opacity-40" />
+                              </td>
+                            );
+                          }
+
+                          if (occ.state === "open") {
+                            const isSelected =
+                              selectedSlot?.entityId === res.id &&
+                              selectedSlot?.hour === h;
+                            return (
+                              <td key={h} className="p-2.5 text-center">
                             <button
                               type="button"
                               aria-pressed={isSelected}
@@ -284,7 +308,7 @@ export function AvailabilityGrid({
 
                       if (occ.state === "booked" && occ.booking) {
                         return (
-                          <td key={h} className="p-2 text-center">
+                          <td key={h} className="p-2.5 text-center">
                             <div
                               title={occ.label}
                               className="w-full h-11 rounded-lg bg-[#1a68ff] text-white px-2 flex flex-col items-center justify-center leading-tight cursor-not-allowed shadow-2xs"
@@ -322,7 +346,7 @@ export function AvailabilityGrid({
                             ? bufferEndMins * 60 - manilaNowSecs
                             : null;
                         return (
-                          <td key={h} className="p-2 text-center">
+                          <td key={h} className="p-2.5 text-center">
                             <div
                               title={
                                 b
@@ -345,7 +369,7 @@ export function AvailabilityGrid({
                       }
 
                       return (
-                        <td key={h} className="p-2 text-center">
+                        <td key={h} className="p-2.5 text-center">
                           <div
                             title={occ.label}
                             className={`w-full h-11 rounded-lg border flex items-center justify-center text-[10px] font-medium cursor-not-allowed ${
@@ -363,8 +387,10 @@ export function AvailabilityGrid({
                         </td>
                       );
                     })}
-                  </tr>
-                ))
+                      </tr>
+                    </Fragment>
+                  );
+                })
               )}
             </tbody>
           </table>

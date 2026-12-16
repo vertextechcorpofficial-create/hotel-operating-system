@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import { AlertCircle, BedDouble, Building2, CheckCircle2, ChevronRight, Loader2, RefreshCw, Search, Users, Wrench, Zap } from "lucide-react";
 import { toast } from "sonner";
 import { RoomDetailDrawer } from "./components/room-detail-drawer";
@@ -34,7 +35,6 @@ export default function RoomManagementModule() {
   const [submitting, setSubmitting] = useState(false);
 
   const [selectedRoomId, setSelectedRoomId] = useState<number | null>(null);
-  const [rfidPowerMode, setRfidPowerMode] = useState(false);
   const [search, setSearch] = useState("");
   const [floorFilter, setFloorFilter] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
@@ -256,36 +256,13 @@ export default function RoomManagementModule() {
             <RefreshCw className="w-3.5 h-3.5" />
             Refresh Telemetry
           </button>
-          <button
-            type="button"
-            onClick={() => {
-              setRfidPowerMode((prev) => {
-                const next = !prev;
-                if (next) {
-                  toast.info(
-                    "RFID & Power quick-toggle active. Click any room card to switch its power relay."
-                  );
-                }
-                return next;
-              });
-            }}
-            className={`inline-flex items-center gap-1.5 px-4 py-2 text-white text-xs font-semibold rounded-xl shadow-xs transition cursor-pointer ${
-              rfidPowerMode
-                ? "bg-slate-900 hover:bg-slate-800 dark:bg-slate-800 dark:hover:bg-slate-700"
-                : "bg-blue-600 hover:bg-blue-700 shadow-blue-600/20"
-            }`}
+          <Link
+            href="/hos/rfid-power"
+            className="inline-flex items-center gap-1.5 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-xl shadow-xs shadow-blue-600/20 transition cursor-pointer"
           >
-            <Zap
-              className={`w-3.5 h-3.5 ${
-                rfidPowerMode ? "text-amber-400" : ""
-              }`}
-            />
-            <span>
-              {rfidPowerMode
-                ? "Exit RFID & Power Mode"
-                : "RFID & Power Control"}
-            </span>
-          </button>
+            <Zap className="w-3.5 h-3.5" />
+            <span>RFID &amp; Power Control</span>
+          </Link>
         </div>
       </div>
 
@@ -434,31 +411,9 @@ export default function RoomManagementModule() {
                       type="button"
                       disabled={submitting}
                       onClick={() => {
-                        if (rfidPowerMode) {
-                          const nextMode =
-                            rm.powerStatus === "POWER_ON"
-                              ? "POWER_OFF"
-                              : "POWER_ON";
-                          void handleRfidAction({
-                            action: "override_power",
-                            roomId: rm.id,
-                            mode: nextMode,
-                          }).then(() => {
-                            toast.success(
-                              `Room ${rm.roomNumber} power relay switched ${
-                                nextMode === "POWER_ON" ? "ON" : "OFF"
-                              }.`
-                            );
-                          });
-                          return;
-                        }
                         setSelectedRoomId(rm.id);
                       }}
-                      className={`group relative overflow-hidden bg-card text-card-foreground rounded-2xl border p-4 text-left flex flex-col justify-between min-h-[124px] shadow-2xs hover:shadow-md hover:-translate-y-0.5 transition-all cursor-pointer disabled:opacity-70 ${
-                        rfidPowerMode
-                          ? "border-blue-400 ring-2 ring-blue-500/15 hover:border-blue-500"
-                          : "border-border hover:border-blue-400"
-                      }`}
+                      className="group relative overflow-hidden bg-card text-card-foreground rounded-2xl border border-border hover:border-blue-400 p-4 text-left flex flex-col justify-between min-h-[124px] shadow-2xs hover:shadow-md hover:-translate-y-0.5 transition-all cursor-pointer disabled:opacity-70"
                     >
                       <div className={`absolute top-0 left-0 right-0 h-1 ${accentBarClass}`} />
                       <div className="w-full">
@@ -466,13 +421,7 @@ export default function RoomManagementModule() {
                           <strong className="text-base font-extrabold text-foreground tracking-tight group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
                             {rm.roomNumber}
                           </strong>
-                          {rfidPowerMode ? (
-                            <span className="text-[10px] font-bold text-blue-600 dark:text-blue-400 shrink-0">
-                              ⚡ Toggle
-                            </span>
-                          ) : (
-                            <ChevronRight className="w-3.5 h-3.5 text-muted-foreground/50 group-hover:text-blue-500 transition-colors shrink-0" />
-                          )}
+                          <ChevronRight className="w-3.5 h-3.5 text-muted-foreground/50 group-hover:text-blue-500 transition-colors shrink-0" />
                         </div>
                         <span className="block text-xs text-muted-foreground font-medium mt-0.5 truncate w-full">
                           {rm.roomType}

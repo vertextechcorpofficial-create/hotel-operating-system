@@ -1,8 +1,16 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowDownToLine, CheckCircle2, LogIn, Plus, RefreshCw } from "lucide-react";
+import {
+    ArrowDownToLine,
+    CheckCircle2,
+    ChevronDown,
+    ChevronRight,
+    LogIn,
+    Plus,
+    RefreshCw,
+} from "lucide-react";
 
 interface ArrivalItem {
     reservationId: number;
@@ -37,6 +45,7 @@ export function ArrivalsTable({
     onRefresh,
 }: ArrivalsTableProps) {
     const [currentTime, setCurrentTime] = useState<Date | null>(null);
+    const [expandedBundles, setExpandedBundles] = useState<Record<string, boolean>>({});
 
     useEffect(() => {
         const initialTimer = setTimeout(() => setCurrentTime(new Date()), 0);
@@ -69,6 +78,31 @@ export function ArrivalsTable({
 
     const pendingCount = arrivals.filter((a) => a.status !== "Checked-In").length;
 
+    const arrivalGroups = useMemo(() => {
+        const map = new Map<string, { key: string; guestName: string; items: ArrivalItem[] }>();
+        for (const item of arrivals) {
+            const normKey = item.guestName.trim().toLowerCase() || `res-${item.reservationId}`;
+            const existing = map.get(normKey);
+            if (existing) {
+                existing.items.push(item);
+            } else {
+                map.set(normKey, {
+                    key: normKey,
+                    guestName: item.guestName,
+                    items: [item],
+                });
+            }
+        }
+        return Array.from(map.values());
+    }, [arrivals]);
+
+    const multiRoomBundles = arrivalGroups.filter((g) => g.items.length > 1);
+    const multiRoomCount = multiRoomBundles.reduce((acc, g) => acc + g.items.length, 0);
+
+    const toggleBundle = (key: string) => {
+        setExpandedBundles((prev) => ({ ...prev, [key]: !prev[key] }));
+    };
+
     return (
         <div className="bg-card text-card-foreground rounded-2xl border border-border shadow-xs overflow-hidden border-t-4 border-t-emerald-500 flex flex-col min-h-[380px]">
             <div className="px-5 py-4 border-b border-border flex flex-wrap items-center justify-between gap-2">
@@ -78,7 +112,9 @@ export function ArrivalsTable({
                     </span>
                     <h2 className="font-bold text-base text-foreground">Arrivals</h2>
                     <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200/70 dark:border-emerald-800/70 whitespace-nowrap">
-                        {pendingCount} Scheduled Today
+                        {multiRoomBundles.length > 0 && arrivalGroups.length === multiRoomBundles.length
+                            ? `${multiRoomBundles.length} Group Booking (${multiRoomCount} Rooms)`
+                            : `${pendingCount} Scheduled Today`}
                     </span>
                 </div>
 
@@ -219,54 +255,223 @@ export function ArrivalsTable({
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-border text-xs sm:text-sm">
-                                {arrivals.map((arrival) => (
-                                    <tr
-                                        key={arrival.reservationId}
-                                        className="hover:bg-muted/40 transition"
-                                    >
-                                        <td className="py-3.5 px-5">
-                                            <div className="flex items-center gap-3">
-                                                <div className="w-8 h-8 rounded-full bg-emerald-100 dark:bg-emerald-950/70 text-emerald-800 dark:text-emerald-300 font-bold text-xs flex items-center justify-center shrink-0">
-                                                    {getGuestInitials(arrival.guestName)}
-                                                </div>
-                                                <div className="min-w-0">
-                                                    <div className="font-semibold text-foreground truncate flex flex-wrap items-center gap-1.5">
-                                                        <span>{arrival.guestName}</span>
-                                                        {getCheckInStatus(arrival)}
+                                {arrivalGroups.map((group) => {
+                                    if (group.items.length === 1) {
+                                        const arrival = group.items[0];
+                                        return (
+                                            <tr
+                                                key={arrival.reservationId}
+                                                className="hover:bg-muted/40 transition"
+                                            >
+                                                <td className="py-3.5 px-5">
+                                                    <div className="flex items-center gap-3">
+                                                        <div className="w-8 h-8 rounded-full bg-emerald-100 dark:bg-emerald-950/70 text-emerald-800 dark:text-emerald-300 font-bold text-xs flex items-center justify-center shrink-0">
+                                                            {getGuestInitials(arrival.guestName)}
+                                                        </div>
+                                                        <div className="min-w-0">
+                                                            <div className="font-semibold text-foreground truncate flex flex-wrap items-center gap-1.5">
+                                                                <span>{arrival.guestName}</span>
+                                                                {getCheckInStatus(arrival)}
+                                                            </div>
+                                                            <div className="text-[11px] text-muted-foreground">
+                                                                RES-{arrival.reservationId}
+                                                            </div>
+                                                        </div>
+                                                    </div>
+                                                </td>
+                                                <td className="py-3.5 px-4">
+                                                    <div className="font-semibold text-foreground">
+                                                        {arrival.roomNumber || "Unassigned"}
+                                                    </div>
+                                                    <div className="text-[11px] text-muted-foreground truncate">
+                                                        {arrival.roomTypeName}
+                                                    </div>
+                                                </td>
+                                                <td className="py-3.5 px-5 text-right">
+                                                    {arrival.status === "Checked-In" ? (
+                                                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800">
+                                                            <CheckCircle2 className="w-3 h-3" />
+                                                            Checked In
+                                                        </span>
+                                                    ) : (
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => onCheckIn(arrival)}
+                                                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-2xs transition cursor-pointer"
+                                                        >
+                                                            <LogIn className="w-3.5 h-3.5" />
+                                                            <span>Check In</span>
+                                                        </button>
+                                                    )}
+                                                </td>
+                                            </tr>
+                                        );
+                                    }
+
+                                    const isExpanded = Boolean(expandedBundles[group.key]);
+                                    const sortedItems = [...group.items].sort(
+                                        (a, b) => a.reservationId - b.reservationId
+                                    );
+                                    const firstId = sortedItems[0].reservationId;
+                                    const lastId = sortedItems[sortedItems.length - 1].reservationId;
+                                    const checkedInCount = sortedItems.filter(
+                                        (i) => i.status === "Checked-In"
+                                    ).length;
+                                    const pendingItems = sortedItems.filter(
+                                        (i) => i.status !== "Checked-In"
+                                    );
+                                    const assignedItems = sortedItems.filter((i) => Boolean(i.roomNumber));
+                                    const unassignedCount = sortedItems.length - assignedItems.length;
+                                    const roomSummaryParts: string[] = [];
+                                    if (assignedItems.length > 0) {
+                                        const firstAssigned = assignedItems[0];
+                                        roomSummaryParts.push(
+                                            assignedItems.length === 1
+                                                ? `${firstAssigned.roomNumber} ${firstAssigned.roomTypeName}`
+                                                : `${assignedItems.length} Assigned`
+                                        );
+                                    }
+                                    if (unassignedCount > 0) {
+                                        roomSummaryParts.push(`${unassignedCount} Unassigned`);
+                                    }
+
+                                    return (
+                                        <Fragment key={group.key}>
+                                            <tr className="hover:bg-muted/40 transition">
+                                                <td className="py-3.5 px-5">
+                                                    <div className="flex items-center gap-2.5">
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => toggleBundle(group.key)}
+                                                            aria-expanded={isExpanded}
+                                                            aria-label={`Toggle rooms breakdown for ${group.guestName}`}
+                                                            className="p-1 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted transition cursor-pointer shrink-0"
+                                                        >
+                                                            {isExpanded ? (
+                                                                <ChevronDown className="w-4 h-4" />
+                                                            ) : (
+                                                                <ChevronRight className="w-4 h-4" />
+                                                            )}
+                                                        </button>
+                                                        <div className="w-8 h-8 rounded-full bg-emerald-100 dark:bg-emerald-950/70 text-emerald-800 dark:text-emerald-300 font-bold text-xs flex items-center justify-center shrink-0">
+                                                            {getGuestInitials(group.guestName)}
+                                                        </div>
+                                                        <div className="min-w-0">
+                                                            <div className="font-semibold text-foreground flex flex-wrap items-center gap-1.5">
+                                                                <span>{group.guestName}</span>
+                                                                <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200/70 dark:border-emerald-800/70">
+                                                                    Group Booking
+                                                                </span>
+                                                            </div>
+                                                            <div className="text-[11px] text-muted-foreground mt-0.5">
+                                                                RES-{firstId} – RES-{lastId} &bull;{" "}
+                                                                {sortedItems.length} Rooms &bull; Check-in 2:00 PM
+                                                            </div>
+                                                        </div>
+                                                    </div>
+                                                </td>
+                                                <td className="py-3.5 px-4">
+                                                    <div className="font-semibold text-foreground">
+                                                        {sortedItems.length} Rooms
                                                     </div>
                                                     <div className="text-[11px] text-muted-foreground">
-                                                        RES-{arrival.reservationId}
+                                                        ({roomSummaryParts.join(" • ")})
                                                     </div>
-                                                </div>
-                                            </div>
-                                        </td>
-                                        <td className="py-3.5 px-4">
-                                            <div className="font-semibold text-foreground">
-                                                {arrival.roomNumber || "Unassigned"}
-                                            </div>
-                                            <div className="text-[11px] text-muted-foreground truncate">
-                                                {arrival.roomTypeName}
-                                            </div>
-                                        </td>
-                                        <td className="py-3.5 px-5 text-right">
-                                            {arrival.status === "Checked-In" ? (
-                                                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800">
-                                                    <CheckCircle2 className="w-3 h-3" />
-                                                    Checked In
-                                                </span>
-                                            ) : (
-                                                <button
-                                                    type="button"
-                                                    onClick={() => onCheckIn(arrival)}
-                                                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-2xs transition cursor-pointer"
-                                                >
-                                                    <LogIn className="w-3.5 h-3.5" />
-                                                    <span>Check In</span>
-                                                </button>
-                                            )}
-                                        </td>
-                                    </tr>
-                                ))}
+                                                </td>
+                                                <td className="py-3.5 px-5 text-right">
+                                                    <div className="inline-flex flex-col items-end gap-1.5">
+                                                        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium bg-muted text-muted-foreground border border-border">
+                                                            {checkedInCount} Checked In &bull;{" "}
+                                                            {pendingItems.length} Pending Check-In
+                                                        </span>
+                                                        <div className="flex flex-wrap items-center justify-end gap-1.5">
+                                                            {pendingItems.length > 0 ? (
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => onCheckIn(pendingItems[0])}
+                                                                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-2xs transition cursor-pointer"
+                                                                >
+                                                                    Check In Remaining
+                                                                </button>
+                                                            ) : null}
+                                                            <Link
+                                                                href="/hos/group-bookings"
+                                                                className="inline-flex items-center px-2.5 py-1.5 rounded-lg border border-border bg-card hover:bg-muted text-xs font-semibold text-foreground transition"
+                                                            >
+                                                                Manage Group
+                                                            </Link>
+                                                        </div>
+                                                    </div>
+                                                </td>
+                                            </tr>
+
+                                            {isExpanded ? (
+                                                <tr>
+                                                    <td colSpan={3} className="bg-muted/25 px-5 py-3">
+                                                        <div className="rounded-xl border border-border bg-card overflow-hidden">
+                                                            <div className="px-4 py-2.5 border-b border-border bg-muted/40 flex items-center justify-between text-xs">
+                                                                <span className="font-semibold text-foreground">
+                                                                    Rooms Breakdown ({sortedItems.length} Rooms)
+                                                                </span>
+                                                                <span className="text-muted-foreground">
+                                                                    {checkedInCount} Checked In &bull;{" "}
+                                                                    {pendingItems.length} Pending
+                                                                </span>
+                                                            </div>
+                                                            <div className="divide-y divide-border">
+                                                                {sortedItems.map((item) => (
+                                                                    <div
+                                                                        key={item.reservationId}
+                                                                        className="px-4 py-2.5 flex items-center justify-between gap-3 text-xs hover:bg-muted/30"
+                                                                    >
+                                                                        <div className="flex items-center gap-6 min-w-0">
+                                                                            <span className="font-mono font-medium text-foreground w-16 shrink-0">
+                                                                                RES-{item.reservationId}
+                                                                            </span>
+                                                                            <div className="min-w-0">
+                                                                                <div className="font-semibold text-foreground">
+                                                                                    {item.roomNumber || "Unassigned"}
+                                                                                </div>
+                                                                                <div className="text-[11px] text-muted-foreground">
+                                                                                    {item.roomNumber
+                                                                                        ? item.roomTypeName
+                                                                                        : "N/A"}
+                                                                                </div>
+                                                                            </div>
+                                                                        </div>
+
+                                                                        <div className="flex items-center gap-4 shrink-0">
+                                                                            <span className="text-[11px] text-muted-foreground hidden sm:inline">
+                                                                                {item.status === "Checked-In"
+                                                                                    ? ""
+                                                                                    : "Check-in 2:00 PM"}
+                                                                            </span>
+                                                                            {item.status === "Checked-In" ? (
+                                                                                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800">
+                                                                                    <CheckCircle2 className="w-3 h-3" />
+                                                                                    Checked In
+                                                                                </span>
+                                                                            ) : (
+                                                                                <button
+                                                                                    type="button"
+                                                                                    onClick={() => onCheckIn(item)}
+                                                                                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-2xs transition cursor-pointer"
+                                                                                >
+                                                                                    <LogIn className="w-3.5 h-3.5" />
+                                                                                    <span>Check In</span>
+                                                                                </button>
+                                                                            )}
+                                                                        </div>
+                                                                    </div>
+                                                                ))}
+                                                            </div>
+                                                        </div>
+                                                    </td>
+                                                </tr>
+                                            ) : null}
+                                        </Fragment>
+                                    );
+                                })}
                             </tbody>
                         </table>
                     </div>

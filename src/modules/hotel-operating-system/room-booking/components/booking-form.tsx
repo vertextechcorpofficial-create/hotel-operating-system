@@ -11,6 +11,7 @@ import { toast } from "sonner";
 import { User, Calendar, CalendarPlus, LogIn, ArrowRight, Check, RotateCcw, AlertTriangle, Search, Loader2, CreditCard } from "lucide-react";
 import { ReviewModal } from "./review-modal";
 import { PaymentQrModal } from "./payment-qr-modal";
+import { broadcastHosSync } from "../lib/use-auto-sync";
 
 interface RoomType {
     id: number;
@@ -413,6 +414,8 @@ export function BookingForm() {
 
             const result = await res.json();
             const reservationId = result.data?.reservationId;
+            broadcastHosSync("front-desk");
+            broadcastHosSync("rooms-calendar");
 
             // Trigger Reservation Confirmation Email via HOS API route
             if (reservationId) {

@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useState, useMemo } from "react";
+import { useCallback, useEffect, useState, useMemo } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { CalendarDays, Plus, Search } from "lucide-react";
 import { toast } from "sonner";
 import { useRouter } from "next/navigation";
+import { broadcastHosSync, useHosAutoSync } from "./lib/use-auto-sync";
 
 import { StatCards } from "./components/stat-cards";
 import { ArrivalsTable } from "./components/arrivals-table";
@@ -76,11 +77,15 @@ export default function FrontDeskDashboardModule() {
 
 
 
-    const fetchDashboard = async () => {
-        setLoading(true);
-        setFetchError(null);
+    const fetchDashboard = useCallback(async (silent = false) => {
+        if (!silent) {
+            setLoading(true);
+            setFetchError(null);
+        }
         try {
-            const res = await fetch("/api/hos/front-desk-dashboard");
+            const res = await fetch("/api/hos/front-desk-dashboard", {
+                cache: "no-store",
+            });
             if (!res.ok) throw new Error("Failed to load dashboard");
             const result = await res.json();
             if (result.data) {
@@ -89,16 +94,32 @@ export default function FrontDeskDashboardModule() {
                 setDepartures(result.data.departures || []);
             }
         } catch {
-            setFetchError("Unable to load front desk activity. Please retry.");
-            toast.error("Failed to load dashboard data.");
+            if (!silent) {
+                setFetchError("Unable to load front desk activity. Please retry.");
+                toast.error("Failed to load dashboard data.");
+            }
         } finally {
-            setLoading(false);
+            if (!silent) {
+                setLoading(false);
+            }
         }
-    };
+    }, []);
 
     useEffect(() => {
-        fetchDashboard();
-    }, []);
+        void fetchDashboard();
+    }, [fetchDashboard]);
+
+    useHosAutoSync(
+        ["front-desk", "rooms-calendar", "group-bookings"],
+        () => fetchDashboard(true),
+        { paused: checkInDialogOpen || extendStayDialogOpen || folioOpen }
+    );
+
+    const handleDashboardMutationSuccess = () => {
+        broadcastHosSync("front-desk");
+        broadcastHosSync("rooms-calendar");
+        void fetchDashboard(true);
+    };
 
     // --- Search filter (guest name + room number) ---
     const filteredArrivals = useMemo(() => {
@@ -185,7 +206,7 @@ export default function FrontDeskDashboardModule() {
             {fetchError ? (
                 <div className="rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-3 flex items-center justify-between gap-4 text-sm text-destructive">
                     <span>{fetchError}</span>
-                    <Button variant="outline" size="sm" onClick={fetchDashboard}>
+                    <Button variant="outline" size="sm" onClick={() => void fetchDashboard(false)}>
                         Retry
                     </Button>
                 </div>
@@ -201,7 +222,7 @@ export default function FrontDeskDashboardModule() {
                     isLoading={loading}
                     onCheckIn={handleCheckIn}
                     onAddArrival={() => router.push("/hos/room-booking")}
-                    onRefresh={fetchDashboard}
+                    onRefresh={() => void fetchDashboard(false)}
                 />
                 <DeparturesTable
                     departures={filteredDepartures}
@@ -209,7 +230,7 @@ export default function FrontDeskDashboardModule() {
                     onExtendStay={handleExtendStay}
                     onOpenFolio={handleOpenFolio}
                     checkingOutId={null}
-                    onRefresh={fetchDashboard}
+                    onRefresh={() => void fetchDashboard(false)}
                 />
             </div>
 
@@ -218,7 +239,7 @@ export default function FrontDeskDashboardModule() {
                 open={checkInDialogOpen}
                 onOpenChange={setCheckInDialogOpen}
                 arrival={selectedArrival}
-                onSuccess={fetchDashboard}
+                onSuccess={handleDashboardMutationSuccess}
             />
 
             {/* Extend Stay Dialog */}
@@ -226,7 +247,7 @@ export default function FrontDeskDashboardModule() {
                 open={extendStayDialogOpen}
                 onOpenChange={setExtendStayDialogOpen}
                 departure={selectedDeparture}
-                onSuccess={fetchDashboard}
+                onSuccess={handleDashboardMutationSuccess}
             />
 
             {/* Guest Folio Sheet */}
@@ -238,7 +259,7 @@ export default function FrontDeskDashboardModule() {
                 roomNumber={selectedFolioDeparture?.roomNumber || ""}
                 roomId={selectedFolioDeparture?.roomId || null}
                 roomTypeName={selectedFolioDeparture?.roomTypeName || ""}
-                onCheckOutSuccess={fetchDashboard}
+                onCheckOutSuccess={handleDashboardMutationSuccess}
             />
         </div>
     );

@@ -18,6 +18,7 @@ import {
   canRoleReconcileFolio,
   canRoleTransitionPreArrival,
 } from "./lib/group-engine";
+import { broadcastHosSync, useHosAutoSync } from "./lib/use-auto-sync";
 import type {
   GroupBlock,
   GroupBlockStatus,
@@ -53,9 +54,11 @@ export default function GroupBookingsModule() {
   const [overrideReq, setOverrideReq] = useState<OverrideRequest | null>(null);
   const [mutating, setMutating] = useState(false);
 
-  const fetchGroupData = useCallback(async () => {
-    setLoading(true);
-    setError(null);
+  const fetchGroupData = useCallback(async (silent = false) => {
+    if (!silent) {
+      setLoading(true);
+      setError(null);
+    }
     try {
       const res = await fetch("/api/hos/group-bookings", { cache: "no-store" });
       const json = (await res.json()) as {
@@ -74,17 +77,34 @@ export default function GroupBookingsModule() {
         return json.data!.groupBlocks[0]?.id || "";
       });
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Failed to load group blocks."
-      );
+      if (!silent) {
+        setError(
+          err instanceof Error ? err.message : "Failed to load group blocks."
+        );
+      }
     } finally {
-      setLoading(false);
+      if (!silent) {
+        setLoading(false);
+      }
     }
   }, []);
 
   useEffect(() => {
     void fetchGroupData();
   }, [fetchGroupData]);
+
+  useHosAutoSync(
+    ["group-bookings", "front-desk"],
+    () => fetchGroupData(true),
+    {
+      paused:
+        csvModalOpen ||
+        newBlockOpen ||
+        folioDrawerOpen ||
+        overrideReq !== null ||
+        mutating,
+    }
+  );
 
   useEffect(() => {
     const onRoleChange = (e: Event) => {
@@ -119,7 +139,9 @@ export default function GroupBookingsModule() {
         toast.error(json.error || "Action failed.");
         return null;
       }
-      await fetchGroupData();
+      broadcastHosSync("group-bookings");
+      broadcastHosSync("front-desk");
+      await fetchGroupData(true);
       return json;
     } catch {
       toast.error("Network error updating group block.");
@@ -265,7 +287,9 @@ export default function GroupBookingsModule() {
       toast.success(
         `Created ${json.data.id} (${json.data.status}) and deducted ${json.data.allottedRooms} rooms from sellable & OTA inventory.`
       );
-      await fetchGroupData();
+      broadcastHosSync("group-bookings");
+      broadcastHosSync("front-desk");
+      await fetchGroupData(true);
       return { ok: true };
     } catch {
       const msg = "Network error creating group block.";
