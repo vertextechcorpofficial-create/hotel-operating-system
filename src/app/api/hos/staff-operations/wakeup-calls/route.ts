@@ -48,7 +48,7 @@ export async function POST(request: Request) {
         const now = manilaNow();
         if (b.scheduled_date < now.date || (b.scheduled_date === now.date && toMinutes(scheduled_time) <= now.minutes)) return fail('Choose a time that has not passed yet.', 409);
 
-        const same = await directus<unknown[]>(`wakeup_calls_hos?${filterParam({ _and: [{ reservation_id: { _eq: b.reservation_id } }, { scheduled_date: { _eq: b.scheduled_date } }, { scheduled_time: { _eq: scheduled_time } }, { status: { _eq: 'scheduled' } }] })}&limit=1`);
+        const same = await directus<unknown[]>(`wakeup_calls_hos?${filterParam({ _and: [{ reservation_id: { _eq: b.reservation_id } }, { scheduled_date: { _eq: b.scheduled_date } }, { scheduled_time: { _eq: scheduled_time } }, { status: { _in: ['scheduled', 'no_answer'] } }] })}&limit=1`);
         if (same.length) return fail('This wake-up call is already scheduled.', 409);
 
         const created = await directus('wakeup_calls_hos', { method: 'POST', body: { ...b, scheduled_time, status: 'scheduled', attempts: 0 } });
