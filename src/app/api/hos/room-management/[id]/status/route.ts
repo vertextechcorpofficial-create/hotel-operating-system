@@ -9,6 +9,8 @@ import {
   syncDirectusRoomPatch,
 } from "@/modules/hotel-operating-system/room-management/lib/room-ops-store";
 
+import { isOccupied, maintenanceHold } from "@/app/api/hos/maintenance-engineering/_lib";
+
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
@@ -70,6 +72,16 @@ export async function PATCH(
 
   const input = parsed.data;
 
+  if (input.action === "place_ooo" || input.action === "release_ooo") {
+    const tickets = await maintenanceHold(room.id);
+    if (tickets) {
+      return NextResponse.json(
+        { error: `Blocked by Maintenance (${tickets}). Close the work order there.` },
+        { status: 409 }
+      );
+    }
+  }
+
   if (input.action === "toggle_clean") {
     const nextClean = room.cleanStatus === "Clean" ? "Dirty" : "Clean";
     const nextHkId = nextClean === "Clean" ? 1 : 2;
@@ -87,7 +99,8 @@ export async function PATCH(
     );
     pushRoomOpsAudit(room, "housekeeping_updated", nextClean, auth.actorName);
   } else if (input.action === "place_ooo") {
-    if (room.stay || room.operationalStatusId === 2) {
+    // Same reservation check as Maintenance; skipped if Directus cannot answer.
+    if (room.stay || (await isOccupied(room.id, room.operationalStatusId).catch(() => room.operationalStatusId === 2))) {
       return NextResponse.json(
         {
           error:
@@ -126,6 +139,12 @@ export async function PATCH(
       { operational_status_id: 5 },
       auth.token
     );
+    // Sent separately so the status still saves if these fields do not exist yet.
+    await syncDirectusRoomPatch(
+      room.id,
+      { is_ooo: true, ooo_reason: room.oooReason, ooo_until: room.oooUntil },
+      auth.token
+    );
     pushRoomOpsAudit(room, "ooo_placed", room.oooReason, auth.actorName);
   } else if (input.action === "release_ooo") {
     room.isOoo = false;
@@ -142,6 +161,11 @@ export async function PATCH(
     await syncDirectusRoomPatch(
       room.id,
       { operational_status_id: 1 },
+      auth.token
+    );
+    await syncDirectusRoomPatch(
+      room.id,
+      { is_ooo: false, ooo_reason: null, ooo_until: null },
       auth.token
     );
     pushRoomOpsAudit(room, "ooo_released", "Returned to service", auth.actorName);

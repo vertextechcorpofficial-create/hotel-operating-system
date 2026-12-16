@@ -275,6 +275,7 @@ export async function POST(request: Request) {
 
       const capped = Math.min(room.physicalRooms, Math.max(0, input.cap));
       room.dates[input.dateStr].cap = capped;
+      room.dates[input.dateStr].manualCap = capped;
 
       await logAction({
         channelName: "All Active OTAs",

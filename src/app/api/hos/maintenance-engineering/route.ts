@@ -1,19 +1,23 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { userNames } from '../staff-operations/_lib';
-import { AREAS, CATEGORIES, PRIORITIES, type Asset, type Ticket } from '@/modules/hotel-operating-system/maintenance-engineering/shared';
-import { ORDERS, audit, directus, fail, filterParam, nowUtc, relId, syncRoomOoo, today, truthy, withMaintenance } from './_lib';
+import { AREAS, PRIORITIES, type Asset, type Ticket } from '@/modules/hotel-operating-system/maintenance-engineering/shared';
+import { ORDERS, audit, directus, fail, filterParam, generatePm, nowUtc, relId, syncRoomOoo, today, truthy, validCategory, withMaintenance } from './_lib';
 
 export async function GET() {
     return withMaintenance(async (userId) => {
+        // Due preventive work orders are created when the module is opened; a failure must not stop the page.
+        await generatePm(0).catch((error) => console.warn('PM generation skipped:', error));
         const tickets = await directus<Ticket[]>(`${ORDERS}?limit=-1&sort=-id`);
-        // Apply blocks that were waiting for the guest to leave.
-        const rooms = () => directus<Record<string, unknown>[]>('rooms_hos?limit=-1&sort=room_number&fields=id,room_number,floor_number,type_id,operational_status_id,is_ooo');
+        // Bring rooms back in step: blocks waiting for check-out, and saves that stopped halfway.
+        const rooms = () => directus<Record<string, unknown>[]>('rooms_hos?limit=-1&sort=room_number&fields=id,room_number,floor_number,type_id,operational_status_id,is_ooo,ooo_reason');
         let roomRows = await rooms();
-        const waiting = [...new Set(tickets.filter((t) => truthy(t.blocks_availability) && !['verified', 'cancelled'].includes(t.status) && t.room_id)
-            .map((t) => t.room_id!))].filter((id) => !truthy(roomRows.find((r) => r.id === id)?.is_ooo));
-        if (waiting.length) {
-            for (const id of waiting) await syncRoomOoo(id, userId);
+        const blocked = new Set(tickets.filter((t) => truthy(t.blocks_availability) && !['verified', 'cancelled'].includes(t.status)).map((t) => t.room_id));
+        const stale = roomRows.filter((r) => blocked.has(Number(r.id))
+            ? !truthy(r.is_ooo) || relId(r.operational_status_id) !== 5
+            : truthy(r.is_ooo) && /^(WO-|PM-|HOLD:.* \| )/.test(String(r.ooo_reason ?? '')));
+        if (stale.length) {
+            for (const r of stale) await syncRoomOoo(Number(r.id), userId);
             roomRows = await rooms();
         }
         const [assets, types, parts, auditRows, policies, users, items] = await Promise.all([
@@ -56,7 +60,7 @@ const schema = z.object({
     asset_id: z.number().int().positive().nullish(),
     source_type: z.enum(['corrective', 'housekeeping_escalation', 'security_damage']).default('corrective'),
     source_task_id: z.string().trim().max(64).optional(),
-    category: z.enum(CATEGORIES),
+    category: z.string().max(40),
     priority: z.enum(PRIORITIES),
     description: z.string().trim().min(1).max(1000),
     blocks_availability: z.boolean().default(false),
@@ -69,6 +73,8 @@ export async function POST(request: Request) {
         const parsed = schema.safeParse(await request.json().catch(() => null));
         if (!parsed.success) return fail('Fill in the category, priority and description.', 400);
         const { room_number, ...input } = parsed.data;
+
+        if (!(await validCategory(input.category))) return fail('Unknown category.', 400);
 
         let roomId = input.room_id ?? null;
         let location = input.location_label ?? '';

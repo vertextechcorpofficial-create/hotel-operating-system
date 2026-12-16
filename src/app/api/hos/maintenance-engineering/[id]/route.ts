@@ -94,7 +94,7 @@ export async function PATCH(request: Request, context: Context) {
             if (input.action === 'reopen') body.resolved_at = null;
             if (input.action === 'verify') body.verified_at = nowUtc();
             await save(body);
-            await log(move.to, input.action === 'assign' ? `Assigned to user ${input.assigned_to}` : input.text);
+            await log(input.action === 'reopen' ? 'reopen' : move.to, input.action === 'assign' ? `Assigned to user ${input.assigned_to}` : input.text);
 
             if (ticket.asset_id && (input.action === 'resolve' || input.action === 'cancel')) {
                 const asset = await directus<Asset>(`maintenance_assets_hos/${ticket.asset_id}`);

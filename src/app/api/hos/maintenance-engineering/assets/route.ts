@@ -1,14 +1,14 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
-import { ASSET_STATUSES, CATEGORIES, type Asset } from '@/modules/hotel-operating-system/maintenance-engineering/shared';
-import { directus, fail, filterParam, nowUtc, withMaintenance } from '../_lib';
+import { ASSET_STATUSES, type Asset } from '@/modules/hotel-operating-system/maintenance-engineering/shared';
+import { directus, fail, filterParam, nowUtc, validCategory, withMaintenance } from '../_lib';
 
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullish();
 const schema = z.object({
     id: z.number().int().positive().optional(),
     asset_tag: z.string().trim().min(1).max(64),
     name: z.string().trim().min(1).max(120),
-    category: z.enum(CATEGORIES),
+    category: z.string().max(40),
     room_id: z.number().int().positive().nullish(),
     location: z.string().trim().max(120).nullish(),
     serial_number: z.string().trim().max(120).nullish(),
@@ -30,6 +30,7 @@ export async function POST(request: Request) {
         const parsed = schema.safeParse(await request.json().catch(() => null));
         if (!parsed.success) return fail('Fill in the asset tag, name and category.', 400);
         const { id, ...input } = parsed.data;
+        if (!(await validCategory(input.category))) return fail('Unknown category.', 400);
         const same = await directus<Asset[]>(`maintenance_assets_hos?limit=2&${filterParam({ asset_tag: { _eq: input.asset_tag } })}`);
         if (same.some((a) => a.id !== id)) return fail('That asset tag is already used.', 409);
         await directus(id ? `maintenance_assets_hos/${id}` : 'maintenance_assets_hos', {

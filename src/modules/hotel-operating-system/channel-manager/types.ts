@@ -19,6 +19,8 @@ export interface InventoryDateCell {
   confirmed: number;
   groupHolds: number;
   cap: number;
+  /** Set only when staff change the cap by hand. */
+  manualCap?: number;
   stopSell: boolean;
 }
 

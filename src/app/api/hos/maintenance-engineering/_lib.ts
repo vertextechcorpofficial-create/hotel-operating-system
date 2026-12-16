@@ -1,6 +1,6 @@
 import { directus, fail, filterParam, nowUtc, staffUserId } from '../staff-operations/_lib';
 import { getRoomOpsStore, pushRoomOpsAudit } from '@/modules/hotel-operating-system/room-management/lib/room-ops-store';
-import { manilaDay, type Ticket } from '@/modules/hotel-operating-system/maintenance-engineering/shared';
+import { CATEGORIES, manilaDay, type Asset, type Policy, type Ticket } from '@/modules/hotel-operating-system/maintenance-engineering/shared';
 import { NextResponse } from 'next/server';
 
 export { directus, fail, filterParam, nowUtc, staffUserId };
@@ -27,7 +27,7 @@ export async function withMaintenance(run: (userId: number) => Promise<NextRespo
 export const audit = (entry: { work_order_id: number | null; room_id: number | null; action: string; detail?: string; user_id: number }) =>
     directus('maintenance_audit_hos', { method: 'POST', body: { ...entry, created_at: nowUtc() } });
 
-async function isOccupied(roomId: number, operationalStatus: number | null) {
+export async function isOccupied(roomId: number, operationalStatus: number | null) {
     if (operationalStatus === 2) return true;
     const items = await directus<unknown[]>(`reservation_items_hos?limit=1&fields=id&${filterParam({ _and: [
         { room_id: { _eq: roomId } }, { night_date: { _eq: today() } }, { reservation_id: { status: { _eq: 'Checked-In' } } },
@@ -67,23 +67,77 @@ export async function syncRoomOoo(roomId: number, userId: number): Promise<'bloc
     const blockers = tickets.filter((t) => truthy(t.blocks_availability));
     const save = (body: Record<string, unknown>) => directus(`rooms_hos/${roomId}`, { method: 'PATCH', body: { ...body, updated_by: userId } });
 
+    const current = room.ooo_reason ?? '';
+    const opStatus = relId(room.operational_status_id);
+    // A block set by hand (Room Management) must survive after the repair is verified.
+    const held = current.startsWith('HOLD:') ? current.slice(5).split(' | ')[0]
+        : (truthy(room.is_ooo) ? !/^(WO|PM)-/.test(current) : opStatus === 5) ? current || 'Manual hold' : null;
+
     if (blockers.length) {
-        const reason = blockers.map((t) => t.ticket_code).join(', ');
+        const codes = blockers.map((t) => t.ticket_code).join(', ');
+        const reason = held ? `HOLD:${held} | ${codes}` : codes;
         const until = blockers.map((t) => t.eta).filter(Boolean).sort().pop() ?? null;
-        if (truthy(room.is_ooo)) {
-            if (room.ooo_reason !== reason || (room.ooo_until ?? null) !== until) await save({ ooo_reason: reason, ooo_until: until });
+        if (truthy(room.is_ooo) && (!held || current.startsWith('HOLD:'))) {
+            if (current !== reason || (room.ooo_until ?? null) !== until || opStatus !== 5) await save({ ooo_reason: reason, ooo_until: until, operational_status_id: 5 });
             return 'blocked';
         }
-        if (await isOccupied(roomId, relId(room.operational_status_id))) return 'pending';
+        if (await isOccupied(roomId, opStatus)) return 'pending';
         await save({ is_ooo: true, ooo_reason: reason, ooo_until: until, operational_status_id: 5 });
-        await audit({ work_order_id: blockers[0].id, room_id: roomId, action: 'ooo_start', detail: reason, user_id: userId });
+        await audit({ work_order_id: blockers[0].id, room_id: roomId, action: 'ooo_start', detail: codes, user_id: userId });
         syncStore(roomId, true, room.room_number, userId);
         return 'blocked';
     }
     // Only release blocks that this module made, never a manual Out of Order.
-    if (!truthy(room.is_ooo) || !/^(WO|PM)-/.test(room.ooo_reason ?? '')) return 'none';
+    if (truthy(room.is_ooo) && current.startsWith('HOLD:')) {
+        await save({ ooo_reason: held, operational_status_id: 5 });
+        await audit({ work_order_id: null, room_id: roomId, action: 'ooo_end', detail: current.split(' | ')[1], user_id: userId });
+        return 'none';
+    }
+    if (!truthy(room.is_ooo) || !/^(WO|PM)-/.test(current)) return 'none';
     await save({ is_ooo: false, ooo_reason: null, ooo_until: null, operational_status_id: 1, housekeeping_status_id: 2 });
     await audit({ work_order_id: null, room_id: roomId, action: 'ooo_end', detail: room.ooo_reason ?? undefined, user_id: userId });
     syncStore(roomId, false, room.room_number, userId);
     return 'released';
+}
+
+/** Ticket codes that currently block a room. Empty when the maintenance tables are not set up yet. */
+export async function maintenanceHold(roomId: number): Promise<string | null> {
+    try {
+        const tickets = await directus<Ticket[]>(`${ORDERS}?limit=-1&${filterParam({ _and: [{ room_id: { _eq: roomId } }, { status: { _nin: ['verified', 'cancelled'] } }] })}`);
+        return tickets.filter((t) => truthy(t.blocks_availability)).map((t) => t.ticket_code).join(', ') || null;
+    } catch (error) {
+        console.warn('Maintenance check skipped:', error);
+        return null;
+    }
+}
+
+export async function validCategory(code: string) {
+    if ((CATEGORIES as readonly string[]).includes(code)) return true;
+    const found = await directus<Policy[]>(`maintenance_policies_hos?limit=1&${filterParam({ _and: [{ kind: { _eq: 'category' } }, { code: { _eq: code } }, { value: { _eq: 1 } }] })}`);
+    return found.length > 0;
+}
+
+/** One work order per asset and due date, so running it again makes no duplicates. */
+export async function generatePm(userId: number) {
+    const assets = await directus<Asset[]>(`maintenance_assets_hos?limit=-1&${filterParam({ _and: [{ next_pm_at: { _lte: today() } }, { status: { _neq: 'decommissioned' } }] })}`);
+    let created = 0;
+    for (const a of assets) {
+        if (!a.pm_interval_days || !a.next_pm_at) continue;
+        const same = await directus<Ticket[]>(`${ORDERS}?limit=1&${filterParam({ _and: [{ asset_id: { _eq: a.id } }, { source_type: { _eq: 'preventive' } }, { due_date: { _eq: a.next_pm_at } }] })}`);
+        if (same.length) continue;
+        // The code holds asset and due date, and ticket_code is unique, so two runs at once cannot both insert.
+        const code = `PM-${a.id}-${a.next_pm_at.replace(/-/g, '')}`;
+        const ticket = await directus<Ticket>(ORDERS, {
+            method: 'POST',
+            body: {
+                ticket_code: code, room_id: a.room_id, location_label: a.location || a.name, area_type: a.room_id ? 'room' : 'boh', asset_id: a.id,
+                source_type: 'preventive', category: a.category, priority: 'medium', status: 'open', blocks_availability: false,
+                description: `Preventive maintenance: ${a.name} (${a.asset_tag})`, due_date: a.next_pm_at,
+                reported_by: userId, created_by: userId, updated_by: userId, created_at: nowUtc(),
+            },
+        });
+        await audit({ work_order_id: ticket.id, room_id: a.room_id, action: 'created', detail: `${code} generated`, user_id: userId });
+        created++;
+    }
+    return created;
 }

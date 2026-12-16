@@ -33,7 +33,7 @@ export interface Asset {
 export interface Room { id: number; room_number: string; floor_number: number | null; type_id: number | null; operational_status_id: number | null; is_ooo: boolean }
 export interface Part { id: number; work_order_id: number; part_name: string; qty: number | string; unit_cost: number | string; total_cost: number | string; logged_by: number }
 export interface AuditRow { id: number; work_order_id: number | null; room_id: number | null; action: string; detail: string | null; user_id: number; created_at: string }
-export interface Policy { id: number; kind: "sla" | "part"; code: string; value: number | string }
+export interface Policy { id: number; kind: "sla" | "part" | "category"; code: string; value: number | string }
 export interface Workspace {
   today: string; tickets: Ticket[]; assets: Asset[]; rooms: Room[]; types: { id: number; name: string; price: number | string }[];
   parts: Part[]; audit: AuditRow[]; policies: Policy[]; staff: { id: number; name: string }[]; arrivals: number[];
@@ -45,6 +45,9 @@ export const manilaDay = (t: number) => new Date(t + 8 * 3600000).toISOString().
 export const plusDays = (date: string, n: number) => new Date(Date.parse(`${date}T00:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
 export const isActive = (t: Ticket) => t.status !== "verified" && t.status !== "cancelled";
 const isDone = (t: Ticket) => t.status === "resolved" || t.status === "verified";
+
+/** Built-in categories from the spec, plus any added in Policies (value 1 = active). */
+export const categories = (w: Workspace): string[] => [...CATEGORIES, ...w.policies.filter((p) => p.kind === "category" && Number(p.value) === 1).map((p) => p.code)];
 
 export const slaHours = (w: Workspace, p: Priority) => Number(w.policies.find((x) => x.kind === "sla" && x.code === p)?.value) || DEFAULT_SLA[p];
 export const elapsedHours = (t: Ticket, now: number) => ((t.resolved_at ? ms(t.resolved_at) : now) - ms(t.created_at)) / 3600000;
@@ -60,10 +63,11 @@ export function pmCompliance(tickets: Ticket[], today: string) {
   return due.length ? (onTime.length / due.length) * 100 : null;
 }
 
-/** First-time fix: no new ticket for the same room and category within 14 days of the repair. */
-export function firstTimeFix(tickets: Ticket[]) {
+/** First-time fix: never reopened, and no new ticket for the same room and category within 14 days of the repair. */
+export function firstTimeFix(tickets: Ticket[], audit: AuditRow[]) {
+  const reopened = new Set(audit.filter((a) => a.action === "reopen").map((a) => a.work_order_id));
   const done = tickets.filter((t) => isDone(t) && t.room_id && t.resolved_at);
-  const again = done.filter((t) => tickets.some((o) => o.id !== t.id && o.status !== "cancelled" && o.room_id === t.room_id && o.category === t.category
+  const again = done.filter((t) => reopened.has(t.id) || tickets.some((o) => o.id !== t.id && o.status !== "cancelled" && o.room_id === t.room_id && o.category === t.category
     && ms(o.created_at) >= ms(t.resolved_at) && ms(o.created_at) - ms(t.resolved_at) <= 14 * 86400000));
   return done.length ? ((done.length - again.length) / done.length) * 100 : null;
 }

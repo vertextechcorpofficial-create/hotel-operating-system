@@ -18,6 +18,9 @@ interface RoomRecord {
     floor_number?: number;
     type_id?: { id: number; name: string } | number;
     operational_status_id?: { id: number; status_name: string } | number;
+    is_ooo?: boolean | number | null;
+    ooo_reason?: string | null;
+    ooo_until?: string | null;
     housekeeping_status_id?: { id: number; status_name: string } | number;
     [key: string]: unknown;
 }
@@ -122,6 +125,17 @@ export function RoomDataTable() {
         {
             accessorKey: "room_number",
             header: "Room Number",
+            cell: ({ row }) => (
+                <div>
+                    {row.original.room_number}
+                    {row.original.is_ooo ? (
+                        <p className="text-xs font-semibold text-rose-600">
+                            Out of Order: {row.original.ooo_reason}
+                            {row.original.ooo_until ? ` (until ${row.original.ooo_until.slice(0, 10)})` : ""}
+                        </p>
+                    ) : null}
+                </div>
+            ),
         },
         {
             accessorKey: "floor_number",

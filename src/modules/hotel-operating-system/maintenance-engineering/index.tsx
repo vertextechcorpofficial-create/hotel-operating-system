@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import {
-  AREAS, ASSET_STATUSES, CATEGORIES, PAGES, PRIORITIES, STATUSES, alerts, duration, elapsedHours, firstTimeFix, isActive, label, manilaDay, ms,
+  AREAS, ASSET_STATUSES, CATEGORIES, PAGES, PRIORITIES, STATUSES, alerts, categories, duration, elapsedHours, firstTimeFix, isActive, label, manilaDay, ms,
   mttr, oooNights, plusDays, pmCompliance, slaHours, type Asset, type PageKey, type Ticket, type Workspace,
 } from "./shared";
 import { Drawer, type Send } from "./drawer";
@@ -121,7 +121,7 @@ function Queue({ data, now, busy, send, link, who, open }: Props) {
     ["Urgent response ≤30 min", pct(urgent.length ? (urgent.filter((t) => ms(t.responded_at) - ms(t.created_at) <= 1800000).length / urgent.length) * 100 : null), "Critical and High"],
     ["PM compliance", pct(pmCompliance(data.tickets, data.today)), "Target ≥95%"],
     ["OOO room-nights", `${lost} (${((lost / (rooms * Number(data.today.slice(8)))) * 100).toFixed(1)}%)`, "This month, target ≤1.5%"],
-    ["First-time fix", pct(firstTimeFix(data.tickets)), "Target ≥90%"],
+    ["First-time fix", pct(firstTimeFix(data.tickets, data.audit)), "Target ≥90%"],
   ];
 
   return (
@@ -136,7 +136,7 @@ function Queue({ data, now, busy, send, link, who, open }: Props) {
       )}
       <div className="flex flex-wrap items-center gap-2">
         <Select value={f.priority} set={set("priority")} all="All priorities" options={opts(PRIORITIES)} />
-        <Select value={f.category} set={set("category")} all="All categories" options={opts(CATEGORIES)} />
+        <Select value={f.category} set={set("category")} all="All categories" options={opts(categories(data))} />
         <Select value={f.place} set={set("place")} all="All locations" options={[...floors.map((n) => [`floor:${n}`, `Floor ${n}`] as [string, string]), ["public", "Public Area"], ["boh", "Back-of-House"]]} />
         <input className={`${FIELD} w-28`} placeholder="Room no." value={f.room} onChange={(e) => set("room")(e.target.value)} />
         <Select value={f.status} set={set("status")} all="All statuses" options={opts(STATUSES)} />
@@ -186,7 +186,7 @@ function NewTicket({ data, busy, send, done }: { data: Workspace; busy: boolean;
       {room ? <Select value={n.room_id} set={set("room_id")} all="Choose room" options={data.rooms.map((r) => [String(r.id), `Room ${r.room_number}`])} />
         : <input className={FIELD} placeholder="Location (e.g. Lobby Chiller)" value={n.location_label} onChange={(e) => set("location_label")(e.target.value)} />}
       <Select value={n.asset_id} set={set("asset_id")} all="No asset" options={data.assets.map((a) => [String(a.id), `${a.asset_tag} ${a.name}`])} />
-      <Select value={n.category} set={set("category")} all="Category" options={opts(CATEGORIES)} />
+      <Select value={n.category} set={set("category")} all="Category" options={opts(categories(data))} />
       <Select value={n.priority} set={(v) => set("priority")(v || "medium")} all="Priority" options={opts(PRIORITIES)} />
       <Select value={n.source_type} set={(v) => set("source_type")(v || "corrective")} all="Source" options={opts(["corrective", "security_damage"])} />
       <input className={`${FIELD} flex-1 basis-64`} placeholder="What is wrong?" value={n.description} onChange={(e) => set("description")(e.target.value)} />
@@ -259,7 +259,7 @@ function Assets({ data, busy, send, link }: Props) {
   return (
     <>
       <div className="flex flex-wrap gap-2">
-        <Select value={f.category} set={(v) => setF({ ...f, category: v })} all="All categories" options={opts(CATEGORIES)} />
+        <Select value={f.category} set={(v) => setF({ ...f, category: v })} all="All categories" options={opts(categories(data))} />
         <Select value={f.warranty} set={(v) => setF({ ...f, warranty: v })} all="Any warranty" options={["In warranty", "Expired", "None"].map((v) => [v, v])} />
         <input className={FIELD} placeholder="Location" value={f.location} onChange={(e) => setF({ ...f, location: e.target.value })} />
         <Button size="sm" onClick={() => form()}>+ New asset</Button>
@@ -267,7 +267,7 @@ function Assets({ data, busy, send, link }: Props) {
       {edit && (
         <Card className="flex-row flex-wrap items-end gap-2 p-3">
           {ASSET_FIELDS.map(([key, text, type]) => <label key={key} className="grid text-xs">{text}<input className={FIELD} type={type} value={edit[key] ?? ""} onChange={(e) => setEdit({ ...edit, [key]: e.target.value })} /></label>)}
-          <Select value={edit.category ?? ""} set={(v) => setEdit({ ...edit, category: v })} all="Category" options={opts(CATEGORIES)} />
+          <Select value={edit.category ?? ""} set={(v) => setEdit({ ...edit, category: v })} all="Category" options={opts(categories(data))} />
           <Select value={edit.room_id ?? ""} set={(v) => setEdit({ ...edit, room_id: v })} all="Not in a room" options={data.rooms.map((r) => [String(r.id), `Room ${r.room_number}`])} />
           <Select value={edit.status ?? ""} set={(v) => setEdit({ ...edit, status: v || "operational" })} all="Status" options={opts(ASSET_STATUSES)} />
           <Button size="sm" disabled={busy || !edit.asset_tag || !edit.name || !edit.category} onClick={async () => {
@@ -346,6 +346,9 @@ function Reports({ data, link, who }: Props) {
   };
   const floors = [...new Set(data.rooms.map((r) => r.floor_number).filter((n) => n !== null))].map((n) => [String(n), `Floor ${n}`] as [string, string]);
   const hours = (v: number | null) => (v === null ? "—" : duration(v));
+  const months = [...new Set(inRange.map((t) => manilaDay(ms(t.created_at)).slice(0, 7)))].sort();
+  const heat = (floor: string, category: string) => inRange.filter((t) => t.category === category && String(data.rooms.find((r) => r.id === t.room_id)?.floor_number) === floor).length;
+  const peak = Math.max(1, ...floors.flatMap(([n]) => categories(data).map((c) => heat(n, c))));
   const roomRows = count((t) => (t.room_id ? String(t.room_id) : null));
   const roomNo = (id: number) => data.rooms.find((r) => r.id === id)?.room_number ?? String(id);
   return (
@@ -354,7 +357,7 @@ function Reports({ data, link, who }: Props) {
         <Range from={f.from} to={f.to} set={(from, to) => setF({ ...f, from, to })} />
         <Select value={f.floor} set={(v) => setF({ ...f, floor: v })} all="All floors" options={floors} />
         <Select value={f.type} set={(v) => setF({ ...f, type: v })} all="All room types" options={data.types.map((t) => [String(t.id), t.name])} />
-        <Select value={f.category} set={(v) => setF({ ...f, category: v })} all="All categories" options={opts(CATEGORIES)} />
+        <Select value={f.category} set={(v) => setF({ ...f, category: v })} all="All categories" options={opts(categories(data))} />
       </div>
       <Report title="MTTR and SLA compliance" name="mttr-sla" head={["Priority", "Tickets", "Resolved", "MTTR", "Target (h)", "Within SLA"]} rows={PRIORITIES.map((p) => {
         const all = inRange.filter((t) => t.priority === p && t.source_type !== "preventive");
@@ -389,6 +392,15 @@ function Reports({ data, link, who }: Props) {
         <Bars title="Defects by floor" data={count((t) => { const r = data.rooms.find((x) => x.id === t.room_id); return r ? `Floor ${r.floor_number}` : null; })} />
         <Bars title="Technician workload" data={count((t) => (t.assigned_to ? who(t.assigned_to) : null))} />
       </div>
+      <Bars title="MTTR trend (hours, by month reported)" data={months.flatMap((m) => {
+        const v = mttr(inRange.filter((t) => manilaDay(ms(t.created_at)).startsWith(m)));
+        return v === null ? [] : [[m, Math.round(v * 10) / 10] as [string, number]];
+      })} />
+      <h3 className="font-bold">Floor defect heatmap</h3>
+      <Grid head={["Floor", ...categories(data).map(label)]} rows={floors.map(([n, name]) => [name, ...categories(data).map((c) => {
+        const count = heat(n, c);
+        return <span key={c} className="block rounded px-2 py-1 text-center" style={{ backgroundColor: count ? `rgba(239,68,68,${0.15 + (count / peak) * 0.55})` : undefined }}>{count}</span>;
+      })])} />
       <Grid head={["Technician", "Resolved", "MTTR"]} rows={[...new Set(inRange.map((t) => t.assigned_to).filter((id) => id))].map((id) => {
         const mine = inRange.filter((t) => t.assigned_to === id);
         return [who(id), mine.filter((t) => t.resolved_at).length, hours(mttr(mine))];
@@ -400,6 +412,8 @@ function Reports({ data, link, who }: Props) {
 function Policies({ data, busy, send }: Props) {
   const [sla, setSla] = useState<Record<string, string>>({});
   const [part, setPart] = useState({ code: "", value: "" });
+  const [category, setCategory] = useState("");
+  const custom = data.policies.filter((p) => p.kind === "category" && Number(p.value) === 1);
   const save = (kind: string, code: string, value: number) => send(`${API}/policies`, "POST", { kind, code, value });
   return (
     <>
@@ -415,7 +429,14 @@ function Policies({ data, busy, send }: Props) {
         <Button size="sm" disabled={busy || !part.code.trim() || part.value === ""} onClick={async () => { if (await save("part", part.code, Number(part.value))) setPart({ code: "", value: "" }); }}>Save part</Button>
       </div>
       <Grid head={["Part", "Unit cost"]} rows={data.policies.filter((p) => p.kind === "part").map((p) => [p.code, peso(Number(p.value))])} />
-      <p className="text-muted-foreground text-sm">PM schedules are set per asset in the Asset Registry. Categories are fixed: {CATEGORIES.map(label).join(", ")}.</p>
+      <h3 className="font-bold">Asset categories</h3>
+      <p className="text-muted-foreground text-sm">Built in: {CATEGORIES.map(label).join(", ")}.</p>
+      <div className="flex flex-wrap gap-2">
+        <input className={FIELD} placeholder="New category" value={category} onChange={(e) => setCategory(e.target.value)} />
+        <Button size="sm" disabled={busy || !category.trim()} onClick={async () => { if (await save("category", category, 1)) setCategory(""); }}>Add category</Button>
+      </div>
+      <Grid head={["Added category", ""]} rows={custom.map((p) => [label(p.code), <Button key="x" size="sm" variant="outline" disabled={busy} onClick={() => save("category", p.code, 0)}>Remove</Button>])} />
+      <p className="text-muted-foreground text-sm">PM schedules are set per asset in the Asset Registry.</p>
     </>
   );
 }

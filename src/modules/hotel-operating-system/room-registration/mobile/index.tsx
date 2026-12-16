@@ -26,6 +26,7 @@ interface RoomRecord {
     floor_number?: number;
     type_id?: { id: number; name: string } | number;
     operational_status_id?: { id: number; status_name: string } | number;
+    is_ooo?: boolean | number | null;
     housekeeping_status_id?: { id: number; status_name: string } | number;
     [key: string]: unknown;
 }
@@ -181,6 +182,7 @@ export default function RoomRegistrationMobile() {
                                             <Badge variant="secondary" className="text-[11px]">
                                                 {statusName(room.housekeeping_status_id, hkStatuses)}
                                             </Badge>
+                                            {room.is_ooo ? <Badge variant="destructive" className="text-[11px]">Out of Order</Badge> : null}
                                         </div>
                                     </div>
                                     <DropdownMenu>

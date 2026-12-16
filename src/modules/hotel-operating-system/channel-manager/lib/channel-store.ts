@@ -629,7 +629,8 @@ export async function fetchDirectusLiveInventory(
         dateCells[d] = {
           confirmed,
           groupHolds: effectiveHolds,
-          cap: prevCell ? Math.min(prevCell.cap, Math.max(0, physicalRooms - outOfOrder)) : maxAlloc,
+          cap: prevCell?.manualCap !== undefined ? Math.min(prevCell.manualCap, Math.max(0, physicalRooms - outOfOrder)) : maxAlloc,
+          manualCap: prevCell?.manualCap,
           stopSell: prevCell?.stopSell ?? false,
         };
       }
