@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { BellRing, ClipboardCheck, History, Users } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -12,7 +12,7 @@ import {
   addDays, canAck, canEdit, counted, currentShift, fmt, forecast, headcount, hhmm, hkAttendantsAM, hours,
   isWork, label, manila, nameOf, overlapError, personOf, prevShift, required, seed, shiftIndex, shiftStart, shiftStatus, slots,
   understaffed, wakeTs, weekStart,
-  type Category, type Dept, type Note, type PageKey, type Person, type Priority, type RosterCode, type Shift, type ShiftCode, type Store, type Wake,
+  type Ack, type Category, type Dept, type Note, type PageKey, type Person, type Priority, type RosterCode, type Shift, type ShiftCode, type Store, type Wake,
 } from "./data";
 
 const KEY = "hos-staff-ops-v1";
@@ -74,6 +74,21 @@ function CoverageChart({ days, shifts }: { days: string[]; shifts: Shift[] }) {
   );
 }
 
+interface ApiNote { id: number; business_date: string; shift_code: ShiftCode; department: string; priority: Priority; category: Category; room_number: string | null; reservation_id: number | null; message: string; requires_followup: boolean | number; status: Note["status"]; created_by: number; created_at: string; resolved_by: number | null; resolved_at: string | null }
+interface ApiAck { id: number; business_date: string; shift_code: ShiftCode; department: string; acknowledged_by: number; acknowledged_at: string; notes: string | null }
+const utc = (v: string) => Date.parse(`${v}Z`);
+const deptOf = (label: string) => (DEPTS.find((d) => DEPT_LABEL[d] === label) ?? "Front Desk") as Dept;
+const toNote = (n: ApiNote): Note => ({
+  id: n.id, date: n.business_date, shift: n.shift_code, dept: deptOf(n.department), priority: n.priority, category: n.category, room: n.room_number ?? "",
+  reservationId: n.reservation_id ? String(n.reservation_id) : undefined, message: n.message, followup: !!n.requires_followup, status: n.status,
+  createdBy: `User ${n.created_by}`, createdAt: utc(n.created_at), resolvedBy: n.resolved_by ? `User ${n.resolved_by}` : undefined, resolvedAt: n.resolved_at ? utc(n.resolved_at) : undefined,
+});
+const toAck = (a: ApiAck): Ack => ({ id: a.id, date: a.business_date, shift: a.shift_code, dept: deptOf(a.department), by: `User ${a.acknowledged_by}`, at: utc(a.acknowledged_at), notes: a.notes ?? "" });
+function loadLocal(): Store {
+  try { const data = JSON.parse(localStorage.getItem(KEY) ?? "null") as Store | null; if (data) return data; } catch { /* use sample data */ }
+  return seed(now());
+}
+
 export default function StaffOperationsModule({ page }: { page: PageKey }) {
   const [store, setStore] = useState<Store | null>(null);
   const [msg, setMsg] = useState("");
@@ -86,17 +101,38 @@ export default function StaffOperationsModule({ page }: { page: PageKey }) {
   const [week, setWeek] = useState("");
   const [rep, setRep] = useState("compliance");
   const [add, setAdd] = useState({ userId: "fd1", date: "", code: "AM" as ShiftCode, start: "06:00", end: "14:00", zone: "" });
+  const [live, setLive] = useState(false);
   const [, setTick] = useState(0);
 
+  // Handover notes and acknowledgments come from Directus when it is reachable. Wake-up calls and roster are still sample data.
+  const loadLive = useCallback(async () => {
+    try {
+      const q = new URLSearchParams();
+      if (dateF) q.set("date", dateF);
+      if (shiftF) q.set("shift", shiftF);
+      const res = await fetch(`/api/hos/staff-operations/handover?${q}`, { cache: "no-store" });
+      if (res.ok) {
+        const json = (await res.json()) as { source?: string; data?: { notes: ApiNote[]; carryover: ApiNote[]; previousAcks: ApiAck[] } };
+        if (json.source === "directus" && json.data) {
+          const d = json.data;
+          setLive(true);
+          setStore((s) => ({ ...(s ?? loadLocal()), notes: [...d.notes, ...d.carryover].map(toNote), acks: d.previousAcks.map(toAck) }));
+          return;
+        }
+      }
+    } catch { /* fall back to sample data */ }
+    setLive(false);
+  }, [dateF, shiftF]);
+
   useEffect(() => {
-    const load = setTimeout(() => {
-      let data: Store | null = null;
-      try { data = JSON.parse(localStorage.getItem(KEY) ?? "null"); } catch { /* use sample data */ }
-      setStore(data ?? seed(now()));
-    }, 0);
+    const load = setTimeout(() => setStore((s) => s ?? loadLocal()), 0);
     const timer = setInterval(() => setTick((n) => n + 1), 15000);
     return () => { clearTimeout(load); clearInterval(timer); };
   }, []);
+  useEffect(() => {
+    const load = setTimeout(() => { void loadLive(); }, 0);
+    return () => clearTimeout(load);
+  }, [loadLive]);
 
   if (!store) return <p className="text-muted-foreground p-6 text-sm">Loading…</p>;
   const { notes, acks, wakes, shifts, reservations, audit } = store;
@@ -146,6 +182,15 @@ export default function StaffOperationsModule({ page }: { page: PageKey }) {
   const selDate = dateF || cur.date;
   const selShift = (shiftF || cur.code) as ShiftCode;
   const selIdx = shiftIndex(selDate, selShift);
+  const sendLive = async (path: string, method: string, body: unknown) => {
+    try {
+      const res = await fetch(`/api/hos/staff-operations/handover${path}`, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      const json = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) { setMsg(json.error ?? "Could not save."); return false; }
+    } catch { setMsg("Could not reach the server."); return false; }
+    await loadLive();
+    return true;
+  };
   const postNote = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const form = e.currentTarget;
@@ -155,7 +200,12 @@ export default function StaffOperationsModule({ page }: { page: PageKey }) {
     const priority = String(f.get("priority")) as Priority;
     const dept = String(f.get("dept")) as Dept;
     if (!message) return setMsg("Write the handover note first.");
-    if (priority === "pinned" && !canEdit(actor, dept)) return setMsg("Only the department head, HR or the GM can pin a note.");
+    if (!live && priority === "pinned" && !canEdit(actor, dept)) return setMsg("Only the department head, HR or the GM can pin a note.");
+    if (live) {
+      void sendLive("", "POST", { department: DEPT_LABEL[dept], priority, category: cat, room_number: tag || undefined, message, requires_followup: f.get("followup") === "on" })
+        .then((ok) => { if (ok) { form.reset(); setCat("general"); setMsg("Note saved to Directus."); } });
+      return;
+    }
     let res = undefined as Store["reservations"][number] | undefined;
     if (tag) {
       res = reservations.find((r) => (r.status === "checked_in" || r.status === "confirmed") && (tag === r.room || tag === r.id.toLowerCase() || tag.startsWith(`${r.room} `) || r.guest.toLowerCase() === tag));
@@ -170,13 +220,18 @@ export default function StaffOperationsModule({ page }: { page: PageKey }) {
   };
   const updateNote = (n: Note, patch: Partial<Note>, action: string) => {
     setMsg("");
+    if (live) { void sendLive(`/${n.id}`, "PATCH", patch.status ? { status: patch.status } : { priority: patch.priority }); return; }
     commit({ notes: notes.map((x) => (x.id === n.id ? { ...x, ...patch } : x)) }, action, `#${n.id} ${n.dept}`);
   };
   const doAck = (e: FormEvent<HTMLFormElement>, dept: Dept) => {
     e.preventDefault();
-    if (!canAck(actor, dept)) return setMsg(`Only the ${dept} supervisor, HR or the GM can acknowledge this handover.`);
+    if (!live && !canAck(actor, dept)) return setMsg(`Only the ${dept} supervisor, HR or the GM can acknowledge this handover.`);
     const out = prevShift(cur.date, cur.code);
     const text = String(new FormData(e.currentTarget).get("notes") ?? "");
+    if (live) {
+      void sendLive("/acknowledge", "POST", { department: DEPT_LABEL[dept], notes: text || undefined }).then((ok) => { if (ok) setMsg(`${dept} handover acknowledged.`); });
+      return;
+    }
     commit({ acks: [...acks, { id: maxId(acks), date: out.date, shift: out.code, dept, by: actor.name, at: now(), notes: text }] }, "handover acknowledged", `${dept}: ${out.date} ${out.code}`);
     setMsg(`${dept} handover acknowledged.`);
   };
@@ -410,6 +465,7 @@ export default function StaffOperationsModule({ page }: { page: PageKey }) {
           </Card>
         ))}
       </div>
+      <p className="text-muted-foreground text-xs">{live ? "Handover notes and acknowledgments are saved in Directus. Wake-up calls and roster are still sample data." : "Sample mode: Directus is not reachable, changes stay in this browser."}</p>
       {msg && <p role="status" className="bg-muted rounded-md px-3 py-2 text-sm">{msg}</p>}
       {dueWakes.length > 0 && page !== "wake-up" && (
         <p role="alert" className="animate-pulse rounded-md bg-orange-100 px-3 py-2 text-sm font-semibold text-orange-800">
