@@ -169,7 +169,7 @@ function Queue({ data, now, busy, send, link, who, open }: Props) {
         <Report title="Work order register" name="work-order-register" head={["Code", "Location", "Category", "Priority", "Status", "Technician", "Elapsed", "Blocks", "Cost"]}
           rows={rows.map((t) => [t.ticket_code, t.location_label, label(t.category), label(t.priority), label(t.status), who(t.assigned_to), duration(elapsedHours(t, now)), t.blocks_availability ? "Yes" : "No", String(Number(t.actual_cost ?? 0))])} />
       )}
-      {view === "table" && <div className="flex flex-wrap gap-3 text-sm">Open: {rows.filter(isActive).map((t) => <span key={t.id}>{link(t)}</span>)}</div>}
+      {view === "table" && <div className="flex flex-wrap gap-3 text-sm">Open a ticket: {rows.map((t) => <span key={t.id}>{link(t)}</span>)}</div>}
       {view === "calendar" && <Month data={data} tickets={rows} open={open} />}
     </>
   );
@@ -270,7 +270,7 @@ function Assets({ data, busy, send, link }: Props) {
           <Select value={edit.category ?? ""} set={(v) => setEdit({ ...edit, category: v })} all="Category" options={opts(categories(data))} />
           <Select value={edit.room_id ?? ""} set={(v) => setEdit({ ...edit, room_id: v })} all="Not in a room" options={data.rooms.map((r) => [String(r.id), `Room ${r.room_number}`])} />
           <Select value={edit.status ?? ""} set={(v) => setEdit({ ...edit, status: v || "operational" })} all="Status" options={opts(ASSET_STATUSES)} />
-          <Button size="sm" disabled={busy || !edit.asset_tag || !edit.name || !edit.category} onClick={async () => {
+          <Button size="sm" disabled={busy || !edit.asset_tag?.trim() || !edit.name?.trim() || !edit.category} onClick={async () => {
             const num = (v?: string) => (v ? Number(v) : null);
             const body = {
               ...Object.fromEntries(ASSET_FIELDS.map(([k]) => [k, edit[k] || null])), asset_tag: edit.asset_tag, name: edit.name, category: edit.category,

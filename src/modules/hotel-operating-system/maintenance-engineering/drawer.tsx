@@ -76,7 +76,7 @@ export function Drawer({ ticket: t, data, now, busy, send, close }: { ticket: Ti
           <div className="space-y-3 rounded-lg border p-3">
             {t.room_id && (
               <label className="flex items-center gap-2 font-semibold">
-                <input type="checkbox" checked={t.blocks_availability} disabled={busy} onChange={(e) => act("block", { blocks_availability: e.target.checked })} />
+                <input type="checkbox" checked={t.blocks_availability} disabled={busy || (t.status === "resolved" && t.blocks_availability)} onChange={(e) => act("block", { blocks_availability: e.target.checked })} />
                 Out of Order (blocks the room)
               </label>
             )}

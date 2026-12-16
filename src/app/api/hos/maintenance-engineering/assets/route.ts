@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
-import { ASSET_STATUSES, type Asset } from '@/modules/hotel-operating-system/maintenance-engineering/shared';
+import { ASSET_STATUSES, manilaDay, plusDays, type Asset } from '@/modules/hotel-operating-system/maintenance-engineering/shared';
 import { directus, fail, filterParam, nowUtc, validCategory, withMaintenance } from '../_lib';
 
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullish();
@@ -33,6 +33,8 @@ export async function POST(request: Request) {
         if (!(await validCategory(input.category))) return fail('Unknown category.', 400);
         const same = await directus<Asset[]>(`maintenance_assets_hos?limit=2&${filterParam({ asset_tag: { _eq: input.asset_tag } })}`);
         if (same.some((a) => a.id !== id)) return fail('That asset tag is already used.', 409);
+        // Without a first due date the asset would never get a PM ticket.
+        if (input.pm_interval_days && !input.next_pm_at) input.next_pm_at = plusDays(input.last_pm_at ?? manilaDay(Date.now()), input.pm_interval_days);
         await directus(id ? `maintenance_assets_hos/${id}` : 'maintenance_assets_hos', {
             method: id ? 'PATCH' : 'POST',
             body: { ...input, updated_by: userId, ...(id ? {} : { created_by: userId, created_at: nowUtc() }) },

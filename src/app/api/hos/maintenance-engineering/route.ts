@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { userNames } from '../staff-operations/_lib';
 import { AREAS, PRIORITIES, type Asset, type Ticket } from '@/modules/hotel-operating-system/maintenance-engineering/shared';
-import { ORDERS, audit, directus, fail, filterParam, generatePm, nowUtc, relId, syncRoomOoo, today, truthy, validCategory, withMaintenance } from './_lib';
+import { ORDERS, audit, directus, fail, filterParam, generatePm, nowUtc, once, relId, syncRoomOoo, today, truthy, validCategory, withMaintenance } from './_lib';
 
 export async function GET() {
     return withMaintenance(async (userId) => {
@@ -64,8 +64,8 @@ const schema = z.object({
     priority: z.enum(PRIORITIES),
     description: z.string().trim().min(1).max(1000),
     blocks_availability: z.boolean().default(false),
-    estimated_cost: z.number().min(0).nullish(),
-    eta: z.string().trim().max(32).nullish(),
+    estimated_cost: z.number().min(0).max(10_000_000).nullish(),
+    eta: z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?$/).nullish(),
 });
 
 export async function POST(request: Request) {
@@ -73,6 +73,9 @@ export async function POST(request: Request) {
         const parsed = schema.safeParse(await request.json().catch(() => null));
         if (!parsed.success) return fail('Fill in the category, priority and description.', 400);
         const { room_number, ...input } = parsed.data;
+        return once(`new:${input.source_task_id ?? `${userId}:${input.room_id ?? room_number ?? input.location_label}:${input.category}`}`, async () => {
+        const asset = input.asset_id ? await directus<Asset>(`maintenance_assets_hos/${input.asset_id}`).catch(() => null) : null;
+        if (input.asset_id && !asset) return fail('Asset not found.', 404);
 
         if (!(await validCategory(input.category))) return fail('Unknown category.', 400);
 
@@ -103,8 +106,9 @@ export async function POST(request: Request) {
         const code = `WO-${today().slice(0, 4)}-${String(created.id).padStart(4, '0')}`;
         await directus(`${ORDERS}/${created.id}`, { method: 'PATCH', body: { ticket_code: code } });
         await audit({ work_order_id: created.id, room_id: roomId, action: 'created', detail: `${code} ${input.priority}`, user_id: userId });
-        if (input.asset_id) await directus(`maintenance_assets_hos/${input.asset_id}`, { method: 'PATCH', body: { status: 'under_repair', updated_by: userId } });
+        if (asset && asset.status !== 'decommissioned') await directus(`maintenance_assets_hos/${input.asset_id}`, { method: 'PATCH', body: { status: 'under_repair', updated_by: userId } });
         const ooo = roomId && input.blocks_availability ? await syncRoomOoo(roomId, userId) : 'none';
         return NextResponse.json({ success: true, data: { id: created.id, ticket_code: code, ooo } });
+        });
     });
 }

@@ -6,6 +6,7 @@ import {
     getRoomOpsStore,
     pushRoomOpsAudit,
 } from '@/modules/hotel-operating-system/room-management/lib/room-ops-store';
+import { syncRoomOoo } from '../../maintenance-engineering/_lib';
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL || process.env.API_BASE_URL;
 
@@ -60,6 +61,9 @@ export async function POST(request: Request) {
             'Content-Type': 'application/json',
             ...(staticToken ? { 'Authorization': `Bearer ${staticToken}` } : {}),
         };
+
+        // Re-apply any open Maintenance block first, in case the room status was changed elsewhere.
+        await syncRoomOoo(roomId, userId).catch((e) => console.error('Maintenance OOO sync failed:', e));
 
         // 0. Clean Room Mandate & OOO Hold Validation
         const roomStatusRes = await fetch(`${API_BASE_URL}/items/rooms_hos/${roomId}?fields=id,room_number,housekeeping_status_id,operational_status_id`, { headers });

@@ -9,6 +9,18 @@ export const today = () => manilaDay(Date.now());
 export const truthy = (v: unknown) => v === true || v === 1 || v === '1';
 export const relId = (v: unknown): number | null => (typeof v === 'number' ? v : v && typeof v === 'object' ? Number((v as { id: number }).id) : null);
 
+const busy = new Set<string>();
+/** Refuses a second identical write while the first is still running (one app server). */
+export async function once(key: string, run: () => Promise<NextResponse>) {
+    if (busy.has(key)) return fail('This is already being saved. Refresh and try again.', 409);
+    busy.add(key);
+    try {
+        return await run();
+    } finally {
+        busy.delete(key);
+    }
+}
+
 /** Login check and error handling. No role checks: HOS has no RBAC yet. */
 export async function withMaintenance(run: (userId: number) => Promise<NextResponse>) {
     try {
@@ -118,7 +130,13 @@ export async function validCategory(code: string) {
 }
 
 /** One work order per asset and due date, so running it again makes no duplicates. */
-export async function generatePm(userId: number) {
+let generating: Promise<number> | null = null;
+export function generatePm(userId: number) {
+    generating ??= createDuePm(userId).finally(() => { generating = null; });
+    return generating;
+}
+
+async function createDuePm(userId: number) {
     const assets = await directus<Asset[]>(`maintenance_assets_hos?limit=-1&${filterParam({ _and: [{ next_pm_at: { _lte: today() } }, { status: { _neq: 'decommissioned' } }] })}`);
     let created = 0;
     for (const a of assets) {

@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { manilaDay, plusDays, type Asset, type Status, type Ticket } from '@/modules/hotel-operating-system/maintenance-engineering/shared';
-import { ORDERS, audit, directus, fail, filterParam, nowUtc, syncRoomOoo, truthy, withMaintenance } from '../_lib';
+import { ORDERS, audit, directus, fail, filterParam, nowUtc, once, syncRoomOoo, truthy, withMaintenance } from '../_lib';
 
 type Context = { params: Promise<{ id: string }> };
 
@@ -23,11 +23,11 @@ const schema = z.object({
     text: z.string().trim().max(1000).optional(),
     blocks_availability: z.boolean().optional(),
     part_name: z.string().trim().min(1).max(120).optional(),
-    qty: z.number().positive().optional(),
-    unit_cost: z.number().min(0).optional(),
-    contractor_cost: z.number().min(0).optional(),
-    labor_minutes: z.number().int().min(0).optional(),
-    photo: z.string().max(700_000).startsWith('data:image/').optional(),
+    qty: z.number().positive().max(10_000).optional(),
+    unit_cost: z.number().min(0).max(10_000_000).optional(),
+    contractor_cost: z.number().min(0).max(10_000_000).optional(),
+    labor_minutes: z.number().int().min(0).max(100_000).optional(),
+    photo: z.string().max(700_000).regex(/^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/).optional(),
 });
 
 export async function GET(_request: Request, context: Context) {
@@ -45,6 +45,7 @@ export async function PATCH(request: Request, context: Context) {
         const parsed = schema.safeParse(await request.json().catch(() => null));
         if (!id || !parsed.success) return fail('Invalid update.', 400);
         const input = parsed.data;
+        return once(`ticket:${id}`, async () => {
         const ticket = await directus<Ticket>(`${ORDERS}/${id}`);
         if (ticket.status === 'verified' || ticket.status === 'cancelled') return fail('This ticket is closed and read-only.', 409);
 
@@ -58,6 +59,8 @@ export async function PATCH(request: Request, context: Context) {
             await log('note', input.text);
         } else if (input.action === 'photo') {
             if (!input.photo) return fail('Choose a photo.', 400);
+            const saved = await directus<unknown[]>(`maintenance_photos_hos?limit=10&fields=id&${filterParam({ work_order_id: { _eq: id } })}`);
+            if (saved.length >= 10) return fail('A ticket can hold 10 photos.', 409);
             await directus('maintenance_photos_hos', { method: 'POST', body: { work_order_id: id, data_url: input.photo, uploaded_by: userId, created_at: nowUtc() } });
             await log('photo', 'Photo added');
         } else if (input.action === 'part') {
@@ -69,6 +72,7 @@ export async function PATCH(request: Request, context: Context) {
         } else if (input.action === 'block') {
             const blocks = input.blocks_availability ?? false;
             if (!ticket.room_id) return fail('Only a room can be placed Out of Order.', 400);
+            if (!blocks && ticket.status === 'resolved') return fail('Verify the ticket to release the room.', 409);
             await save({ blocks_availability: blocks });
             await log(blocks ? 'block_on' : 'block_off');
             const ooo = await syncRoomOoo(ticket.room_id, userId);
@@ -79,6 +83,7 @@ export async function PATCH(request: Request, context: Context) {
             const body: Record<string, unknown> = { status: move.to };
             if (input.action === 'assign') {
                 if (!input.assigned_to) return fail('Choose a technician.', 400);
+                if (!await directus(`user/${input.assigned_to}?fields=user_fname`).catch(() => null)) return fail('That technician was not found.', 404);
                 body.assigned_to = input.assigned_to;
                 if (!ticket.responded_at) body.responded_at = nowUtc();
             }
@@ -96,15 +101,21 @@ export async function PATCH(request: Request, context: Context) {
             await save(body);
             await log(input.action === 'reopen' ? 'reopen' : move.to, input.action === 'assign' ? `Assigned to user ${input.assigned_to}` : input.text);
 
-            if (ticket.asset_id && (input.action === 'resolve' || input.action === 'cancel')) {
+            if (ticket.asset_id && ['resolve', 'cancel', 'reopen'].includes(input.action)) {
                 const asset = await directus<Asset>(`maintenance_assets_hos/${ticket.asset_id}`);
+                const others = await directus<unknown[]>(`${ORDERS}?limit=1&fields=id&${filterParam({ _and: [
+                    { asset_id: { _eq: ticket.asset_id } }, { id: { _neq: id } }, { status: { _nin: ['resolved', 'verified', 'cancelled'] } },
+                ] })}`);
                 const done = manilaDay(Date.now());
-                const pm = input.action === 'resolve' && ticket.source_type === 'preventive';
+                // A finished or skipped PM both move the schedule to the next cycle.
+                const nextCycle = ticket.source_type === 'preventive' && input.action !== 'reopen' && asset.pm_interval_days;
                 await directus(`maintenance_assets_hos/${ticket.asset_id}`, {
                     method: 'PATCH',
                     body: {
-                        status: asset.status === 'decommissioned' ? asset.status : 'operational', updated_by: userId,
-                        ...(pm ? { last_pm_at: done, next_pm_at: asset.pm_interval_days ? plusDays(done, asset.pm_interval_days) : null } : {}),
+                        updated_by: userId,
+                        ...(asset.status === 'decommissioned' ? {} : { status: input.action === 'reopen' || others.length ? 'under_repair' : 'operational' }),
+                        ...(nextCycle ? { next_pm_at: plusDays(done, asset.pm_interval_days!) } : {}),
+                        ...(ticket.source_type === 'preventive' && input.action === 'resolve' ? { last_pm_at: done } : {}),
                     },
                 });
             }
@@ -113,5 +124,6 @@ export async function PATCH(request: Request, context: Context) {
             }
         }
         return NextResponse.json({ success: true });
+        });
     });
 }
