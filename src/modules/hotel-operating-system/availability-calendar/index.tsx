@@ -115,10 +115,19 @@ export default function AvailabilityCalendarModule() {
 
     useHosAutoSync(["rooms-calendar"], () => fetchCalendarData(startDate, endDate, true));
 
-    const handlePrev = () => setStartDate(subDays(startDate, 7));
-    const handleNext = () => setStartDate(addDays(startDate, 7));
+    const minStartDate = startOfDay(new Date());
+    const maxStartDate = addDays(minStartDate, 365);
+
+    const handlePrev = () => {
+        const candidate = subDays(startDate, 7);
+        setStartDate(candidate < minStartDate ? minStartDate : candidate);
+    };
+    const handleNext = () => {
+        const candidate = addDays(startDate, 7);
+        setStartDate(candidate > maxStartDate ? maxStartDate : candidate);
+    };
     const handleToday = () => {
-        setStartDate(startOfDay(new Date()));
+        setStartDate(minStartDate);
         setTodayResetTick((prev) => prev + 1);
     };
 
@@ -178,13 +187,13 @@ export default function AvailabilityCalendarModule() {
 
                     {/* Navigation Controls */}
                     <div className="inline-flex items-center bg-card border border-border rounded-xl shadow-xs overflow-hidden">
-                        <Button variant="ghost" size="icon" onClick={handlePrev} className="rounded-none h-9 w-9 text-muted-foreground hover:text-foreground" title="Previous Week">
+                        <Button variant="ghost" size="icon" onClick={handlePrev} disabled={startDate <= minStartDate} className="rounded-none h-9 w-9 text-muted-foreground hover:text-foreground disabled:opacity-40" title="Previous Week">
                             <ChevronLeft className="h-4 w-4" />
                         </Button>
                         <Button variant="ghost" onClick={handleToday} className="rounded-none h-9 px-3 text-xs font-semibold border-x border-border">
                             Today
                         </Button>
-                        <Button variant="ghost" size="icon" onClick={handleNext} className="rounded-none h-9 w-9 text-muted-foreground hover:text-foreground" title="Next Week">
+                        <Button variant="ghost" size="icon" onClick={handleNext} disabled={startDate >= maxStartDate} className="rounded-none h-9 w-9 text-muted-foreground hover:text-foreground disabled:opacity-40" title="Next Week">
                             <ChevronRight className="h-4 w-4" />
                         </Button>
                     </div>

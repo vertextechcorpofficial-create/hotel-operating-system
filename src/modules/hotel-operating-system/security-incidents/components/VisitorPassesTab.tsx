@@ -525,6 +525,8 @@ export function VisitorPassesTab({
                   <input
                     required
                     type="datetime-local"
+                    min={`${new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Manila" })}T00:00`}
+                    max={`${new Date(new Date().getTime() + 30 * 86_400_000).toLocaleDateString("en-CA", { timeZone: "Asia/Manila" })}T23:59`}
                     value={expectedOutAt}
                     onChange={(e) => setExpectedOutAt(e.target.value)}
                     className="w-full px-3 py-2 rounded-xl bg-background border border-border text-foreground focus:outline-none focus:border-blue-500"

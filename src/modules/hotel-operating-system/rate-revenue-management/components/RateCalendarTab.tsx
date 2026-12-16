@@ -80,7 +80,8 @@ export function RateCalendarTab({
     () => ratePlans.filter((p) => p.active),
     [ratePlans]
   );
-  const [horizon, setHorizon] = useState<14 | 30>(14);
+  const [horizon, setHorizon] = useState<7 | 14 | 30>(7);
+  const [windowOffset, setWindowOffset] = useState(0);
   const [planId, setPlanId] = useState<number>(activePlans[0]?.id ?? 1);
   const [roomFilter, setRoomFilter] = useState<string>("all");
 
@@ -112,8 +113,8 @@ export function RateCalendarTab({
     activePlans.find((p) => p.id === planId) ?? activePlans[0];
 
   const dates = useMemo(
-    () => getDateWindow(baseStartDate, horizon),
-    [baseStartDate, horizon]
+    () => getDateWindow(addDaysIso(baseStartDate, windowOffset), horizon),
+    [baseStartDate, windowOffset, horizon]
   );
 
   const visibleRooms = useMemo(
@@ -244,77 +245,77 @@ export function RateCalendarTab({
 
       {/* KPIs */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="rounded-2xl border border-blue-200/80 dark:border-blue-900/60 bg-gradient-to-br from-white via-blue-50/40 to-blue-100/50 dark:from-card dark:via-blue-950/20 dark:to-blue-950/40 p-5 shadow-xs">
+        <div className="rounded-xl border border-border bg-card p-4 shadow-2xs">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-blue-700 dark:text-blue-400">
+            <span className="text-xs font-semibold text-muted-foreground">
               Avg Quoted ADR
             </span>
-            <div className="w-8 h-8 rounded-xl bg-blue-600 text-white flex items-center justify-center">
+            <div className="w-8 h-8 rounded-lg bg-blue-50 dark:bg-blue-950/50 text-blue-600 dark:text-blue-400 flex items-center justify-center">
               <Banknote className="w-4 h-4" />
             </div>
           </div>
-          <div className="text-3xl font-extrabold text-blue-950 dark:text-blue-100 mt-2">
+          <div className="text-2xl font-extrabold text-foreground tabular-nums mt-2">
             {formatPhp(matrix.avgAdr)}
           </div>
-          <div className="text-[11px] font-medium text-blue-700/80 dark:text-blue-300/80 mt-1">
+          <div className="text-[11px] text-muted-foreground mt-1">
             Across visible horizon &amp; plan
           </div>
         </div>
 
-        <div className="rounded-2xl border border-emerald-200/80 dark:border-emerald-900/60 bg-gradient-to-br from-white via-emerald-50/40 to-emerald-100/50 dark:from-card dark:via-emerald-950/20 dark:to-emerald-950/40 p-5 shadow-xs">
+        <div className="rounded-xl border border-border bg-card p-4 shadow-2xs">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+            <span className="text-xs font-semibold text-muted-foreground">
               Projected Occupancy
             </span>
-            <div className="w-8 h-8 rounded-xl bg-emerald-600 text-white flex items-center justify-center">
+            <div className="w-8 h-8 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
               <Activity className="w-4 h-4" />
             </div>
           </div>
-          <div className="text-3xl font-extrabold text-emerald-700 dark:text-emerald-400 mt-2">
+          <div className="text-2xl font-extrabold text-foreground tabular-nums mt-2">
             {matrix.avgOcc}%
           </div>
-          <div className="text-[11px] font-medium text-emerald-700/80 dark:text-emerald-300/80 mt-1">
+          <div className="text-[11px] text-muted-foreground mt-1">
             Drives automatic yield uplift
           </div>
         </div>
 
-        <div className="rounded-2xl border border-amber-200/80 dark:border-amber-900/60 bg-gradient-to-br from-white via-amber-50/40 to-amber-100/50 dark:from-card dark:via-amber-950/20 dark:to-amber-950/40 p-5 shadow-xs">
+        <div className="rounded-xl border border-border bg-card p-4 shadow-2xs">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-amber-700 dark:text-amber-400">
+            <span className="text-xs font-semibold text-muted-foreground">
               Active Yield Nights
             </span>
-            <div className="w-8 h-8 rounded-xl bg-amber-500 text-white flex items-center justify-center">
+            <div className="w-8 h-8 rounded-lg bg-amber-50 dark:bg-amber-950/50 text-amber-600 dark:text-amber-400 flex items-center justify-center">
               <TrendingUp className="w-4 h-4" />
             </div>
           </div>
-          <div className="text-3xl font-extrabold text-amber-900 dark:text-amber-100 mt-2">
+          <div className="text-2xl font-extrabold text-foreground tabular-nums mt-2">
             {matrix.yieldNights}
           </div>
-          <div className="text-[11px] font-medium text-amber-700/80 dark:text-amber-300/80 mt-1">
+          <div className="text-[11px] text-muted-foreground mt-1">
             Cells adjusted by yield rules
           </div>
         </div>
 
-        <div className="rounded-2xl border border-rose-200/80 dark:border-rose-900/60 bg-gradient-to-br from-white via-rose-50/40 to-rose-100/50 dark:from-card dark:via-rose-950/20 dark:to-rose-950/40 p-5 shadow-xs">
+        <div className="rounded-xl border border-border bg-card p-4 shadow-2xs">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-rose-700 dark:text-rose-400">
+            <span className="text-xs font-semibold text-muted-foreground">
               Restricted / Stop-Sell
             </span>
-            <div className="w-8 h-8 rounded-xl bg-rose-600 text-white flex items-center justify-center">
+            <div className="w-8 h-8 rounded-lg bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400 flex items-center justify-center">
               <Ban className="w-4 h-4" />
             </div>
           </div>
-          <div className="text-3xl font-extrabold text-rose-600 dark:text-rose-400 mt-2">
+          <div className="text-2xl font-extrabold text-foreground tabular-nums mt-2">
             {matrix.restrictedNights}
           </div>
-          <div className="text-[11px] font-medium text-rose-700/80 dark:text-rose-300/80 mt-1">
+          <div className="text-[11px] text-muted-foreground mt-1">
             Cells with MinLOS, CTA, or STOP
           </div>
         </div>
       </div>
 
       {/* Filters & Legend */}
-      <div className="bg-card rounded-2xl border border-border p-4 flex flex-wrap items-center justify-between gap-3 shadow-xs">
+      <div className="bg-card rounded-xl border border-border p-3.5 flex flex-wrap items-center justify-between gap-3 shadow-2xs">
         <div className="flex flex-wrap items-center gap-2.5">
           <div className="flex items-center gap-1.5">
             <span className="text-[11px] font-bold text-muted-foreground uppercase">
@@ -322,12 +323,49 @@ export function RateCalendarTab({
             </span>
             <select
               value={horizon}
-              onChange={(e) => setHorizon(Number(e.target.value) as 14 | 30)}
-              className="px-3 py-1.5 text-xs font-semibold bg-background border border-border rounded-xl text-foreground cursor-pointer"
+              onChange={(e) =>
+                setHorizon(Number(e.target.value) as 7 | 14 | 30)
+              }
+              className="px-3 py-1.5 text-xs font-semibold bg-background border border-border rounded-lg text-foreground cursor-pointer"
             >
+              <option value={7}>7-Day Week</option>
               <option value={14}>14-Day Window</option>
               <option value={30}>30-Day Window</option>
             </select>
+          </div>
+          <div className="inline-flex items-center rounded-lg border border-border bg-background overflow-hidden">
+            <button
+              type="button"
+              onClick={() =>
+                setWindowOffset((prev) => Math.max(0, prev - horizon))
+              }
+              disabled={windowOffset <= 0}
+              className="px-2.5 py-1.5 text-xs font-semibold text-foreground hover:bg-muted transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+              title={`Previous ${horizon} days`}
+            >
+              ‹ Prev
+            </button>
+            <button
+              type="button"
+              onClick={() => setWindowOffset(0)}
+              disabled={windowOffset === 0}
+              className="px-2.5 py-1.5 text-xs font-semibold border-x border-border text-foreground hover:bg-muted transition cursor-pointer disabled:opacity-45 disabled:cursor-default"
+            >
+              Today
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                setWindowOffset((prev) =>
+                  Math.min(548 - horizon, prev + horizon)
+                )
+              }
+              disabled={windowOffset + horizon >= 548}
+              className="px-2.5 py-1.5 text-xs font-semibold text-foreground hover:bg-muted transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+              title={`Next ${horizon} days`}
+            >
+              Next ›
+            </button>
           </div>
           <div className="flex items-center gap-1.5">
             <span className="text-[11px] font-bold text-muted-foreground uppercase">
@@ -448,14 +486,43 @@ export function RateCalendarTab({
                       ? "bg-emerald-50/40 dark:bg-emerald-950/15 hover:bg-emerald-50 dark:hover:bg-emerald-950/30"
                       : "hover:bg-muted/50";
 
+                    const compactTag = r.stopSell ? (
+                      <span className="inline-block px-1.5 py-0.5 rounded bg-rose-600 text-white text-[9px] font-bold">
+                        STOP
+                      </span>
+                    ) : calc.clampStatus === "floor" ? (
+                      <span className="inline-block text-[10px] font-bold text-amber-700 dark:text-amber-400">
+                        FLOOR
+                      </span>
+                    ) : r.minLos || r.cta || r.ctd ? (
+                      <span className="inline-block px-1.5 py-0.5 rounded bg-slate-800 dark:bg-slate-200 text-white dark:text-slate-900 text-[9px] font-bold">
+                        {r.minLos ? `Min${r.minLos}` : r.cta ? "CTA" : "CTD"}
+                      </span>
+                    ) : calc.yieldRule ? (
+                      <span
+                        className={`inline-block text-[10px] font-bold ${
+                          calc.yieldRule.adjustmentPct > 0
+                            ? "text-emerald-700 dark:text-emerald-400"
+                            : "text-blue-600 dark:text-blue-400"
+                        }`}
+                      >
+                        {calc.yieldRule.adjustmentPct > 0 ? "+" : ""}
+                        {calc.yieldRule.adjustmentPct}%
+                      </span>
+                    ) : calc.overrideRate !== null ? (
+                      <span className="inline-block text-[10px] font-semibold text-blue-600 dark:text-blue-400">
+                        Override
+                      </span>
+                    ) : null;
+
                     return (
                       <td
                         key={calc.dateStr}
                         onClick={() => openCellModal(calc)}
-                        className={`px-2 py-2.5 text-center border-r border-border/60 cursor-pointer transition align-top ${cellTone}`}
+                        className={`px-2.5 py-3 text-center border-r border-border/60 cursor-pointer transition align-middle ${cellTone}`}
                       >
                         <div
-                          className={`font-extrabold text-xs ${
+                          className={`font-extrabold text-xs tabular-nums ${
                             r.stopSell
                               ? "line-through text-rose-600 dark:text-rose-400"
                               : "text-foreground"
@@ -463,55 +530,9 @@ export function RateCalendarTab({
                         >
                           {formatPhp(calc.finalRate)}
                         </div>
-                        <div className="mt-0.5 flex items-center justify-center gap-1 min-h-[14px]">
-                          {calc.yieldRule && (
-                            <span
-                              className={`text-[9px] font-bold ${
-                                calc.yieldRule.adjustmentPct > 0
-                                  ? "text-emerald-700 dark:text-emerald-400"
-                                  : "text-blue-600 dark:text-blue-400"
-                              }`}
-                            >
-                              {calc.yieldRule.adjustmentPct > 0 ? "+" : ""}
-                              {calc.yieldRule.adjustmentPct}%
-                            </span>
-                          )}
-                          {calc.clampStatus === "floor" && (
-                            <span className="text-[9px] font-bold text-amber-700 dark:text-amber-400">
-                              FLOOR
-                            </span>
-                          )}
-                          {calc.overrideRate !== null && (
-                            <span
-                              className="w-1.5 h-1.5 rounded-full bg-blue-600"
-                              title="Seasonal Override"
-                            />
-                          )}
+                        <div className="mt-1 min-h-[16px] flex items-center justify-center">
+                          {compactTag}
                         </div>
-                        {(r.stopSell || r.minLos || r.cta || r.ctd) && (
-                          <div className="mt-1 flex flex-wrap justify-center gap-0.5">
-                            {r.stopSell && (
-                              <span className="px-1 py-0.5 rounded bg-rose-600 text-white text-[9px] font-bold">
-                                STOP
-                              </span>
-                            )}
-                            {r.minLos && (
-                              <span className="px-1 py-0.5 rounded bg-slate-800 dark:bg-slate-200 text-white dark:text-slate-900 text-[9px] font-bold">
-                                Min{r.minLos}
-                              </span>
-                            )}
-                            {r.cta && (
-                              <span className="px-1 py-0.5 rounded bg-amber-500 text-white text-[9px] font-bold">
-                                CTA
-                              </span>
-                            )}
-                            {r.ctd && (
-                              <span className="px-1 py-0.5 rounded bg-amber-700 text-white text-[9px] font-bold">
-                                CTD
-                              </span>
-                            )}
-                          </div>
-                        )}
                       </td>
                     );
                   })}
@@ -760,8 +781,16 @@ export function RateCalendarTab({
                   <input
                     type="date"
                     required
+                    min={baseStartDate}
+                    max={addDaysIso(baseStartDate, 548)}
                     value={buStart}
-                    onChange={(e) => setBuStart(e.target.value)}
+                    onChange={(e) => {
+                      const nextStart = e.target.value;
+                      setBuStart(nextStart);
+                      if (nextStart && buEnd && buEnd < nextStart) {
+                        setBuEnd(nextStart);
+                      }
+                    }}
                     className="w-full px-3 py-2 border border-border rounded-xl bg-background text-foreground"
                   />
                 </div>
@@ -772,6 +801,8 @@ export function RateCalendarTab({
                   <input
                     type="date"
                     required
+                    min={buStart || baseStartDate}
+                    max={addDaysIso(baseStartDate, 548)}
                     value={buEnd}
                     onChange={(e) => setBuEnd(e.target.value)}
                     className="w-full px-3 py-2 border border-border rounded-xl bg-background text-foreground"

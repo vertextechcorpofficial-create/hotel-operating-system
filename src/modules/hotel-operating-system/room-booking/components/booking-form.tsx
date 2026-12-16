@@ -768,6 +768,8 @@ export function BookingForm() {
                                     <Input
                                         id="checkInDate"
                                         type="date"
+                                        min={getTodayStr()}
+                                        max={getManilaDateString(new Date(Date.now() + 365 * 86_400_000))}
                                         value={checkInDate}
                                         onChange={(e) => setCheckInDate(e.target.value)}
                                         disabled={isWalkIn}
@@ -790,7 +792,8 @@ export function BookingForm() {
                                         value={checkOutDate}
                                         onChange={(e) => setCheckOutDate(e.target.value)}
                                         className="rounded-xl border border-muted-foreground/20 font-medium"
-                                        min={checkInDate}
+                                        min={checkInDate || getTodayStr()}
+                                        max={getManilaDateString(new Date(Date.now() + 365 * 86_400_000))}
                                     />
                                 </div>
                             </div>

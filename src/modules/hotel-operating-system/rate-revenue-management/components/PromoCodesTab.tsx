@@ -297,8 +297,16 @@ export function PromoCodesTab({
                   <input
                     required
                     type="date"
+                    min={baseStartDate}
+                    max={addDaysIso(baseStartDate, 365)}
                     value={validFrom}
-                    onChange={(e) => setValidFrom(e.target.value)}
+                    onChange={(e) => {
+                      const nextFrom = e.target.value;
+                      setValidFrom(nextFrom);
+                      if (nextFrom && validUntil && validUntil < nextFrom) {
+                        setValidUntil(nextFrom);
+                      }
+                    }}
                     className="w-full px-3 py-2 border border-border rounded-xl bg-background"
                   />
                 </div>
@@ -309,6 +317,8 @@ export function PromoCodesTab({
                   <input
                     required
                     type="date"
+                    min={validFrom || baseStartDate}
+                    max={addDaysIso(baseStartDate, 365)}
                     value={validUntil}
                     onChange={(e) => setValidUntil(e.target.value)}
                     className="w-full px-3 py-2 border border-border rounded-xl bg-background"

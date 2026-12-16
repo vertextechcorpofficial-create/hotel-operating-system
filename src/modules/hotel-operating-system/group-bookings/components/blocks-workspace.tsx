@@ -103,8 +103,8 @@ export function BlocksWorkspace({
             />
             <input
               type="date"
-              min="2025-01-01"
-              max="2028-12-31"
+              min={new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Manila" })}
+              max={new Date(new Date().getTime() + 548 * 86_400_000).toLocaleDateString("en-CA", { timeZone: "Asia/Manila" })}
               value={arrivalFilter}
               onChange={(e) => onArrivalFilterChange(e.target.value)}
               title="Filter by Arrival Date"

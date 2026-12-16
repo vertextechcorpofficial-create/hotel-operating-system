@@ -512,8 +512,8 @@ export function NewGroupBlockModal({
               <input
                 type="date"
                 required
-                min="2025-01-01"
-                max="2028-12-31"
+                min={new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Manila" })}
+                max={new Date(new Date().getTime() + 548 * 86_400_000).toLocaleDateString("en-CA", { timeZone: "Asia/Manila" })}
                 value={arrivalDate}
                 onChange={(e) => {
                   setArrivalDate(e.target.value);
@@ -538,8 +538,8 @@ export function NewGroupBlockModal({
               <input
                 type="date"
                 required
-                min="2025-01-01"
-                max="2028-12-31"
+                min={arrivalDate || new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Manila" })}
+                max={new Date(new Date().getTime() + 548 * 86_400_000).toLocaleDateString("en-CA", { timeZone: "Asia/Manila" })}
                 value={departureDate}
                 onChange={(e) => {
                   setDepartureDate(e.target.value);
@@ -562,8 +562,8 @@ export function NewGroupBlockModal({
               <input
                 type="date"
                 required
-                min="2025-01-01"
-                max="2028-12-31"
+                min={new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Manila" })}
+                max={arrivalDate || new Date(new Date().getTime() + 548 * 86_400_000).toLocaleDateString("en-CA", { timeZone: "Asia/Manila" })}
                 value={cutoffDate}
                 onChange={(e) => {
                   setCutoffDate(e.target.value);

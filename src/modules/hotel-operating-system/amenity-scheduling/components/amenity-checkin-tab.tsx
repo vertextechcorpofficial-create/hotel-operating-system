@@ -463,8 +463,8 @@ export default function AmenityCheckinStandaloneModule() {
         <div className="flex items-center gap-2">
           <input
             type="date"
-            min="2025-01-01"
-            max="2028-12-31"
+            min={new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Manila" })}
+            max={new Date(Date.now() + 365 * 86_400_000).toLocaleDateString("en-CA", { timeZone: "Asia/Manila" })}
             value={dateFilter}
             onChange={(e) => setDateFilter(e.target.value)}
             className="rounded-lg border border-border bg-card px-3 py-2 text-xs font-medium text-foreground"

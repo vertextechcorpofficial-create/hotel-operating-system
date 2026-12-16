@@ -132,8 +132,8 @@ export function AvailabilityGrid({
             </label>
             <input
               type="date"
-              min="2025-01-01"
-              max="2028-12-31"
+              min={new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Manila" })}
+              max={new Date(new Date().getTime() + 365 * 86_400_000).toLocaleDateString("en-CA", { timeZone: "Asia/Manila" })}
               value={dateFilter}
               onChange={(e) => onDateFilterChange(e.target.value)}
               className="w-full rounded-lg border border-border bg-background px-3 py-2 text-xs font-medium text-foreground focus:outline-none focus:border-[#1a68ff] dark:[color-scheme:dark] dark:[&>option]:bg-card dark:[&>option]:text-foreground"

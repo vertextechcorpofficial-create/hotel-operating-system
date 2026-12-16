@@ -253,6 +253,8 @@ export function NewTaskModal({ open, onOpenChange, onSuccess }: NewTaskModalProp
                             <div className="flex gap-2">
                                 <Input 
                                     type="date" 
+                                    min={new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Manila" })}
+                                    max={new Date(Date.now() + 90 * 86_400_000).toLocaleDateString("en-CA", { timeZone: "Asia/Manila" })}
                                     value={targetDate} 
                                     onChange={e => setTargetDate(e.target.value)} 
                                 />

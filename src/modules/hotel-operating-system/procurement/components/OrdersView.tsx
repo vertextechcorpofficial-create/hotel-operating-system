@@ -530,6 +530,8 @@ export function OrdersView({
                   <input
                     required
                     type="date"
+                    min={new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Manila" })}
+                    max={new Date(new Date().getTime() + 365 * 86_400_000).toLocaleDateString("en-CA", { timeZone: "Asia/Manila" })}
                     value={etaDate}
                     onChange={(e) => setEtaDate(e.target.value)}
                     className="w-full px-3 py-2 border border-border rounded-xl bg-background"

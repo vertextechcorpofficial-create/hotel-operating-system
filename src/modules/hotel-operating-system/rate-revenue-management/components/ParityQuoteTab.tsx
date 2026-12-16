@@ -175,8 +175,16 @@ export function ParityQuoteTab({
               </label>
               <input
                 type="date"
+                min={baseStartDate}
+                max={addDaysIso(baseStartDate, 365)}
                 value={checkIn}
-                onChange={(e) => setCheckIn(e.target.value)}
+                onChange={(e) => {
+                  const nextIn = e.target.value;
+                  setCheckIn(nextIn);
+                  if (nextIn && checkOut && checkOut <= nextIn) {
+                    setCheckOut(addDaysIso(nextIn, 1));
+                  }
+                }}
                 className="w-full px-3 py-2 border border-border rounded-xl bg-background text-foreground"
               />
             </div>
@@ -186,6 +194,8 @@ export function ParityQuoteTab({
               </label>
               <input
                 type="date"
+                min={checkIn ? addDaysIso(checkIn, 1) : addDaysIso(baseStartDate, 1)}
+                max={addDaysIso(baseStartDate, 365)}
                 value={checkOut}
                 onChange={(e) => setCheckOut(e.target.value)}
                 className="w-full px-3 py-2 border border-border rounded-xl bg-background text-foreground"

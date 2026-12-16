@@ -625,8 +625,8 @@ export function RoomDetailDrawer({
                         </label>
                         <input
                           type="date"
-                          min="2025-01-01"
-                          max="2028-12-31"
+                          min={new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Manila" })}
+                          max={new Date(Date.now() + 365 * 86_400_000).toLocaleDateString("en-CA", { timeZone: "Asia/Manila" })}
                           value={oooUntil}
                           onChange={(e) => setOooUntil(e.target.value)}
                           className="w-full rounded-lg border border-border bg-card px-2.5 py-1.5 text-xs text-foreground dark:[color-scheme:dark]"

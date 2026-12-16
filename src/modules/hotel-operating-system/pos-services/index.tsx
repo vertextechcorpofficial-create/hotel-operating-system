@@ -788,8 +788,11 @@ export default function PosServicesModule({
                         <option value="">
                           -- Select Room / Guest Folio --
                         </option>
-                        {data?.rooms.map((r) => (
-                          <option key={r.room} value={r.room}>
+                        {data?.rooms.map((r, idx) => (
+                          <option
+                            key={`${r.room}-${r.numericReservationId ?? r.folioId ?? idx}`}
+                            value={r.room}
+                          >
                             Room {r.room} — {r.guest} ({r.note})
                           </option>
                         ))}
@@ -844,9 +847,9 @@ export default function PosServicesModule({
                       >
                         {data?.rooms
                           .filter((r) => r.status !== "Checked Out")
-                          .map((r) => (
+                          .map((r, idx) => (
                             <option
-                              key={r.room}
+                              key={`${r.room}-${r.numericReservationId ?? r.folioId ?? idx}`}
                               value={`Room ${r.room} — ${r.guest}`}
                             >
                               Room {r.room} — {r.guest}
