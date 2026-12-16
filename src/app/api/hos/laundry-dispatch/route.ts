@@ -78,6 +78,40 @@ async function probeDirectusCollection(
   }
 }
 
+async function fetchDirectusLinenSync(): Promise<
+  Array<{ item: string; clean: number; soiled: number; inWash: number }> | null
+> {
+  if (!API_BASE_URL) return null;
+  try {
+    const res = await fetch(
+      `${API_BASE_URL}/items/linen_inventory_hos?limit=100&filter[category][_eq]=Linens&sort=sku`,
+      {
+        headers: getDirectusHeaders(),
+        cache: "no-store",
+        signal: AbortSignal.timeout(4000),
+      }
+    );
+    if (!res.ok) return null;
+    const json = (await res.json()) as {
+      data?: Array<{
+        name?: string;
+        clean_stock?: number;
+        soiled_stock?: number;
+      }>;
+    };
+    const rows = Array.isArray(json.data) ? json.data : [];
+    if (rows.length === 0) return null;
+    return rows.map((r) => ({
+      item: String(r.name || "Linen"),
+      clean: Number(r.clean_stock ?? 0),
+      soiled: Number(r.soiled_stock ?? 0),
+      inWash: Number(r.soiled_stock ?? 0),
+    }));
+  } catch {
+    return null;
+  }
+}
+
 export async function GET() {
   const auth = await getAuthActor();
   if (!auth.authenticated) {
@@ -85,9 +119,10 @@ export async function GET() {
   }
 
   const store = getLaundryStore();
-  const [liveOrders, directusChargesMode] = await Promise.all([
+  const [liveOrders, directusChargesMode, liveLinenStock] = await Promise.all([
     fetchDirectusLaundryOrders(),
     probeDirectusCollection("guest_charges_hos"),
+    fetchDirectusLinenSync(),
   ]);
 
   return NextResponse.json({
@@ -95,7 +130,7 @@ export async function GET() {
     data: {
       orders: liveOrders.ok ? liveOrders.orders : store.orders,
       vendorBatches: store.vendorBatches,
-      linenStock: store.linenStock,
+      linenStock: liveLinenStock ?? store.linenStock,
       folios: store.folios,
       checkoutAlert: store.checkoutAlert,
       meta: {

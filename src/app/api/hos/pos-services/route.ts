@@ -130,6 +130,31 @@ export async function GET() {
     fetchDirectusLiveRoomsAndShift(actor.token),
   ]);
 
+  const orders = liveOrders.ok ? liveOrders.orders : store.orders;
+  const derivedShiftEntries = liveOrders.ok
+    ? orders
+        .filter(
+          (o) =>
+            o.settlementType === "cash" &&
+            o.status !== "Cancelled" &&
+            o.status !== "Voided"
+        )
+        .map((o, idx) => ({
+          id: o.ledgerRef || `SL-${5001 + idx}`,
+          orderId: o.id,
+          guest: o.guestName,
+          paymentMode: o.paymentMode,
+          description: `POS Immediate Settlement (${o.items
+            .map((i) => `${i.qty}x ${i.name}`)
+            .join(", ")} + 10% SC)`,
+          amount: Math.round(
+            o.items.reduce((s, i) => s + i.qty * i.unitPrice, 0) * 1.1
+          ),
+          timestamp: o.createdAt,
+          isReversal: false,
+        }))
+    : store.shiftEntries;
+
   return NextResponse.json({
     success: true,
     data: {
@@ -137,9 +162,9 @@ export async function GET() {
       shiftState: liveEnv.shiftState ?? store.shiftState,
       rooms: liveEnv.rooms ?? store.rooms,
       catalog: liveCat.ok ? liveCat.items : store.catalog,
-      orders: liveOrders.ok ? liveOrders.orders : store.orders,
+      orders,
       folioItems: store.folioItems,
-      shiftEntries: store.shiftEntries,
+      shiftEntries: derivedShiftEntries,
     },
   });
 }
@@ -581,7 +606,77 @@ export async function POST(request: Request) {
   }
 
   // toggle_shift
+  if (API_BASE_URL) {
+    try {
+      const headers = getDirectusHeaders(actor.token);
+      const openRes = await fetch(
+        `${API_BASE_URL}/items/shifts_hos?filter[status][_eq]=Open&sort=-id&limit=1&fields=id,opened_at`,
+        { headers, cache: "no-store" }
+      );
+      if (openRes.ok) {
+        const openJson = (await openRes.json()) as {
+          data?: Array<{ id: number; opened_at?: string }>;
+        };
+        const active = openJson.data?.[0];
+        if (active) {
+          await fetch(`${API_BASE_URL}/items/shifts_hos/${active.id}`, {
+            method: "PATCH",
+            headers,
+            body: JSON.stringify({
+              status: "Closed",
+              closed_at: new Date().toISOString(),
+            }),
+          });
+          store.shiftState.id = `SHF-${active.id}`;
+          store.shiftState.cashier = `Front Desk Shift #${active.id}`;
+          store.shiftState.isOpen = false;
+          return NextResponse.json({
+            success: true,
+            isOpen: false,
+            message: `Shift SHF-${active.id} is now CLOSED. Immediate Cash POS settlement is blocked.`,
+          });
+        }
+
+        const createShiftRes = await fetch(`${API_BASE_URL}/items/shifts_hos`, {
+          method: "POST",
+          headers,
+          body: JSON.stringify({
+            status: "Open",
+            opened_at: new Date().toISOString(),
+          }),
+        });
+        if (createShiftRes.ok) {
+          const createdJson = (await createShiftRes.json()) as {
+            data?: { id?: number; opened_at?: string };
+          };
+          const newId = createdJson.data?.id ?? Date.now();
+          store.shiftState = {
+            id: `SHF-${newId}`,
+            cashier: `Front Desk Shift #${newId}`,
+            isOpen: true,
+            openedAt: createdJson.data?.opened_at
+              ? new Date(createdJson.data.opened_at).toLocaleString("en-PH", {
+                  hour12: false,
+                })
+              : getManilaDateString(),
+          };
+          store.shiftEntries = [];
+          return NextResponse.json({
+            success: true,
+            isOpen: true,
+            message: `Shift SHF-${newId} is now OPEN. Immediate Cash POS enabled.`,
+          });
+        }
+      }
+    } catch {
+      // Fall back to in-memory shift toggle below
+    }
+  }
+
   store.shiftState.isOpen = !store.shiftState.isOpen;
+  if (store.shiftState.isOpen) {
+    store.shiftEntries = [];
+  }
   return NextResponse.json({
     success: true,
     isOpen: store.shiftState.isOpen,

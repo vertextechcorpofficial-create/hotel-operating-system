@@ -670,6 +670,29 @@ export async function fetchDirectusLiveRoomsAndShift(
             ? new Date(active.opened_at).toLocaleString("en-PH", { hour12: false })
             : getManilaDateString(),
         };
+      } else {
+        const latestRes = await fetch(
+          `${API_BASE_URL}/items/shifts_hos?limit=1&sort=-id&fields=id,opened_at,status`,
+          { headers, cache: "no-store", signal: AbortSignal.timeout(4000) }
+        );
+        if (latestRes.ok) {
+          const latestJson = (await latestRes.json()) as {
+            data?: Array<{ id: number; opened_at?: string; status?: string }>;
+          };
+          const latest = latestJson.data?.[0];
+          if (latest) {
+            shiftState = {
+              id: `SHF-${latest.id}`,
+              cashier: `Front Desk Shift #${latest.id}`,
+              isOpen: false,
+              openedAt: latest.opened_at
+                ? new Date(latest.opened_at).toLocaleString("en-PH", {
+                    hour12: false,
+                  })
+                : getManilaDateString(),
+            };
+          }
+        }
       }
     }
 

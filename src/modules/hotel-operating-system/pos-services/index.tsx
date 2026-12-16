@@ -21,6 +21,7 @@ import {
 import { toast } from "sonner";
 import { POS_ROLE_EVENT } from "./components/header-role-switcher";
 import { KpiRow } from "./components/kpi-row";
+import { broadcastHosSync, useHosAutoSync } from "./lib/use-auto-sync";
 import {
   CatalogItemModal,
   FoliosModal,
@@ -142,46 +143,69 @@ export default function PosServicesModule({
     return () => window.removeEventListener(POS_ROLE_EVENT, handler);
   }, []);
 
-  const fetchSnapshot = useCallback(async (showToastMsg = false) => {
-    setLoading(true);
-    setError(null);
-    try {
-      const res = await fetch("/api/hos/pos-services", { cache: "no-store" });
-      const json = (await res.json()) as {
-        success?: boolean;
-        data?: PosServicesPayload;
-        error?: string;
-      };
-      if (!res.ok || !json.success || !json.data) {
-        throw new Error(json.error || "Failed to load POS & Services data.");
+  const fetchSnapshot = useCallback(
+    async (showToastMsg = false, silent = false) => {
+      if (!silent) {
+        setLoading(true);
+        setError(null);
       }
-      setData(json.data);
-      setSelectedOrderId((prev) => {
-        if (prev && json.data!.orders.some((o) => o.id === prev)) return prev;
-        return json.data!.orders[0]?.id ?? null;
-      });
-      setCashDeliveryRoom((prev) => {
-        if (prev) return prev;
-        const firstActive = json.data!.rooms.find(
-          (r) => r.status !== "Checked Out"
-        );
-        return firstActive
-          ? `Room ${firstActive.room} — ${firstActive.guest}`
-          : "";
-      });
-      if (showToastMsg) {
-        toast.info("Synced latest POS, Folio, and Shift Ledger records.");
+      try {
+        const res = await fetch("/api/hos/pos-services", { cache: "no-store" });
+        const json = (await res.json()) as {
+          success?: boolean;
+          data?: PosServicesPayload;
+          error?: string;
+        };
+        if (!res.ok || !json.success || !json.data) {
+          throw new Error(json.error || "Failed to load POS & Services data.");
+        }
+        setData(json.data);
+        setSelectedOrderId((prev) => {
+          if (prev && json.data!.orders.some((o) => o.id === prev)) return prev;
+          return json.data!.orders[0]?.id ?? null;
+        });
+        setCashDeliveryRoom((prev) => {
+          if (prev) return prev;
+          const firstActive = json.data!.rooms.find(
+            (r) => r.status !== "Checked Out"
+          );
+          return firstActive
+            ? `Room ${firstActive.room} — ${firstActive.guest}`
+            : "";
+        });
+        if (showToastMsg) {
+          toast.info("Synced latest POS, Folio, and Shift Ledger records.");
+        }
+      } catch (err) {
+        if (!silent) {
+          setError(err instanceof Error ? err.message : "Failed to load POS.");
+        }
+      } finally {
+        if (!silent) {
+          setLoading(false);
+        }
       }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load POS.");
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+    },
+    []
+  );
 
   useEffect(() => {
     void fetchSnapshot(false);
   }, [fetchSnapshot]);
+
+  useHosAutoSync(
+    ["pos"],
+    () => fetchSnapshot(false, true),
+    {
+      paused:
+        foliosOpen ||
+        shiftOpen ||
+        catalogModalOpen ||
+        voidModal !== null ||
+        receiptOrder !== null ||
+        mutating,
+    }
+  );
 
   const runPostAction = async (body: Record<string, unknown>) => {
     setMutating(true);
@@ -202,7 +226,8 @@ export default function PosServicesModule({
         return null;
       }
       toast.success(json.message || "Saved.");
-      await fetchSnapshot(false);
+      broadcastHosSync("pos");
+      await fetchSnapshot(false, true);
       return json;
     } catch {
       toast.error("Network error while saving.");
@@ -236,7 +261,8 @@ export default function PosServicesModule({
         return false;
       }
       toast.success(json.message || "Updated.");
-      await fetchSnapshot(false);
+      broadcastHosSync("pos");
+      await fetchSnapshot(false, true);
       return true;
     } catch {
       toast.error("Network error while updating order.");

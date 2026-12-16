@@ -218,6 +218,59 @@ export async function PATCH(
           targetStock.clean += movedQty;
           targetStock.inWash = Math.max(0, targetStock.inWash - movedQty);
         }
+
+        if (API_BASE_URL && movedQty > 0) {
+          try {
+            const linenRes = await fetch(
+              `${API_BASE_URL}/items/linen_inventory_hos?limit=50&filter[category][_eq]=Linens`,
+              {
+                headers: getDirectusHeaders(),
+                cache: "no-store",
+                signal: AbortSignal.timeout(4000),
+              }
+            );
+            if (linenRes.ok) {
+              const linenJson = (await linenRes.json()) as {
+                data?: Array<{
+                  id: number;
+                  name?: string;
+                  clean_stock?: number;
+                  soiled_stock?: number;
+                  par_level?: number;
+                }>;
+              };
+              const rows = linenJson.data || [];
+              const matched =
+                rows.find((r) =>
+                  firstItemName.includes(
+                    String(r.name || "").toLowerCase().split(" ")[0]
+                  )
+                ) ?? rows[0];
+              if (matched) {
+                const nextClean = Number(matched.clean_stock ?? 0) + movedQty;
+                const nextSoiled = Math.max(
+                  0,
+                  Number(matched.soiled_stock ?? 0) - movedQty
+                );
+                const par = Number(matched.par_level ?? 0);
+                await fetch(
+                  `${API_BASE_URL}/items/linen_inventory_hos/${matched.id}`,
+                  {
+                    method: "PATCH",
+                    headers: getDirectusHeaders(),
+                    body: JSON.stringify({
+                      clean_stock: nextClean,
+                      soiled_stock: nextSoiled,
+                      status: nextClean < par ? "Low Par Alert" : "In Stock",
+                    }),
+                  }
+                );
+              }
+            }
+          } catch {
+            // Non-fatal: in-memory linenStock already updated
+          }
+        }
       }
 
       let folioPostedMessage = "";
