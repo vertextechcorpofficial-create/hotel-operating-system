@@ -155,6 +155,31 @@ export async function GET() {
         }))
     : store.shiftEntries;
 
+  const derivedFolioItems = liveOrders.ok
+    ? orders
+        .filter(
+          (o) =>
+            o.settlementType === "room" &&
+            o.status !== "Cancelled" &&
+            o.status !== "Voided"
+        )
+        .map((o, idx) => ({
+          id: o.ledgerRef || `FI-${9001 + idx}`,
+          orderId: o.id,
+          folioId: o.folioId || `RES-${o.room}`,
+          room: o.room,
+          guest: o.guestName,
+          description: `POS Room Charge (${o.items
+            .map((i) => `${i.qty}x ${i.name}`)
+            .join(", ")} + 10% SC)`,
+          amount: Math.round(
+            o.items.reduce((s, i) => s + i.qty * i.unitPrice, 0) * 1.1
+          ),
+          timestamp: o.createdAt,
+          isReversal: false,
+        }))
+    : store.folioItems;
+
   return NextResponse.json({
     success: true,
     data: {
@@ -163,7 +188,7 @@ export async function GET() {
       rooms: liveEnv.rooms ?? store.rooms,
       catalog: liveCat.ok ? liveCat.items : store.catalog,
       orders,
-      folioItems: store.folioItems,
+      folioItems: derivedFolioItems,
       shiftEntries: derivedShiftEntries,
     },
   });
@@ -639,34 +664,44 @@ export async function POST(request: Request) {
 
         const createShiftRes = await fetch(`${API_BASE_URL}/items/shifts_hos`, {
           method: "POST",
-          headers,
+          headers: getDirectusHeaders(),
           body: JSON.stringify({
+            user_id: actor.userId,
+            starting_cash: 0,
             status: "Open",
-            opened_at: new Date().toISOString(),
+            opened_at: new Date().toISOString().slice(0, 19),
           }),
         });
-        if (createShiftRes.ok) {
-          const createdJson = (await createShiftRes.json()) as {
-            data?: { id?: number; opened_at?: string };
-          };
-          const newId = createdJson.data?.id ?? Date.now();
-          store.shiftState = {
-            id: `SHF-${newId}`,
-            cashier: `Front Desk Shift #${newId}`,
-            isOpen: true,
-            openedAt: createdJson.data?.opened_at
-              ? new Date(createdJson.data.opened_at).toLocaleString("en-PH", {
-                  hour12: false,
-                })
-              : getManilaDateString(),
-          };
-          store.shiftEntries = [];
-          return NextResponse.json({
-            success: true,
-            isOpen: true,
-            message: `Shift SHF-${newId} is now OPEN. Immediate Cash POS enabled.`,
-          });
+        if (!createShiftRes.ok) {
+          const errText = await createShiftRes.text().catch(() => "");
+          return NextResponse.json(
+            {
+              success: false,
+              error: `Failed to open shift in Directus (${createShiftRes.status}): ${errText}`,
+            },
+            { status: 502 }
+          );
         }
+        const createdJson = (await createShiftRes.json()) as {
+          data?: { id?: number; opened_at?: string };
+        };
+        const newId = createdJson.data?.id ?? Date.now();
+        store.shiftState = {
+          id: `SHF-${newId}`,
+          cashier: `Front Desk Shift #${newId}`,
+          isOpen: true,
+          openedAt: createdJson.data?.opened_at
+            ? new Date(createdJson.data.opened_at).toLocaleString("en-PH", {
+                hour12: false,
+              })
+            : getManilaDateString(),
+        };
+        store.shiftEntries = [];
+        return NextResponse.json({
+          success: true,
+          isOpen: true,
+          message: `Shift SHF-${newId} is now OPEN. Immediate Cash POS enabled.`,
+        });
       }
     } catch {
       // Fall back to in-memory shift toggle below

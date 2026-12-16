@@ -18,6 +18,7 @@ const COOKIE_NAME = "vos_access_token";
 export interface AuthActor {
   token: string;
   name: string;
+  userId: number | null;
 }
 
 export async function getAuthActor(): Promise<AuthActor | null> {
@@ -26,6 +27,7 @@ export async function getAuthActor(): Promise<AuthActor | null> {
   if (!token) return null;
 
   let name = "Staff User";
+  let userId: number | null = null;
   try {
     const parts = token.split(".");
     if (parts.length < 2) return null;
@@ -38,6 +40,14 @@ export async function getAuthActor(): Promise<AuthActor | null> {
     ) {
       return null;
     }
+    const rawSub = payload.sub;
+    const parsedSub =
+      typeof rawSub === "number"
+        ? rawSub
+        : typeof rawSub === "string" && /^\d+$/.test(rawSub)
+        ? parseInt(rawSub, 10)
+        : null;
+    if (parsedSub && parsedSub > 0) userId = parsedSub;
     const full = [
       payload.Firstname || payload.firstName || payload.first_name,
       payload.Lastname || payload.lastName || payload.last_name,
@@ -50,7 +60,7 @@ export async function getAuthActor(): Promise<AuthActor | null> {
     return null;
   }
 
-  return { token, name };
+  return { token, name, userId };
 }
 
 export function getDirectusHeaders(actorToken?: string): HeadersInit {

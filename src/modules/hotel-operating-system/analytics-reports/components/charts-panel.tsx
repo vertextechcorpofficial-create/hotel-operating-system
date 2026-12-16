@@ -164,18 +164,24 @@ export function ChartsPanel({ data, loading }: ChartsPanelProps) {
               <ResponsiveContainer width="100%" height="100%">
                 <PieChart>
                   <Pie
-                    data={data.paymentMix}
+                    data={data.paymentMix.filter((entry) => entry.amount > 0)}
                     cx="50%"
                     cy="50%"
                     innerRadius={52}
                     outerRadius={76}
-                    paddingAngle={4}
+                    paddingAngle={
+                      data.paymentMix.filter((entry) => entry.amount > 0).length > 1
+                        ? 4
+                        : 0
+                    }
                     dataKey="amount"
                     nameKey="channel"
                   >
-                    {data.paymentMix.map((entry) => (
-                      <Cell key={entry.channel} fill={CHANNEL_COLORS[entry.channel]} />
-                    ))}
+                    {data.paymentMix
+                      .filter((entry) => entry.amount > 0)
+                      .map((entry) => (
+                        <Cell key={entry.channel} fill={CHANNEL_COLORS[entry.channel]} />
+                      ))}
                   </Pie>
                   <Tooltip
                     formatter={(value) => formatCurrency(Number(value) || 0)}
