@@ -39,6 +39,7 @@ const roomBookingSchema = z.object({
     booking_source: z.string().trim().max(80).optional(),
     room_type_id: z.coerce.number().int().positive(),
     room_id: z.coerce.number().int().positive().nullable().optional(),
+    rooms_count: z.coerce.number().int().min(1).max(50).default(1),
     is_walk_in: z.boolean().optional(),
     adults_count: z.coerce.number().int().min(1).max(20).optional(),
     children_count: z.coerce.number().int().min(0).max(20).optional(),
@@ -86,11 +87,12 @@ export async function POST(request: Request) {
             booking_source,
             room_type_id,
             room_id,
+            rooms_count,
             is_walk_in,
             payment,
         } = body;
 
-        if (is_walk_in && !room_id) {
+        if (is_walk_in && !room_id && rooms_count < 5) {
             return NextResponse.json({ error: 'Walk-in bookings require a room assignment.' }, { status: 400 });
         }
 
@@ -210,21 +212,23 @@ export async function POST(request: Request) {
             }
         }
 
-        const totalAmount = basePrice * nightDates.length;
+        const perRoomAmount = basePrice * nightDates.length;
+        const totalAmount = perRoomAmount * rooms_count;
+        const createdReservationIds: number[] = [];
 
-        // ──────────────────────────────────────────────
-        // 4. RESERVATION — create header
-        // ──────────────────────────────────────────────
-        const reservationPayload = {
-            guest_id: guestId,
-            check_in: check_in_date,
-            check_out: check_out_date,
-            booking_source: booking_source || (is_walk_in ? 'Walk-In' : 'Website'),
-            total_amount: totalAmount,
-            status: is_walk_in ? 'Checked-In' : 'Pending',
-            created_by: userId,
-            updated_by: userId,
-        };
+        for (let roomIdx = 0; roomIdx < rooms_count; roomIdx++) {
+            const assignedRoomId = roomIdx === 0 ? (room_id || null) : null;
+            const rowCheckedIn = Boolean(is_walk_in && assignedRoomId);
+            const reservationPayload = {
+                guest_id: guestId,
+                check_in: check_in_date,
+                check_out: check_out_date,
+                booking_source: booking_source || (is_walk_in ? 'Walk-In' : 'Website'),
+                total_amount: perRoomAmount,
+                status: rowCheckedIn ? 'Checked-In' : 'Pending',
+                created_by: userId,
+                updated_by: userId,
+            };
 
         const resCreate = await fetch(`${API_BASE_URL}/items/reservations_hos`, {
             method: 'POST',
@@ -238,57 +242,54 @@ export async function POST(request: Request) {
             return NextResponse.json({ error: 'Failed to create reservation.', details: err }, { status: 500 });
         }
 
-        const createdRes = await resCreate.json();
-        const reservationId = createdRes.data?.id;
+            const createdRes = await resCreate.json();
+            const resId = Number(createdRes.data?.id);
+            createdReservationIds.push(resId);
 
-        // ──────────────────────────────────────────────
-        // 5. RESERVATION ITEMS — one per night
-        // ──────────────────────────────────────────────
-        const itemPayloads = nightDates.map((nightDate) => ({
-            reservation_id: reservationId,
-            room_id: room_id || null,
-            night_date: nightDate,
-            adults_count: body.adults_count || 1,
-            children_count: body.children_count || 0,
-            created_by: userId,
-            updated_by: userId,
-        }));
+            const itemPayloads = nightDates.map((nightDate) => ({
+                reservation_id: resId,
+                room_id: assignedRoomId,
+                night_date: nightDate,
+                adults_count: body.adults_count || 1,
+                children_count: body.children_count || 0,
+                created_by: userId,
+                updated_by: userId,
+            }));
 
-        // Bulk create items
-        const itemsCreate = await fetch(`${API_BASE_URL}/items/reservation_items_hos`, {
-            method: 'POST',
-            headers,
-            body: JSON.stringify(itemPayloads),
-        });
+            const itemsCreate = await fetch(`${API_BASE_URL}/items/reservation_items_hos`, {
+                method: 'POST',
+                headers,
+                body: JSON.stringify(itemPayloads),
+            });
 
-        if (!itemsCreate.ok) {
-            return NextResponse.json({ error: 'Failed to create reservation night items.' }, { status: 502 });
+            if (!itemsCreate.ok) {
+                return NextResponse.json({ error: 'Failed to create reservation night items.' }, { status: 502 });
+            }
+
+            const chargePayload = {
+                reservation_id: resId,
+                charge_type: 'Room Charge',
+                description: `Base Room Charge (${nightDates.length} ${nightDates.length === 1 ? 'night' : 'nights'})`,
+                amount: perRoomAmount,
+                charge_date: new Date().toISOString(),
+                created_by: userId,
+                updated_by: userId,
+            };
+
+            const chargeCreate = await fetch(`${API_BASE_URL}/items/guest_charges_hos`, {
+                method: 'POST',
+                headers,
+                body: JSON.stringify(chargePayload),
+            });
+
+            if (!chargeCreate.ok) {
+                const chargeErr = await chargeCreate.json().catch(() => ({}));
+                console.error('Failed to create base room charge in guest_charges_hos:', chargeErr);
+                return NextResponse.json({ error: 'Failed to post room charge to guest folio.' }, { status: 502 });
+            }
         }
 
-        // ──────────────────────────────────────────────
-        // 6. GUEST CHARGE — write base room charge to guest_charges_hos
-        // ──────────────────────────────────────────────
-        const chargePayload = {
-            reservation_id: reservationId,
-            charge_type: 'Room Charge',
-            description: `Base Room Charge (${nightDates.length} ${nightDates.length === 1 ? 'night' : 'nights'})`,
-            amount: totalAmount,
-            charge_date: new Date().toISOString(),
-            created_by: userId,
-            updated_by: userId,
-        };
-
-        const chargeCreate = await fetch(`${API_BASE_URL}/items/guest_charges_hos`, {
-            method: 'POST',
-            headers,
-            body: JSON.stringify(chargePayload),
-        });
-
-        if (!chargeCreate.ok) {
-            const chargeErr = await chargeCreate.json().catch(() => ({}));
-            console.error('Failed to create base room charge in guest_charges_hos:', chargeErr);
-            return NextResponse.json({ error: 'Failed to post room charge to guest folio.' }, { status: 502 });
-        }
+        const reservationId = createdReservationIds[0];
 
         // ──────────────────────────────────────────────
         // 7. PAYMENT — record if Cash or Credit Card (non-QR methods)
@@ -341,10 +342,63 @@ export async function POST(request: Request) {
             }
         }
 
+        // ──────────────────────────────────────────────
+        // 9. GROUP BLOCK SYNC — 5+ rooms auto-create group_blocks_hos (non-fatal)
+        // ──────────────────────────────────────────────
+        if (rooms_count >= 5 && createdReservationIds.length >= 5) {
+            try {
+                const blockCode = `GRP-RES-${reservationId}`;
+                const roomingList = createdReservationIds.map((resId, idx) => ({
+                    id: `RES-${resId}`,
+                    firstName: guest.first_name,
+                    lastName: guest.last_name,
+                    email: guest.email || '',
+                    roomType: `Room Type #${room_type_id}`,
+                    roomNumber: idx === 0 && room_id ? `Room #${room_id}` : 'Unassigned',
+                    roomCleanStatus: 'Clean',
+                    checkIn: check_in_date,
+                    checkOut: check_out_date,
+                    status: idx === 0 && is_walk_in && room_id ? 'Checked In' : 'Assigned',
+                    incidentals: 0,
+                }));
+
+                await fetch(`${API_BASE_URL}/items/group_blocks_hos`, {
+                    method: 'POST',
+                    headers,
+                    body: JSON.stringify({
+                        block_code: blockCode,
+                        group_name: `${guest.first_name} ${guest.last_name} (Group)`,
+                        status: 'Definite / Confirmed',
+                        arrival_date: check_in_date,
+                        departure_date: check_out_date,
+                        cutoff_date: check_in_date,
+                        allotted_rooms: rooms_count,
+                        room_type_mix: `Room Type #${room_type_id}`,
+                        deposit_paid: payment?.amount ?? 0,
+                        negotiated_rate: basePrice,
+                        routing_rule: 'Room + Tax to Lead Guest / Incidentals to Individual',
+                        rooming_list: roomingList,
+                        audit_logs: [
+                            {
+                                timestamp: new Date().toISOString(),
+                                actor: `Staff #${userId}`,
+                                action: 'Auto-Created Group Block from Room Booking',
+                                reason: `${rooms_count} rooms booked (${createdReservationIds.map((id) => `RES-${id}`).join(', ')})`,
+                            },
+                        ],
+                    }),
+                });
+            } catch {
+                // Non-fatal: reservations_hos still syncs to Group Bookings via GET
+            }
+        }
+
         return NextResponse.json({
             success: true,
             data: {
                 reservationId,
+                reservationIds: createdReservationIds,
+                isGroupBooking: rooms_count >= 5,
                 guestId,
                 nights: nightDates.length,
                 totalAmount,

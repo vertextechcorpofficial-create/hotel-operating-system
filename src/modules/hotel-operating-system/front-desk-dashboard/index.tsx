@@ -33,6 +33,7 @@ interface ArrivalItem {
     status: string;
     roomId: number | null;
     roomNumber: string | null;
+    roomHousekeepingStatusId?: number | null;
 }
 
 interface DepartureItem {
@@ -66,6 +67,7 @@ export default function FrontDeskDashboardModule() {
     // Check-in dialog state
     const [checkInDialogOpen, setCheckInDialogOpen] = useState(false);
     const [selectedArrival, setSelectedArrival] = useState<ArrivalItem | null>(null);
+    const [batchCheckingIn, setBatchCheckingIn] = useState(false);
 
     // Extend stay dialog state
     const [extendStayDialogOpen, setExtendStayDialogOpen] = useState(false);
@@ -150,6 +152,66 @@ export default function FrontDeskDashboardModule() {
         setCheckInDialogOpen(true);
     };
 
+    const handleBatchCheckIn = async (
+        items: ArrivalItem[],
+        onBlockedExpand: () => void
+    ) => {
+        const unassignedCount = items.filter((i) => !i.roomId).length;
+        const dirtyCount = items.filter(
+            (i) => Boolean(i.roomId) && i.roomHousekeepingStatusId !== 1
+        ).length;
+
+        if (unassignedCount > 0 || dirtyCount > 0) {
+            const reasons: string[] = [];
+            if (unassignedCount > 0) reasons.push(`${unassignedCount} Unassigned`);
+            if (dirtyCount > 0) reasons.push(`${dirtyCount} Dirty`);
+            toast.error(
+                `Batch check-in blocked: ${reasons.join(" and ")} room(s). Assign Clean rooms or clear Housekeeping first.`
+            );
+            onBlockedExpand();
+            return;
+        }
+
+        setBatchCheckingIn(true);
+        let checkedCount = 0;
+        try {
+            for (const item of items) {
+                const res = await fetch("/api/hos/front-desk-dashboard/check-in", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        reservationId: item.reservationId,
+                        roomId: item.roomId,
+                        depositAmount: 1000,
+                        depositMethod: "Cash",
+                    }),
+                });
+                if (!res.ok) {
+                    const err = await res.json().catch(() => ({}));
+                    throw new Error(
+                        err.error || `Failed on RES-${item.reservationId}`
+                    );
+                }
+                checkedCount++;
+            }
+            toast.success(
+                `Batch checked in ${checkedCount} room(s) for ${items[0]?.guestName || "group"}.`
+            );
+            handleDashboardMutationSuccess();
+        } catch (err) {
+            toast.error(
+                err instanceof Error
+                    ? `${err.message} (${checkedCount}/${items.length} completed)`
+                    : "Batch check-in failed."
+            );
+            if (checkedCount > 0) {
+                handleDashboardMutationSuccess();
+            }
+        } finally {
+            setBatchCheckingIn(false);
+        }
+    };
+
     const handleExtendStay = (departure: DepartureItem) => {
         setSelectedDeparture(departure);
         setExtendStayDialogOpen(true);
@@ -221,6 +283,8 @@ export default function FrontDeskDashboardModule() {
                     arrivals={filteredArrivals}
                     isLoading={loading}
                     onCheckIn={handleCheckIn}
+                    onBatchCheckIn={handleBatchCheckIn}
+                    batchCheckingIn={batchCheckingIn}
                     onAddArrival={() => router.push("/hos/room-booking")}
                     onRefresh={() => void fetchDashboard(false)}
                 />

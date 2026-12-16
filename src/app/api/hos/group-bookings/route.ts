@@ -163,7 +163,7 @@ async function fetchSyncedMultiRoomReservationGroups(): Promise<GroupBlock[]> {
 
     const syncedGroups: GroupBlock[] = [];
     for (const cluster of clusters.values()) {
-      if (cluster.length < 2) continue;
+      if (cluster.length < 5) continue;
       const sorted = [...cluster].sort((a, b) => a.id - b.id);
       const lead = sorted[0];
       const firstName = (lead.guest_id?.first_name || "").trim();

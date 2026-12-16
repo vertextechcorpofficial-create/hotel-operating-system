@@ -58,12 +58,21 @@ export function PaymentQrModal({ open, onOpenChange, bookingData, onPaymentCompl
     const validateReferenceNumber = (raw: string): string | null => {
         const ref = raw.trim();
         if (!ref) return "Payment reference number is required.";
-        if (/(.)\1{6,}/.test(ref)) {
-            return "Reference number appears invalid (repeated characters).";
+        const isSequentialDummy =
+            "01234567890123456789".includes(ref) ||
+            "98765432109876543210".includes(ref);
+        if (/(.)\1{5,}/.test(ref) || isSequentialDummy) {
+            return "Reference number appears invalid (dummy or repeated pattern).";
         }
         if (bookingData.paymentMethod === "GCash") {
             if (!/^\d{13}$/.test(ref)) {
-                return "GCash reference number must be exactly 13 digits.";
+                return `GCash reference number must be exactly 13 digits (${ref.length}/13 entered).`;
+            }
+            return null;
+        }
+        if (bookingData.paymentMethod === "PayMaya") {
+            if (!/^[A-Za-z0-9]{12,16}$/.test(ref)) {
+                return `PayMaya reference number must be 12–16 alphanumeric characters (${ref.length} entered).`;
             }
             return null;
         }
@@ -123,7 +132,10 @@ export function PaymentQrModal({ open, onOpenChange, bookingData, onPaymentCompl
                         notes: `Manual reference entry (pending reconciliation) via ${bookingData.paymentMethod}`,
                     }),
                 });
-                if (!res.ok) throw new Error("Failed to record room payment");
+                if (!res.ok) {
+                    const errJson = (await res.json().catch(() => ({}))) as { error?: string };
+                    throw new Error(errJson.error || "Failed to record room payment");
+                }
             }
 
             if (depositAmount > 0) {
@@ -139,7 +151,10 @@ export function PaymentQrModal({ open, onOpenChange, bookingData, onPaymentCompl
                         notes: "Incidental Deposit Hold (pending reconciliation)",
                     }),
                 });
-                if (!res.ok) throw new Error("Failed to record deposit payment");
+                if (!res.ok) {
+                    const errJson = (await res.json().catch(() => ({}))) as { error?: string };
+                    throw new Error(errJson.error || "Failed to record deposit payment");
+                }
             }
 
             setVerified(true);
@@ -151,8 +166,12 @@ export function PaymentQrModal({ open, onOpenChange, bookingData, onPaymentCompl
                 setRefError(null);
                 onPaymentComplete();
             }, 2000);
-        } catch {
-            setRefError("Unable to verify payment right now. Please retry.");
+        } catch (err) {
+            setRefError(
+                err instanceof Error
+                    ? err.message
+                    : "Unable to verify payment right now. Please retry."
+            );
             setVerifying(false);
         }
     };
@@ -379,13 +398,16 @@ export function PaymentQrModal({ open, onOpenChange, bookingData, onPaymentCompl
                                     placeholder={
                                         bookingData.paymentMethod === "GCash"
                                             ? "13-digit GCash ref (e.g. 9012345678901)"
+                                            : bookingData.paymentMethod === "PayMaya"
+                                            ? "12–16 char PayMaya ref"
                                             : "8–20 char reference code"
                                     }
-                                    maxLength={bookingData.paymentMethod === "GCash" ? 13 : 20}
+                                    maxLength={40}
                                     value={referenceNumber}
                                     onChange={(e) => {
-                                        setReferenceNumber(e.target.value);
-                                        if (refError) setRefError(null);
+                                        const val = e.target.value;
+                                        setReferenceNumber(val);
+                                        setRefError(val.trim() ? validateReferenceNumber(val) : null);
                                     }}
                                     className={`rounded-xl border text-center font-mono text-sm ${
                                         refError ? "border-destructive" : "border-muted-foreground/20"
@@ -399,7 +421,9 @@ export function PaymentQrModal({ open, onOpenChange, bookingData, onPaymentCompl
                                 ) : (
                                     <p className="text-[10px] text-muted-foreground text-center italic">
                                         {bookingData.paymentMethod === "GCash"
-                                            ? "Enter the 13-digit GCash reference number from the guest's receipt"
+                                            ? `Enter the exact 13-digit GCash reference number (${referenceNumber.trim().length}/13)`
+                                            : bookingData.paymentMethod === "PayMaya"
+                                            ? `Enter the 12–16 character PayMaya reference (${referenceNumber.trim().length} chars)`
                                             : "Read the reference code from the guest's payment confirmation screen"}
                                     </p>
                                 )}
@@ -407,7 +431,12 @@ export function PaymentQrModal({ open, onOpenChange, bookingData, onPaymentCompl
 
                             <Button
                                 onClick={handleVerifyPayment}
-                                disabled={!referenceNumber.trim() || verifying || verified}
+                                disabled={
+                                    !referenceNumber.trim() ||
+                                    Boolean(validateReferenceNumber(referenceNumber)) ||
+                                    verifying ||
+                                    verified
+                                }
                                 className="w-full rounded-xl bg-foreground text-background hover:bg-foreground/90 font-bold py-5 text-sm transition-all duration-150 flex items-center justify-center gap-2 shadow-md"
                             >
                                 {verifying ? (

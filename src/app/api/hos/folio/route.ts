@@ -202,13 +202,73 @@ export async function POST(request: Request) {
         }
 
         const { amount, payment_method, reference_number, notes } = payloadData;
+        const trimmedRef = reference_number ? reference_number.trim() : '';
+        const methodLower = payment_method.trim().toLowerCase();
+        const isDigital = methodLower === 'gcash' || methodLower === 'paymaya' || methodLower === 'maya';
+
+        if (isDigital) {
+            if (!trimmedRef) {
+                return NextResponse.json(
+                    { error: `${payment_method} payments require a valid reference number.` },
+                    { status: 400 }
+                );
+            }
+            const isSequentialDummy =
+                '01234567890123456789'.includes(trimmedRef) ||
+                '98765432109876543210'.includes(trimmedRef);
+            if (/(.)\1{5,}/.test(trimmedRef) || isSequentialDummy) {
+                return NextResponse.json(
+                    { error: 'Payment reference number appears invalid (dummy or repeated pattern).' },
+                    { status: 400 }
+                );
+            }
+            if (methodLower === 'gcash' && !/^\d{13}$/.test(trimmedRef)) {
+                return NextResponse.json(
+                    { error: `GCash reference number must be exactly 13 digits (${trimmedRef.length} entered).` },
+                    { status: 400 }
+                );
+            }
+            if ((methodLower === 'paymaya' || methodLower === 'maya') && !/^[A-Za-z0-9]{12,16}$/.test(trimmedRef)) {
+                return NextResponse.json(
+                    { error: 'PayMaya reference number must be 12–16 alphanumeric characters.' },
+                    { status: 400 }
+                );
+            }
+
+            const dupFilter = encodeURIComponent(
+                JSON.stringify({
+                    _and: [
+                        { reference_number: { _eq: trimmedRef } },
+                        { reservation_id: { _neq: reservationId } },
+                    ],
+                })
+            );
+            const dupRes = await fetch(
+                `${API_BASE_URL}/items/payments_hos?filter=${dupFilter}&fields=id&limit=1`,
+                { headers }
+            );
+            if (dupRes.ok) {
+                const dupJson = await dupRes.json();
+                if ((dupJson.data || []).length > 0) {
+                    return NextResponse.json(
+                        { error: 'This payment reference number has already been used on another reservation.' },
+                        { status: 409 }
+                    );
+                }
+            }
+        } else if (trimmedRef && (/(.)\1{5,}/.test(trimmedRef) || !/^[A-Za-z0-9-]{4,30}$/.test(trimmedRef))) {
+            return NextResponse.json(
+                { error: 'Reference number must be 4–30 valid alphanumeric characters or hyphens.' },
+                { status: 400 }
+            );
+        }
 
         const paymentPayload = {
             reservation_id: reservationId,
             amount,
             payment_method,
-            reference_number: reference_number || null,
-            status: 'Completed',
+            reference_number: trimmedRef || null,
+            status: isDigital ? 'Pending Reconciliation' : 'Completed',
             notes: notes || null,
             payment_date: new Date().toISOString(),
             created_by: userId,

@@ -105,6 +105,7 @@ export function BookingForm() {
     const [selectedRoomTypeId, setSelectedRoomTypeId] = useState("");
     const [availableRooms, setAvailableRooms] = useState<AvailableRoom[]>([]);
     const [selectedRoomId, setSelectedRoomId] = useState("unassigned");
+    const [roomsCount, setRoomsCount] = useState(1);
     const [bookingSource, setBookingSource] = useState("Website");
 
     // UI/Flow States
@@ -303,8 +304,8 @@ export function BookingForm() {
     // Get current room type pricing
     const currentRoomType = roomTypes.find((t) => t.id.toString() === selectedRoomTypeId);
     const basePrice = currentRoomType ? Number(currentRoomType.price) : 0;
-    const depositInsurance = selectedRoomTypeId && nights > 0 ? 1000 : 0;
-    const totalPrice = (basePrice * nights) + depositInsurance;
+    const depositInsurance = selectedRoomTypeId && nights > 0 ? 1000 * roomsCount : 0;
+    const totalPrice = (basePrice * nights * roomsCount) + depositInsurance;
 
     // Reset Form
     const handleClearForm = (silent = false) => {
@@ -321,6 +322,7 @@ export function BookingForm() {
         setCheckOutDate(getTomorrowStr());
         setSelectedRoomTypeId("");
         setSelectedRoomId(isWalkIn ? "" : "unassigned");
+        setRoomsCount(1);
         setBookingSource(isWalkIn ? "Walk-In" : "Website");
         setLookupStatus("idle");
         setPaymentMethod("GCash");
@@ -367,8 +369,8 @@ export function BookingForm() {
             return;
         }
 
-        if (isWalkIn && (!selectedRoomId || selectedRoomId === "unassigned" || isNaN(parseInt(selectedRoomId, 10)))) {
-            toast.error("Walk-in bookings require a physical room assignment.");
+        if (isWalkIn && roomsCount < 5 && (!selectedRoomId || selectedRoomId === "unassigned" || isNaN(parseInt(selectedRoomId, 10)))) {
+            toast.error("Walk-in bookings (1–4 rooms) require a physical room assignment.");
             return;
         }
 
@@ -397,6 +399,7 @@ export function BookingForm() {
                 booking_source: bookingSource,
                 room_type_id: parseInt(selectedRoomTypeId, 10),
                 room_id: !selectedRoomId || selectedRoomId === "unassigned" ? null : parseInt(selectedRoomId, 10),
+                rooms_count: roomsCount,
                 is_walk_in: isWalkIn,
                 payment: undefined, // Handled separately below to split room fee and deposit
             };
@@ -794,7 +797,29 @@ export function BookingForm() {
 
                             {/* Inner gray bg card for room selections */}
                             <div className="bg-muted/40 border border-muted/70 rounded-xl p-5 space-y-4">
-                                <div className="grid grid-cols-1 xl:grid-cols-2 gap-4 xl:gap-6">
+                                <div className="grid grid-cols-1 xl:grid-cols-3 gap-4 xl:gap-5">
+                                    <div className="space-y-1.5">
+                                        <Label htmlFor="roomsCount" className="text-sm font-semibold">
+                                            Number of Rooms <span className="text-red-500 dark:text-red-400">*</span>
+                                        </Label>
+                                        <Input
+                                            id="roomsCount"
+                                            type="number"
+                                            min={1}
+                                            max={50}
+                                            value={roomsCount}
+                                            onChange={(e) => {
+                                                const next = Math.min(50, Math.max(1, Math.floor(Number(e.target.value) || 1)));
+                                                setRoomsCount(next);
+                                            }}
+                                            className="rounded-xl border border-muted-foreground/20 bg-background text-foreground tabular-nums"
+                                        />
+                                        <p className="text-[11px] text-muted-foreground">
+                                            {roomsCount >= 5
+                                                ? "5+ rooms: automatically creates a Group Booking."
+                                                : "1–4 rooms: standard individual arrival(s)."}
+                                        </p>
+                                    </div>
                                     <div className="space-y-1.5">
                                         <Label className="text-sm font-semibold">
                                             Room Type <span className="text-destructive">*</span>

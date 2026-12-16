@@ -20,6 +20,7 @@ interface ArrivalItem {
     status: string;
     roomId: number | null;
     roomNumber: string | null;
+    roomHousekeepingStatusId?: number | null;
     groupId?: string | null;
     isGroupBlock?: boolean;
 }
@@ -28,6 +29,8 @@ interface ArrivalsTableProps {
     arrivals: ArrivalItem[];
     isLoading?: boolean;
     onCheckIn: (arrival: ArrivalItem) => void;
+    onBatchCheckIn?: (items: ArrivalItem[], onBlockedExpand: () => void) => Promise<void> | void;
+    batchCheckingIn?: boolean;
     onAddArrival?: () => void;
     onRefresh?: () => void;
 }
@@ -43,6 +46,8 @@ export function ArrivalsTable({
     arrivals,
     isLoading,
     onCheckIn,
+    onBatchCheckIn,
+    batchCheckingIn = false,
     onAddArrival,
     onRefresh,
 }: ArrivalsTableProps) {
@@ -98,7 +103,9 @@ export function ArrivalsTable({
         return Array.from(map.values());
     }, [arrivals]);
 
-    const multiRoomBundles = arrivalGroups.filter((g) => g.items.length > 1);
+    const multiRoomBundles = arrivalGroups.filter(
+        (g) => g.items.length >= 5 || g.items.some((i) => i.isGroupBlock)
+    );
     const multiRoomCount = multiRoomBundles.reduce((acc, g) => acc + g.items.length, 0);
 
     const toggleBundle = (key: string) => {
@@ -257,10 +264,12 @@ export function ArrivalsTable({
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-border text-xs sm:text-sm">
-                                {arrivalGroups.map((group) => {
-                                    if (group.items.length === 1) {
-                                        const arrival = group.items[0];
-                                        return (
+                                {arrivalGroups.flatMap((group) => {
+                                    const isBundle =
+                                        group.items.length >= 5 ||
+                                        group.items.some((i) => i.isGroupBlock);
+                                    if (!isBundle) {
+                                        return group.items.map((arrival) => (
                                             <tr
                                                 key={arrival.reservationId}
                                                 className="hover:bg-muted/40 transition"
@@ -307,7 +316,7 @@ export function ArrivalsTable({
                                                     )}
                                                 </td>
                                             </tr>
-                                        );
+                                        ));
                                     }
 
                                     const isExpanded = Boolean(expandedBundles[group.key]);
@@ -396,10 +405,22 @@ export function ArrivalsTable({
                                                             {pendingItems.length > 0 && !isFormalGroupBlock ? (
                                                                 <button
                                                                     type="button"
-                                                                    onClick={() => onCheckIn(pendingItems[0])}
-                                                                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-2xs transition cursor-pointer"
+                                                                    disabled={batchCheckingIn}
+                                                                    onClick={() => {
+                                                                        if (onBatchCheckIn) {
+                                                                            void onBatchCheckIn(pendingItems, () =>
+                                                                                setExpandedBundles((prev) => ({
+                                                                                    ...prev,
+                                                                                    [group.key]: true,
+                                                                                }))
+                                                                            );
+                                                                        } else {
+                                                                            onCheckIn(pendingItems[0]);
+                                                                        }
+                                                                    }}
+                                                                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-semibold shadow-2xs transition cursor-pointer"
                                                                 >
-                                                                    Check In Remaining
+                                                                    {batchCheckingIn ? "Checking In..." : "Check In Remaining"}
                                                                 </button>
                                                             ) : null}
                                                             <Link
