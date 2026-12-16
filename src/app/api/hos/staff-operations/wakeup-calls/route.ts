@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
-import { directus, fail, filterParam, manilaNow, nowUtc, toMinutes, withStaff } from '../_lib';
+import { addDays, directus, fail, filterParam, manilaNow, nowUtc, toMinutes, withStaff } from '../_lib';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -19,11 +19,14 @@ const patchSchema = z.object({ id: z.number().int().positive(), outcome: z.enum(
 
 interface Call { id: number; status: string; attempts: number }
 
-/** GET /api/hos/staff-operations/wakeup-calls?date=&status= */
+/** GET /api/hos/staff-operations/wakeup-calls?from=&to=&status= (default: today and the next 7 days) */
 export async function GET(request: Request) {
     return withStaff(async () => {
         const q = new URL(request.url).searchParams;
-        const where: Record<string, unknown>[] = [{ scheduled_date: { _eq: /^\d{4}-\d{2}-\d{2}$/.test(q.get('date') ?? '') ? q.get('date') : manilaNow().date } }];
+        const ok = (v: string | null) => /^\d{4}-\d{2}-\d{2}$/.test(v ?? '');
+        const from = ok(q.get('from')) ? (q.get('from') as string) : manilaNow().date;
+        const to = ok(q.get('to')) ? (q.get('to') as string) : addDays(from, 7);
+        const where: Record<string, unknown>[] = [{ scheduled_date: { _between: [from, to] } }];
         if (q.get('status')) where.push({ status: { _eq: q.get('status') } });
         const calls = await directus(`wakeup_calls_hos?${filterParam({ _and: where })}&sort=scheduled_time&limit=300`);
         return NextResponse.json({ source: 'directus', data: { calls } });
