@@ -342,13 +342,18 @@ function hosStatCard([l,v],i){
   const pct=tot?Math.min(100,Math.round(v/tot*100)):0,ac=['blue','green','orange','rose'][i%4];
   return '<div class="stat sc-'+ac+'" data-go="'+l+'" role="button" tabindex="0"><div class="sc-top"><div><span>'+l+'</span><strong>'+v+'</strong><small>'+sub+'</small></div><i class="sc-ico"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'+SC_ICO[ic]+'</svg></i></div><div class="sc-bar"><b style="width:'+pct+'%"></b></div>'+(pill?'<em class="sc-pill">'+pill+'</em>':'')+'</div>';
 }
-/* What each summary card opens. */
-const GO={'Active cards':()=>{rstat='active';return'registry';},'Rooms with relay on':()=>{cfil='relay';return'controllers';},'Offline controllers':()=>{cfil='offline';return'controllers';},'Open alerts':()=>'alerts',
- 'Total rooms':()=>{filter='';return'rooms';},'Ready to assign':()=>{filter='Ready';return'rooms';},'Occupied':()=>{filter='Occupied';return'rooms';},'Out of order':()=>{filter='Out of order';return'rooms';}};
+/* Each summary card only shows information. It does not change page. */
+const roomLines=list=>list.map(r=>'Room '+r.id+' · '+r.type+' · '+status(r)+' · '+PW[powerState(r)][0]);
+const GO={
+ 'Active cards':()=>state.cards.filter(c=>cardStatus(c)==='active').map(c=>c.id+' · '+c.type+' · '+(c.room?'Room '+c.room:'Staff')+' · '+c.name+' · until '+date(c.until)),
+ 'Rooms with relay on':()=>roomLines(state.rooms.filter(relayOn)),
+ 'Offline controllers':()=>state.rooms.filter(r=>!r.online).map(r=>'Room '+r.id+' · offline since '+date(r.offlineSince)),
+ 'Open alerts':()=>alerts().map(a=>a.sev+' · '+a.cat+(a.room?' · Room '+a.room:'')+' · '+a.msg),
+ 'Total rooms':()=>roomLines(state.rooms),'Ready to assign':()=>roomLines(state.rooms.filter(r=>status(r)==='Ready')),
+ 'Occupied':()=>roomLines(state.rooms.filter(r=>r.stay)),'Out of order':()=>state.rooms.filter(r=>r.hold).map(r=>'Room '+r.id+' · '+r.hold)};
 function go(label){
-  const to=GO[label]();query='';floor='';
-  if(page()!==to)location.hash=to;
-  setTimeout(()=>{render();const t=$('content').querySelector('.stats');if(t&&t.nextElementSibling)t.nextElementSibling.scrollIntoView({behavior:'smooth',block:'start'});},0);
+  const L=GO[label]();
+  info(label+' ('+L.length+')',L.length?L.map(x=>'<p>'+esc(x)+'</p>').join(''):'<p class="muted">Nothing to show right now.</p>');
 }
 const TERMS={'simulation: no real hardware':'Cards, controllers and timers on this screen are simulated. No real lock or switch is connected, and data is kept in this browser.',
  active:'Inside its validity period. Can unlock and power its room.',expired:'Past its valid-until time. Issue a new card if the stay was extended.',revoked:'Cancelled on purpose (checkout, room transfer or manual). History is kept.',lost:'Reported missing. The room key generation went up, so old cards stop working.',

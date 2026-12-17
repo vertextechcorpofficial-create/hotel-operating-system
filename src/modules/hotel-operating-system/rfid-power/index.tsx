@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { AlertCircle, KeyRound, Loader2, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { RoomDetailDrawer } from "../room-management/components/room-detail-drawer";
 import { formatManilaDateTime } from "../room-management/lib/room-ops-engine";
 import type { RoomOpsWorkspace } from "../room-management/types";
@@ -34,6 +35,7 @@ export default function RfidPowerModule() {
 
   const [tab, setTab] = useState<RfidTab>("Cards");
   const [selectedRoomId, setSelectedRoomId] = useState<number | null>(null);
+  const [summary, setSummary] = useState<string | null>(null);
 
   const fetchWorkspace = useCallback(async () => {
     setLoading(true);
@@ -139,6 +141,22 @@ export default function RfidPowerModule() {
     (l) => l.event === "access_denied"
   ).length;
 
+  // What each summary card shows. Information only.
+  const summaries: Record<string, string[]> = {
+    "Active Cards": workspace.cards
+      .filter((c) => c.status === "active" && c.validUntil > now)
+      .map((c) => `${c.id} · Room ${c.roomNumber} · until ${formatManilaDateTime(c.validUntil)}`),
+    "Powered Rooms": workspace.rooms
+      .filter((r) => r.powerStatus !== "POWER_OFF" && r.powerStatus !== "DEVICE_OFFLINE")
+      .map((r) => `Room ${r.roomNumber} · ${r.roomType}`),
+    "Offline Controllers": workspace.rooms
+      .filter((r) => !r.online)
+      .map((r) => `Room ${r.roomNumber} · ${r.roomType}`),
+    "Access Denials": workspace.logs
+      .filter((l) => l.event === "access_denied")
+      .map((l) => `${formatManilaDateTime(l.time)} · Room ${l.roomNumber} · ${l.details}`),
+  };
+
   const selectedRoom =
     workspace.rooms.find((r) => r.id === selectedRoomId) || null;
 
@@ -180,38 +198,38 @@ export default function RfidPowerModule() {
 
       {/* 4 KPI Cards */}
       <section className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-        <div className="bg-card text-card-foreground rounded-xl border border-border p-4 shadow-xs">
+        <button type="button" onClick={() => setSummary("Active Cards")} className="text-left cursor-pointer hover:border-[#244ddc] bg-card text-card-foreground rounded-xl border border-border p-4 shadow-xs">
           <span className="text-xs font-medium text-muted-foreground">
             Active Cards
           </span>
           <strong className="block text-2xl font-extrabold text-foreground mt-1 tabular-nums">
             {activeCardsCount}
           </strong>
-        </div>
-        <div className="bg-card text-card-foreground rounded-xl border border-border p-4 shadow-xs">
+        </button>
+        <button type="button" onClick={() => setSummary("Powered Rooms")} className="text-left cursor-pointer hover:border-[#244ddc] bg-card text-card-foreground rounded-xl border border-border p-4 shadow-xs">
           <span className="text-xs font-medium text-muted-foreground">
             Powered Rooms
           </span>
           <strong className="block text-2xl font-extrabold text-emerald-600 dark:text-emerald-400 mt-1 tabular-nums">
             {poweredRoomsCount}
           </strong>
-        </div>
-        <div className="bg-card text-card-foreground rounded-xl border border-border p-4 shadow-xs">
+        </button>
+        <button type="button" onClick={() => setSummary("Offline Controllers")} className="text-left cursor-pointer hover:border-[#244ddc] bg-card text-card-foreground rounded-xl border border-border p-4 shadow-xs">
           <span className="text-xs font-medium text-muted-foreground">
             Offline Controllers
           </span>
           <strong className="block text-2xl font-extrabold text-rose-600 dark:text-rose-400 mt-1 tabular-nums">
             {offlineCount}
           </strong>
-        </div>
-        <div className="bg-card text-card-foreground rounded-xl border border-border p-4 shadow-xs">
+        </button>
+        <button type="button" onClick={() => setSummary("Access Denials")} className="text-left cursor-pointer hover:border-[#244ddc] bg-card text-card-foreground rounded-xl border border-border p-4 shadow-xs">
           <span className="text-xs font-medium text-muted-foreground">
             Access Denials
           </span>
           <strong className="block text-2xl font-extrabold text-foreground mt-1 tabular-nums">
             {denialCount}
           </strong>
-        </div>
+        </button>
       </section>
 
       {/* Segmented Tabs + Quick Room Picker */}
@@ -441,6 +459,26 @@ export default function RfidPowerModule() {
           </table>
         </div>
       ) : null}
+
+      <Dialog open={summary !== null} onOpenChange={(open) => !open && setSummary(null)}>
+        <DialogContent className="max-h-[80vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>
+              {summary} ({summary ? summaries[summary].length : 0})
+            </DialogTitle>
+          </DialogHeader>
+          {summary && summaries[summary].length === 0 ? (
+            <p className="text-sm text-muted-foreground">Nothing to show right now.</p>
+          ) : null}
+          {summary
+            ? summaries[summary].map((line, i) => (
+                <p key={i} className="text-sm break-words">
+                  {line}
+                </p>
+              ))
+            : null}
+        </DialogContent>
+      </Dialog>
 
       <RoomDetailDrawer
         key={selectedRoom ? `rfid-${selectedRoom.id}` : "none"}
