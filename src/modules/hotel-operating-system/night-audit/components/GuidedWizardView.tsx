@@ -352,12 +352,12 @@ export function GuidedWizardView({
           role="dialog"
           aria-modal="true"
           aria-label="Confirm End-of-Day Rollover"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/45 backdrop-blur-sm p-4 animate-in fade-in duration-200"
           onClick={(e) => {
             if (e.target === e.currentTarget) setConfirmOpen(false);
           }}
         >
-          <div className="bg-card border border-border rounded-2xl shadow-2xl w-full max-w-md overflow-hidden">
+          <div className="bg-card border border-border rounded-2xl shadow-2xl w-full max-w-md overflow-hidden animate-in fade-in zoom-in-95 duration-200 ease-out">
             <div className="px-6 py-4 border-b border-border flex items-center justify-between">
               <div>
                 <h3 className="text-base font-extrabold text-foreground">

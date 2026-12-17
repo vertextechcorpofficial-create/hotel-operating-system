@@ -663,13 +663,13 @@ export function TimelineGrid({ data, startDate, numDays, scrollResetTick = 0 }: 
                     onClick={(e) => {
                         if (e.target === e.currentTarget) setInspectedRes(null);
                     }}
-                    className="fixed inset-0 z-50 bg-slate-900/45 dark:bg-black/65 backdrop-blur-xs flex items-center justify-center p-4"
+                    className="fixed inset-0 z-50 bg-slate-950/45 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-200"
                 >
                     <div
                         role="dialog"
                         aria-modal="true"
                         aria-label={`Reservation details for ${inspectedRes.guestName}`}
-                        className="bg-card text-card-foreground border border-border rounded-2xl max-w-md w-full p-5 shadow-2xl space-y-4 animate-in fade-in zoom-in-95 duration-200"
+                        className="bg-card text-card-foreground border border-border rounded-2xl max-w-md w-full p-5 shadow-2xl space-y-4 animate-in fade-in zoom-in-95 duration-200 ease-out"
                     >
                         <div className="flex items-start justify-between gap-3 pb-3 border-b border-border">
                             <div>

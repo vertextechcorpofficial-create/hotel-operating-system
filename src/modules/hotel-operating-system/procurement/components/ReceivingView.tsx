@@ -87,7 +87,10 @@ export function ReceivingView({
             <div className="w-8 h-8 rounded-xl bg-emerald-50 dark:bg-emerald-900/40 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
               <Truck className="w-4 h-4" />
             </div>
-            <h1 className="text-2xl font-extrabold text-foreground tracking-tight">
+            <h1
+              title="Goods Receipt Note — log delivered vendor stock into the central storeroom before transferring to departments"
+              className="text-2xl font-extrabold text-foreground tracking-tight cursor-help"
+            >
               Goods Receiving (GRN)
             </h1>
           </div>
@@ -242,12 +245,12 @@ export function ReceivingView({
           role="dialog"
           aria-modal="true"
           aria-label={`Receive ${activePo.code}`}
-          className="fixed inset-0 z-50 flex justify-end bg-slate-950/50 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex justify-end bg-slate-950/45 backdrop-blur-sm animate-in fade-in duration-200"
           onClick={(e) => {
             if (e.target === e.currentTarget) setDrawerPoId(null);
           }}
         >
-          <div className="bg-card border-l border-border w-full max-w-lg h-full flex flex-col shadow-2xl">
+          <div className="bg-card border-l border-border w-full max-w-lg h-full flex flex-col shadow-2xl animate-in slide-in-from-right duration-200 ease-out">
             <div className="px-6 py-4 border-b border-border flex items-start justify-between">
               <div>
                 <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 dark:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300">

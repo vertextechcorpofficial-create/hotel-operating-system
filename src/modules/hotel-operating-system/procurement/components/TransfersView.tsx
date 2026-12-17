@@ -33,7 +33,7 @@ export function TransfersView({
     storeroomStock[0]?.id ?? 0
   );
   const [destination, setDestination] = useState("Housekeeping Floor 3");
-  const [qtyIssued, setQtyIssued] = useState(10);
+  const [qtyIssued, setQtyIssued] = useState<number | "">(10);
 
   const selectedItem = useMemo(
     () => storeroomStock.find((s) => s.id === selectedStockId) ?? storeroomStock[0],
@@ -93,12 +93,13 @@ export function TransfersView({
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!selectedItem || qtyIssued < 1 || !destination.trim()) return;
+    const qtyNum = typeof qtyIssued === "number" ? qtyIssued : 0;
+    if (!selectedItem || qtyNum < 1 || !destination.trim()) return;
     setSubmitting(true);
     const ok = await onIssueTransfer({
       stockId: selectedItem.id,
       destination: destination.trim(),
-      qtyIssued,
+      qtyIssued: qtyNum,
     });
     setSubmitting(false);
     if (ok) {
@@ -341,8 +342,8 @@ export function TransfersView({
       </div>
 
       {modalOpen && selectedItem && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4">
-          <div className="bg-card border border-border rounded-xl shadow-xl w-full max-w-md overflow-hidden">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/45 backdrop-blur-sm p-4 animate-in fade-in duration-200">
+          <div className="bg-card border border-border rounded-xl shadow-xl w-full max-w-md overflow-hidden animate-in fade-in zoom-in-95 duration-200 ease-out">
             <div className="px-5 py-4 border-b border-border flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <PackageMinus className="w-4 h-4 text-blue-600 dark:text-blue-400" />
@@ -414,9 +415,17 @@ export function TransfersView({
                   min={1}
                   max={Math.max(1, selectedItem.unitsOnHand)}
                   value={qtyIssued}
-                  onChange={(e) =>
-                    setQtyIssued(Math.max(1, Number(e.target.value) || 1))
-                  }
+                  onChange={(e) => {
+                    const raw = e.target.value.replace(/\D/g, "").slice(0, 5);
+                    setQtyIssued(
+                      raw === ""
+                        ? ""
+                        : Math.min(Math.max(1, selectedItem.unitsOnHand), Number(raw))
+                    );
+                  }}
+                  onBlur={() => {
+                    if (qtyIssued === "" || qtyIssued < 1) setQtyIssued(1);
+                  }}
                   className="w-full h-9 px-3 rounded-lg border border-border bg-background text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-blue-500/30"
                 />
               </div>

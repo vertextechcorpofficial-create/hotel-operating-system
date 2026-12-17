@@ -98,7 +98,7 @@ export function MatrixWorkspace({
   const isChannelInactive = selectedChannel?.status !== "Active";
 
   return (
-    <div className="xl:col-span-8 space-y-5">
+    <div className="w-full space-y-5">
       {/* Connected OTA Channels Strip */}
       <div className="bg-card text-card-foreground rounded-2xl border border-border shadow-2xs p-5 space-y-3.5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">

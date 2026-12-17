@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { X } from "lucide-react";
 import {
   computeCommissionBreakdown,
   computeSellableOtaInventory,
@@ -37,6 +38,7 @@ interface WebhookSimulatorCardProps {
     payload: SimulateWebhookPayload
   ) => Promise<{ nextSuggestedRef?: string } | null>;
   onSimulateTimeout: (channelId: string) => void;
+  onClose?: () => void;
 }
 
 export function WebhookSimulatorCard({
@@ -47,6 +49,7 @@ export function WebhookSimulatorCard({
   mutating,
   onSimulateWebhook,
   onSimulateTimeout,
+  onClose,
 }: WebhookSimulatorCardProps) {
   const [channelId, setChannelId] = useState(channels[0]?.id || "OTA-BKG");
   const [eventType, setEventType] = useState<WebhookEventType>("NEW_BOOKING");
@@ -102,12 +105,24 @@ export function WebhookSimulatorCard({
   };
 
   return (
-    <div className="xl:col-span-4 bg-card text-card-foreground rounded-2xl border border-border shadow-2xs p-6 sticky top-4 space-y-5">
-      <div className="flex items-center gap-2 pb-3 border-b border-border">
-        <span className="text-foreground font-bold text-sm">→</span>
-        <h2 className="text-base font-bold text-foreground">
-          Webhook &amp; iCal Ingestion Simulator
-        </h2>
+    <div className="p-6 space-y-5">
+      <div className="flex items-center justify-between gap-2 pb-3 border-b border-border">
+        <div className="flex items-center gap-2">
+          <span className="text-foreground font-bold text-sm">→</span>
+          <h2 className="text-base font-bold text-foreground">
+            Webhook &amp; iCal Ingestion Simulator
+          </h2>
+        </div>
+        {onClose ? (
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close simulator"
+            className="p-1.5 rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground transition cursor-pointer"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        ) : null}
       </div>
 
       <form onSubmit={(e) => void handleSubmit(e)} className="space-y-3.5 text-xs">

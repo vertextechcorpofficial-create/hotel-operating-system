@@ -195,8 +195,8 @@ export function LogFoundItemModal({
   };
 
   return (
-    <div className="fixed inset-0 bg-black/60 backdrop-blur-2xs z-50 flex items-center justify-center p-4 overflow-y-auto no-print">
-      <div className="bg-card text-card-foreground rounded-xl border border-border shadow-xl max-w-2xl w-full overflow-hidden my-8">
+    <div className="fixed inset-0 bg-slate-950/45 backdrop-blur-sm z-50 flex items-center justify-center p-4 overflow-y-auto no-print animate-in fade-in duration-200">
+      <div className="bg-card text-card-foreground rounded-xl border border-border shadow-xl max-w-2xl w-full overflow-hidden my-8 animate-in fade-in zoom-in-95 duration-200 ease-out">
         <div className="px-6 py-4 border-b border-border flex items-center justify-between">
           <div>
             <h2 className="text-base font-bold text-foreground">
@@ -571,8 +571,8 @@ export function ClaimModal({
   };
 
   return (
-    <div className="fixed inset-0 bg-black/60 backdrop-blur-2xs z-50 flex items-center justify-center p-4 no-print">
-      <div className="bg-card text-card-foreground rounded-xl border border-border shadow-xl max-w-md w-full overflow-hidden">
+    <div className="fixed inset-0 bg-slate-950/45 backdrop-blur-sm z-50 flex items-center justify-center p-4 no-print animate-in fade-in duration-200">
+      <div className="bg-card text-card-foreground rounded-xl border border-border shadow-xl max-w-md w-full overflow-hidden animate-in fade-in zoom-in-95 duration-200 ease-out">
         <div className="px-6 py-4 border-b border-border flex items-center justify-between">
           <div>
             <h2 className="text-base font-bold text-foreground">
@@ -673,8 +673,8 @@ export function ReceiptModal({
   if (!item || !item.claimant) return null;
 
   return (
-    <div className="fixed inset-0 bg-black/60 backdrop-blur-2xs z-50 flex items-center justify-center p-4 overflow-y-auto">
-      <div className="bg-card text-card-foreground rounded-xl border border-border shadow-xl max-w-xl w-full overflow-hidden my-8">
+    <div className="fixed inset-0 bg-slate-950/45 backdrop-blur-sm z-50 flex items-center justify-center p-4 overflow-y-auto animate-in fade-in duration-200">
+      <div className="bg-card text-card-foreground rounded-xl border border-border shadow-xl max-w-xl w-full overflow-hidden my-8 animate-in fade-in zoom-in-95 duration-200 ease-out">
         <div className="px-6 py-4 border-b border-border flex items-center justify-between no-print">
           <h2 className="text-base font-bold text-foreground">
             Lost &amp; Found Claim Receipt
@@ -808,8 +808,8 @@ export function StockAuditModal({
   };
 
   return (
-    <div className="fixed inset-0 bg-black/60 backdrop-blur-2xs z-50 flex items-center justify-center p-4 no-print">
-      <div className="bg-card text-card-foreground rounded-xl border border-border shadow-xl max-w-md w-full overflow-hidden">
+    <div className="fixed inset-0 bg-slate-950/45 backdrop-blur-sm z-50 flex items-center justify-center p-4 no-print animate-in fade-in duration-200">
+      <div className="bg-card text-card-foreground rounded-xl border border-border shadow-xl max-w-md w-full overflow-hidden animate-in fade-in zoom-in-95 duration-200 ease-out">
         <div className="px-6 py-4 border-b border-border flex items-center justify-between">
           <div>
             <h2 className="text-base font-bold text-foreground">
@@ -945,8 +945,8 @@ export function TurnoverSyncModal({
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 bg-black/60 backdrop-blur-2xs z-50 flex items-center justify-center p-4 overflow-y-auto no-print">
-      <div className="bg-card text-card-foreground rounded-xl border border-border shadow-xl max-w-2xl w-full overflow-hidden my-8">
+    <div className="fixed inset-0 bg-slate-950/45 backdrop-blur-sm z-50 flex items-center justify-center p-4 overflow-y-auto no-print animate-in fade-in duration-200">
+      <div className="bg-card text-card-foreground rounded-xl border border-border shadow-xl max-w-2xl w-full overflow-hidden my-8 animate-in fade-in zoom-in-95 duration-200 ease-out">
         <div className="px-6 py-4 border-b border-border flex items-center justify-between">
           <div>
             <h2 className="text-base font-bold text-foreground">
@@ -1042,8 +1042,8 @@ export function LaundryReturnModal({
   const linens = inventory.filter((i) => i.category === "Linens");
 
   return (
-    <div className="fixed inset-0 bg-black/60 backdrop-blur-2xs z-50 flex items-center justify-center p-4 no-print">
-      <div className="bg-card text-card-foreground rounded-xl border border-border shadow-xl max-w-lg w-full overflow-hidden">
+    <div className="fixed inset-0 bg-slate-950/45 backdrop-blur-sm z-50 flex items-center justify-center p-4 no-print animate-in fade-in duration-200">
+      <div className="bg-card text-card-foreground rounded-xl border border-border shadow-xl max-w-lg w-full overflow-hidden animate-in fade-in zoom-in-95 duration-200 ease-out">
         <div className="px-6 py-4 border-b border-border flex items-center justify-between">
           <div>
             <h2 className="text-base font-bold text-foreground">

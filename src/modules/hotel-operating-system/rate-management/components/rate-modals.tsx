@@ -122,12 +122,12 @@ export function RateRuleModal({
 
   return (
     <div
-      className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4"
+      className="fixed inset-0 bg-slate-950/45 backdrop-blur-sm z-50 flex items-center justify-center p-4 animate-in fade-in duration-200"
       role="dialog"
       aria-modal="true"
       aria-label={existing ? "Edit Rate Rule" : "New Rate Rule"}
     >
-      <div className="bg-card rounded-2xl border border-border shadow-xl max-w-xl w-full max-h-[90vh] overflow-y-auto">
+      <div className="bg-card rounded-2xl border border-border shadow-xl max-w-xl w-full max-h-[90vh] overflow-y-auto animate-in fade-in zoom-in-95 duration-200 ease-out">
         <div className="px-5 py-4 border-b border-border flex items-center justify-between">
           <h3 className="text-base font-bold text-foreground">
             {existing ? `Edit Rate Rule (${existing.id})` : "New Rate Rule"}
@@ -452,12 +452,12 @@ export function PromoCodeModal({
 
   return (
     <div
-      className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4"
+      className="fixed inset-0 bg-slate-950/45 backdrop-blur-sm z-50 flex items-center justify-center p-4 animate-in fade-in duration-200"
       role="dialog"
       aria-modal="true"
       aria-label={existing ? "Edit Promo Code" : "Create Promo Code"}
     >
-      <div className="bg-card rounded-2xl border border-border shadow-xl max-w-xl w-full max-h-[90vh] overflow-y-auto">
+      <div className="bg-card rounded-2xl border border-border shadow-xl max-w-xl w-full max-h-[90vh] overflow-y-auto animate-in fade-in zoom-in-95 duration-200 ease-out">
         <div className="px-5 py-4 border-b border-border flex items-center justify-between">
           <h3 className="text-base font-bold text-foreground">
             {existing ? `Edit Promo Code (${existing.code})` : "Create Promo Code"}
@@ -733,12 +733,12 @@ export function StatusAuditModal({
 
   return (
     <div
-      className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4"
+      className="fixed inset-0 bg-slate-950/45 backdrop-blur-sm z-50 flex items-center justify-center p-4 animate-in fade-in duration-200"
       role="dialog"
       aria-modal="true"
       aria-label={title}
     >
-      <div className="bg-card rounded-2xl border border-border shadow-xl max-w-md w-full p-5 space-y-4">
+      <div className="bg-card rounded-2xl border border-border shadow-xl max-w-md w-full p-5 space-y-4 animate-in fade-in zoom-in-95 duration-200 ease-out">
         <div className="flex items-center justify-between pb-2 border-b border-border">
           <h3 className="text-sm font-bold text-foreground">{title}</h3>
           <button
@@ -812,12 +812,12 @@ export function PrecedenceModal({
 
   return (
     <div
-      className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4"
+      className="fixed inset-0 bg-slate-950/45 backdrop-blur-sm z-50 flex items-center justify-center p-4 animate-in fade-in duration-200"
       role="dialog"
       aria-modal="true"
       aria-label="Nightly Rate Precedence Breakdown"
     >
-      <div className="bg-card rounded-2xl border border-border shadow-xl max-w-md w-full p-5 space-y-4">
+      <div className="bg-card rounded-2xl border border-border shadow-xl max-w-md w-full p-5 space-y-4 animate-in fade-in zoom-in-95 duration-200 ease-out">
         <div className="flex items-center justify-between pb-2 border-b border-border">
           <div>
             <h3 className="text-sm font-bold text-foreground">

@@ -33,6 +33,7 @@ export default function ChannelManagerModule() {
   const [selectedMatrixChannelId, setSelectedMatrixChannelId] =
     useState("OTA-BKG");
   const [configModalOpen, setConfigModalOpen] = useState(false);
+  const [simulatorOpen, setSimulatorOpen] = useState(false);
   const [mutating, setMutating] = useState(false);
 
   const retryTimersRef = useRef<number[]>([]);
@@ -73,6 +74,15 @@ export default function ChannelManagerModule() {
   useEffect(() => {
     void fetchChannelData();
   }, [fetchChannelData]);
+
+  useEffect(() => {
+    if (!simulatorOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setSimulatorOpen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [simulatorOpen]);
 
   useEffect(() => {
     const onRoleChange = (e: Event) => {
@@ -349,8 +359,16 @@ export default function ChannelManagerModule() {
 
           <button
             type="button"
+            onClick={() => setSimulatorOpen(true)}
+            className="bg-card hover:bg-muted text-foreground border border-border text-xs font-semibold px-3.5 py-2.5 rounded-xl shadow-2xs transition cursor-pointer"
+          >
+            → Webhook Simulator
+          </button>
+
+          <button
+            type="button"
             onClick={handleOpenConfigModal}
-            className="bg-card hover:bg-muted text-foreground border border-border text-xs font-semibold px-3.5 py-2.5 rounded-xl shadow-2xs transition"
+            className="bg-card hover:bg-muted text-foreground border border-border text-xs font-semibold px-3.5 py-2.5 rounded-xl shadow-2xs transition cursor-pointer"
           >
             ⚙ Configure Channels &amp; Webhooks
           </button>
@@ -410,30 +428,18 @@ export default function ChannelManagerModule() {
 
       {/* WORKSPACE VIEWS */}
       {subView === "matrix" ? (
-        <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
-          <MatrixWorkspace
-            channels={data.channels}
-            dates={data.dates}
-            roomInventory={data.roomInventory}
-            ingestedReservations={data.ingestedReservations}
-            selectedMatrixChannelId={selectedMatrixChannelId}
-            mutating={mutating}
-            onSelectMatrixChannel={setSelectedMatrixChannelId}
-            onCycleChannelStatus={handleCycleChannelStatus}
-            onUpdateCap={handleUpdateCap}
-            onToggleStopSell={handleToggleStopSell}
-          />
-
-          <WebhookSimulatorCard
-            channels={data.channels}
-            dates={data.dates}
-            roomInventory={data.roomInventory}
-            ingestedReservations={data.ingestedReservations}
-            mutating={mutating}
-            onSimulateWebhook={handleSimulateWebhook}
-            onSimulateTimeout={handleSimulateTimeout}
-          />
-        </div>
+        <MatrixWorkspace
+          channels={data.channels}
+          dates={data.dates}
+          roomInventory={data.roomInventory}
+          ingestedReservations={data.ingestedReservations}
+          selectedMatrixChannelId={selectedMatrixChannelId}
+          mutating={mutating}
+          onSelectMatrixChannel={setSelectedMatrixChannelId}
+          onCycleChannelStatus={handleCycleChannelStatus}
+          onUpdateCap={handleUpdateCap}
+          onToggleStopSell={handleToggleStopSell}
+        />
       ) : (
         <SyncLogsTab
           channels={data.channels}
@@ -445,6 +451,42 @@ export default function ChannelManagerModule() {
           }
         />
       )}
+
+      {/* SLIDE-OVER WEBHOOK SIMULATOR DRAWER WITH BLURRED BACKDROP */}
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Webhook & iCal Ingestion Simulator"
+        aria-hidden={!simulatorOpen}
+        className={`fixed inset-0 z-50 flex justify-end ${
+          simulatorOpen ? "pointer-events-auto" : "pointer-events-none"
+        }`}
+      >
+        <div
+          onClick={() => setSimulatorOpen(false)}
+          className={`fixed inset-0 transition-all duration-200 ease-out ${
+            simulatorOpen
+              ? "bg-slate-950/45 backdrop-blur-sm opacity-100"
+              : "bg-slate-950/0 backdrop-blur-none opacity-0"
+          }`}
+        />
+        <div
+          className={`relative z-10 w-full max-w-md h-full bg-card text-card-foreground border-l border-border shadow-2xl overflow-y-auto transform transition-transform duration-200 ease-out ${
+            simulatorOpen ? "translate-x-0" : "translate-x-full"
+          }`}
+        >
+          <WebhookSimulatorCard
+            channels={data.channels}
+            dates={data.dates}
+            roomInventory={data.roomInventory}
+            ingestedReservations={data.ingestedReservations}
+            mutating={mutating}
+            onSimulateWebhook={handleSimulateWebhook}
+            onSimulateTimeout={handleSimulateTimeout}
+            onClose={() => setSimulatorOpen(false)}
+          />
+        </div>
+      </div>
 
       {configModalOpen ? (
         <ConfigModal

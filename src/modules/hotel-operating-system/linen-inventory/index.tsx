@@ -317,13 +317,29 @@ export default function LinenInventoryModule({
             </Link>
           ) : null}
           {mode === "inventory" ? (
-            <Link
-              href="/hos/lost-found"
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-card text-foreground border border-border hover:bg-muted transition shadow-2xs"
-            >
-              <PackageSearch className="w-3.5 h-3.5 text-muted-foreground" />
-              <span>Lost &amp; Found</span>
-            </Link>
+            <>
+              <Link
+                href="/hos/procurement-requisitions"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-card text-foreground border border-border hover:bg-muted transition shadow-2xs"
+                title="Create a Purchase Requisition when stock falls below Par Level"
+              >
+                <span>Request Restock (PR)</span>
+              </Link>
+              <Link
+                href="/hos/laundry-dispatch"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-card text-foreground border border-border hover:bg-muted transition shadow-2xs"
+              >
+                <Shirt className="w-3.5 h-3.5 text-muted-foreground" />
+                <span>Laundry Dispatch</span>
+              </Link>
+              <Link
+                href="/hos/lost-found"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-card text-foreground border border-border hover:bg-muted transition shadow-2xs"
+              >
+                <PackageSearch className="w-3.5 h-3.5 text-muted-foreground" />
+                <span>Lost &amp; Found</span>
+              </Link>
+            </>
           ) : null}
           {mode !== "lostfound" ? (
             <>
@@ -746,7 +762,12 @@ export default function LinenInventoryModule({
                             Clean / In-Stock
                           </th>
                           <th className="py-3 px-4 text-right">Soiled</th>
-                          <th className="py-3 px-4 text-right">Par Level</th>
+                          <th
+                            title="Minimum clean stock threshold before an automatic reorder alert is triggered"
+                            className="py-3 px-4 text-right cursor-help underline decoration-dotted decoration-muted-foreground/60 underline-offset-2"
+                          >
+                            Par Level
+                          </th>
                           <th className="py-3 px-4 text-left">Status</th>
                         </tr>
                       </thead>

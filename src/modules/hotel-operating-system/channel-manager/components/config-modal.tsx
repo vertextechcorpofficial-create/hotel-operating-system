@@ -131,8 +131,8 @@ export function ConfigModal({
   };
 
   return (
-    <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4">
-      <div className="bg-card text-card-foreground rounded-2xl border border-border shadow-xl max-w-xl w-full p-6 space-y-4">
+    <div className="fixed inset-0 bg-slate-950/45 backdrop-blur-sm z-50 flex items-center justify-center p-4 animate-in fade-in duration-200">
+      <div className="bg-card text-card-foreground rounded-2xl border border-border shadow-xl max-w-xl w-full p-6 space-y-4 animate-in fade-in zoom-in-95 duration-200 ease-out">
         <div className="flex items-center justify-between pb-3 border-b border-border">
           <div>
             <h3 className="text-base font-bold text-foreground">

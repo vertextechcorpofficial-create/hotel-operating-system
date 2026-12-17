@@ -549,12 +549,12 @@ export function RateCalendarTab({
           role="dialog"
           aria-modal="true"
           aria-label="Cell Rate Breakdown"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 backdrop-blur-xs p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/45 backdrop-blur-sm p-4 animate-in fade-in duration-200"
           onClick={(e) => {
             if (e.target === e.currentTarget) setSelectedCell(null);
           }}
         >
-          <div className="bg-card border border-border rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden">
+          <div className="bg-card border border-border rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden animate-in fade-in zoom-in-95 duration-200 ease-out">
             <div className="px-6 py-4 border-b border-border flex items-start justify-between">
               <div>
                 <h3 className="text-base font-extrabold text-foreground">
@@ -732,12 +732,12 @@ export function RateCalendarTab({
           role="dialog"
           aria-modal="true"
           aria-label="Bulk Calendar Update"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 backdrop-blur-xs p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/45 backdrop-blur-sm p-4 animate-in fade-in duration-200"
           onClick={(e) => {
             if (e.target === e.currentTarget) setBulkOpen(false);
           }}
         >
-          <div className="bg-card border border-border rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden">
+          <div className="bg-card border border-border rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden animate-in fade-in zoom-in-95 duration-200 ease-out">
             <div className="px-6 py-4 border-b border-border flex items-center justify-between">
               <div>
                 <h3 className="text-base font-extrabold text-foreground">
@@ -853,7 +853,10 @@ export function RateCalendarTab({
                   />
                 </div>
                 <div>
-                  <label className="block font-semibold text-foreground mb-1">
+                  <label
+                    title="Minimum Length of Stay — required consecutive nights"
+                    className="block font-semibold text-foreground mb-1 cursor-help underline decoration-dotted decoration-muted-foreground/60 underline-offset-2"
+                  >
                     MinLOS (Nights)
                   </label>
                   <input

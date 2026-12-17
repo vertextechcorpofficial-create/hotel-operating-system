@@ -58,13 +58,13 @@ export function TicketSummaryCard({
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
-      className="fixed inset-0 z-50 bg-slate-900/35 dark:bg-black/60 backdrop-blur-xs flex justify-end"
+      className="fixed inset-0 z-50 bg-slate-950/45 backdrop-blur-sm flex justify-end animate-in fade-in duration-200"
     >
       <div
         role="dialog"
         aria-modal="true"
         aria-label="Ticket Summary & Workflow"
-        className="bg-card text-card-foreground w-full max-w-md h-full shadow-2xl border-l border-border p-6 flex flex-col justify-between overflow-y-auto animate-in slide-in-from-right duration-200"
+        className="bg-card text-card-foreground w-full max-w-md h-full shadow-2xl border-l border-border p-6 flex flex-col justify-between overflow-y-auto animate-in slide-in-from-right duration-200 ease-out"
       >
         <div className="space-y-5">
           {/* Drawer Header */}

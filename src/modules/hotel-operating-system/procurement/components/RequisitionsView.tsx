@@ -285,12 +285,12 @@ export function RequisitionsView({
           role="dialog"
           aria-modal="true"
           aria-label="Stockout & Low-Par Inventory Triggers"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 backdrop-blur-xs p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/45 backdrop-blur-sm p-4 animate-in fade-in duration-200"
           onClick={(e) => {
             if (e.target === e.currentTarget) setAlertsModalOpen(false);
           }}
         >
-          <div className="bg-card rounded-2xl border border-border shadow-xl max-w-3xl w-full p-5 space-y-4 max-h-[85vh] overflow-y-auto">
+          <div className="bg-card rounded-2xl border border-border shadow-xl max-w-3xl w-full p-5 space-y-4 max-h-[85vh] overflow-y-auto animate-in fade-in zoom-in-95 duration-200 ease-out">
             <div className="flex items-start justify-between gap-3 border-b border-border pb-3">
               <div>
                 <h2 className="text-sm font-bold text-foreground">
@@ -515,12 +515,12 @@ export function RequisitionsView({
           role="dialog"
           aria-modal="true"
           aria-label="Create Purchase Requisition"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 backdrop-blur-xs p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/45 backdrop-blur-sm p-4 animate-in fade-in duration-200"
           onClick={(e) => {
             if (e.target === e.currentTarget) setModalOpen(false);
           }}
         >
-          <div className="bg-card border border-border rounded-2xl shadow-2xl w-full max-w-md overflow-hidden">
+          <div className="bg-card border border-border rounded-2xl shadow-2xl w-full max-w-md overflow-hidden animate-in fade-in zoom-in-95 duration-200 ease-out">
             <div className="px-6 py-4 border-b border-border flex items-center justify-between">
               <h3 className="text-base font-extrabold text-foreground">
                 Create Purchase Requisition

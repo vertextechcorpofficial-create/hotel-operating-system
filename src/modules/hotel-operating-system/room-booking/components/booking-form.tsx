@@ -105,7 +105,8 @@ export function BookingForm() {
     const [selectedRoomTypeId, setSelectedRoomTypeId] = useState("");
     const [availableRooms, setAvailableRooms] = useState<AvailableRoom[]>([]);
     const [selectedRoomId, setSelectedRoomId] = useState("unassigned");
-    const [roomsCount, setRoomsCount] = useState(1);
+    const [roomsCount, setRoomsCount] = useState<number | "">(1);
+    const effectiveRoomsCount = typeof roomsCount === "number" ? roomsCount : 1;
     const [bookingSource, setBookingSource] = useState("Website");
 
     // UI/Flow States
@@ -304,8 +305,8 @@ export function BookingForm() {
     // Get current room type pricing
     const currentRoomType = roomTypes.find((t) => t.id.toString() === selectedRoomTypeId);
     const basePrice = currentRoomType ? Number(currentRoomType.price) : 0;
-    const depositInsurance = selectedRoomTypeId && nights > 0 ? 1000 * roomsCount : 0;
-    const totalPrice = (basePrice * nights * roomsCount) + depositInsurance;
+    const depositInsurance = selectedRoomTypeId && nights > 0 ? 1000 * effectiveRoomsCount : 0;
+    const totalPrice = (basePrice * nights * effectiveRoomsCount) + depositInsurance;
 
     // Reset Form
     const handleClearForm = (silent = false) => {
@@ -369,7 +370,7 @@ export function BookingForm() {
             return;
         }
 
-        if (isWalkIn && roomsCount < 5 && (!selectedRoomId || selectedRoomId === "unassigned" || isNaN(parseInt(selectedRoomId, 10)))) {
+        if (isWalkIn && effectiveRoomsCount < 5 && (!selectedRoomId || selectedRoomId === "unassigned" || isNaN(parseInt(selectedRoomId, 10)))) {
             toast.error("Walk-in bookings (1–4 rooms) require a physical room assignment.");
             return;
         }
@@ -399,7 +400,7 @@ export function BookingForm() {
                 booking_source: bookingSource,
                 room_type_id: parseInt(selectedRoomTypeId, 10),
                 room_id: !selectedRoomId || selectedRoomId === "unassigned" ? null : parseInt(selectedRoomId, 10),
-                rooms_count: roomsCount,
+                rooms_count: effectiveRoomsCount,
                 is_walk_in: isWalkIn,
                 payment: undefined, // Handled separately below to split room fee and deposit
             };
@@ -812,13 +813,18 @@ export function BookingForm() {
                                             max={50}
                                             value={roomsCount}
                                             onChange={(e) => {
-                                                const next = Math.min(50, Math.max(1, Math.floor(Number(e.target.value) || 1)));
-                                                setRoomsCount(next);
+                                                const raw = e.target.value.replace(/\D/g, "").slice(0, 2);
+                                                setRoomsCount(raw === "" ? "" : Math.min(50, Number(raw)));
+                                            }}
+                                            onBlur={() => {
+                                                if (roomsCount === "" || roomsCount < 1) {
+                                                    setRoomsCount(1);
+                                                }
                                             }}
                                             className="h-10 rounded-xl border border-muted-foreground/20 bg-background text-foreground tabular-nums"
                                         />
                                         <p className="text-[11px] text-muted-foreground">
-                                            {roomsCount >= 5
+                                            {effectiveRoomsCount >= 5
                                                 ? "5+ rooms: automatically creates a Group Booking."
                                                 : "1–4 rooms: standard individual arrival(s)."}
                                         </p>

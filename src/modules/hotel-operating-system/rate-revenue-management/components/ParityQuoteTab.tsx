@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { RefreshCw, Scale, ShieldBan } from "lucide-react";
 import {
   addDaysIso,
@@ -108,15 +109,23 @@ export function ParityQuoteTab({
           </p>
         </div>
 
-        <button
-          type="button"
-          disabled={!canEditPricing}
-          onClick={onSyncParity}
-          className="inline-flex items-center gap-1.5 px-4 py-2 bg-slate-900 hover:bg-slate-800 dark:bg-slate-100 dark:hover:bg-white text-white dark:text-slate-900 text-xs font-semibold rounded-xl shadow-xs transition disabled:opacity-40 cursor-pointer self-start sm:self-auto"
-        >
-          <RefreshCw className="w-3.5 h-3.5" />
-          <span>Push BAR &amp; Restrictions to Channel Manager</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+          <Link
+            href="/hos/channel-manager"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-card hover:bg-muted border border-border text-foreground text-xs font-semibold rounded-xl transition"
+          >
+            <span>Open Channel Sync</span>
+          </Link>
+          <button
+            type="button"
+            disabled={!canEditPricing}
+            onClick={onSyncParity}
+            className="inline-flex items-center gap-1.5 px-4 py-2 bg-slate-900 hover:bg-slate-800 dark:bg-slate-100 dark:hover:bg-white text-white dark:text-slate-900 text-xs font-semibold rounded-xl shadow-xs transition disabled:opacity-40 cursor-pointer"
+          >
+            <RefreshCw className="w-3.5 h-3.5" />
+            <span>Push BAR &amp; Restrictions to Channel Manager</span>
+          </button>
+        </div>
       </div>
 
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-6">
@@ -325,7 +334,10 @@ export function ParityQuoteTab({
         <div className="xl:col-span-5 space-y-6">
           <div className="bg-card rounded-2xl border border-border shadow-xs overflow-hidden">
             <div className="px-5 py-3.5 border-b border-border flex items-center justify-between">
-              <h2 className="text-sm font-bold text-foreground">
+              <h2
+                title="Compares your direct hotel rate against OTA prices (Agoda, Booking.com, Expedia) to catch undercutting."
+                className="text-sm font-bold text-foreground cursor-help underline decoration-dotted decoration-muted-foreground/60 underline-offset-2"
+              >
                 OTA Rate Parity Monitor (Today)
               </h2>
               <span className="text-[11px] text-muted-foreground">

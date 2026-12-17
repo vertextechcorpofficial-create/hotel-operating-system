@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
+import Link from "next/link";
 import {
     Sheet,
     SheetContent,
@@ -436,15 +437,23 @@ export function GuestFolioSheet({
                                         <p className="text-xs font-bold text-muted-foreground uppercase tracking-wider">
                                             Account Ledger (Charges)
                                         </p>
-                                        <Button
-                                            variant="ghost"
-                                            size="sm"
-                                            className="h-6 text-xs text-primary hover:text-primary/80 font-semibold px-2"
-                                            onClick={() => setAddChargeOpen(true)}
-                                        >
-                                            <Plus className="h-3 w-3 mr-1" />
-                                            Add Charge
-                                        </Button>
+                                        <div className="flex items-center gap-1">
+                                            <Link
+                                                href="/hos/pos-services"
+                                                className="h-6 inline-flex items-center px-2 text-xs font-semibold text-muted-foreground hover:text-foreground rounded-md hover:bg-muted transition"
+                                            >
+                                                POS Fast Post
+                                            </Link>
+                                            <Button
+                                                variant="ghost"
+                                                size="sm"
+                                                className="h-6 text-xs text-primary hover:text-primary/80 font-semibold px-2"
+                                                onClick={() => setAddChargeOpen(true)}
+                                            >
+                                                <Plus className="h-3 w-3 mr-1" />
+                                                Add Charge
+                                            </Button>
+                                        </div>
                                     </div>
                                     <div className="px-4 py-1.5 flex justify-between text-[10px] font-semibold text-muted-foreground uppercase tracking-wider border-b bg-muted/10">
                                         <span>Date / Item</span>

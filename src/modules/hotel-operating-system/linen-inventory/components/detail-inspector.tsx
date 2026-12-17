@@ -88,13 +88,13 @@ export function DetailInspector({
             onCloseLfModal();
           }
         }}
-        className="fixed inset-0 bg-slate-900/50 dark:bg-black/60 backdrop-blur-[1px] z-50 flex items-center justify-center p-4"
+        className="fixed inset-0 bg-slate-950/45 backdrop-blur-sm z-50 flex items-center justify-center p-4 animate-in fade-in duration-200"
       >
         <div
           role="dialog"
           aria-modal="true"
           aria-label={`Lost & Found ${selectedLf.id}`}
-          className="bg-card text-card-foreground rounded-2xl border border-border max-w-md w-full p-5 space-y-4 shadow-2xl max-h-[92vh] overflow-y-auto animate-in fade-in zoom-in-95 duration-200"
+          className="bg-card text-card-foreground rounded-2xl border border-border max-w-md w-full p-5 space-y-4 shadow-2xl max-h-[92vh] overflow-y-auto animate-in fade-in zoom-in-95 duration-200 ease-out"
         >
           <div className="flex items-start justify-between gap-3 border-b border-border pb-3.5">
             <div className="min-w-0">

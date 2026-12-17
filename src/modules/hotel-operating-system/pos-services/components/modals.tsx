@@ -30,8 +30,8 @@ export function VoidOrderModal({
   if (!order) return null;
 
   return (
-    <div className="fixed inset-0 bg-black/60 backdrop-blur-2xs z-50 flex items-center justify-center p-4 no-print">
-      <div className="bg-card text-card-foreground rounded-xl border border-border shadow-xl max-w-md w-full overflow-hidden">
+    <div className="fixed inset-0 bg-slate-950/45 backdrop-blur-sm z-50 flex items-center justify-center p-4 no-print animate-in fade-in duration-200">
+      <div className="bg-card text-card-foreground rounded-xl border border-border shadow-xl max-w-md w-full overflow-hidden animate-in fade-in zoom-in-95 duration-200 ease-out">
         <div className="px-6 py-4 border-b border-border flex items-center justify-between">
           <div>
             <h2 className="text-base font-bold text-foreground">
@@ -144,8 +144,8 @@ export function CatalogItemModal({
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 bg-black/60 backdrop-blur-2xs z-50 flex items-center justify-center p-4 no-print">
-      <div className="bg-card text-card-foreground rounded-xl border border-border shadow-xl max-w-lg w-full overflow-hidden">
+    <div className="fixed inset-0 bg-slate-950/45 backdrop-blur-sm z-50 flex items-center justify-center p-4 no-print animate-in fade-in duration-200">
+      <div className="bg-card text-card-foreground rounded-xl border border-border shadow-xl max-w-lg w-full overflow-hidden animate-in fade-in zoom-in-95 duration-200 ease-out">
         <div className="px-6 py-4 border-b border-border flex items-center justify-between">
           <div>
             <h2 className="text-base font-bold text-foreground">
@@ -316,8 +316,8 @@ export function FoliosModal({
   const balance = list.reduce((s, f) => s + f.amount, 0);
 
   return (
-    <div className="fixed inset-0 bg-black/60 backdrop-blur-2xs z-50 flex items-center justify-center p-4 overflow-y-auto no-print">
-      <div className="bg-card text-card-foreground rounded-xl border border-border shadow-xl max-w-3xl w-full overflow-hidden my-8">
+    <div className="fixed inset-0 bg-slate-950/45 backdrop-blur-sm z-50 flex items-center justify-center p-4 overflow-y-auto no-print animate-in fade-in duration-200">
+      <div className="bg-card text-card-foreground rounded-xl border border-border shadow-xl max-w-3xl w-full overflow-hidden my-8 animate-in fade-in zoom-in-95 duration-200 ease-out">
         <div className="px-6 py-4 border-b border-border flex items-center justify-between">
           <div>
             <h2 className="text-base font-bold text-foreground">
@@ -455,8 +455,8 @@ export function ShiftLedgerModal({
   const netDrawer = shiftEntries.reduce((s, e) => s + e.amount, 0);
 
   return (
-    <div className="fixed inset-0 bg-black/60 backdrop-blur-2xs z-50 flex items-center justify-center p-4 overflow-y-auto no-print">
-      <div className="bg-card text-card-foreground rounded-xl border border-border shadow-xl max-w-3xl w-full overflow-hidden my-8">
+    <div className="fixed inset-0 bg-slate-950/45 backdrop-blur-sm z-50 flex items-center justify-center p-4 overflow-y-auto no-print animate-in fade-in duration-200">
+      <div className="bg-card text-card-foreground rounded-xl border border-border shadow-xl max-w-3xl w-full overflow-hidden my-8 animate-in fade-in zoom-in-95 duration-200 ease-out">
         <div className="px-6 py-4 border-b border-border flex items-center justify-between">
           <div>
             <h2 className="text-base font-bold text-foreground">
@@ -613,8 +613,8 @@ export function PosReceiptModal({
   if (!order) return null;
 
   return (
-    <div className="fixed inset-0 bg-black/60 backdrop-blur-2xs z-50 flex items-center justify-center p-4 overflow-y-auto">
-      <div className="bg-card text-card-foreground rounded-xl border border-border shadow-xl max-w-lg w-full overflow-hidden my-8">
+    <div className="fixed inset-0 bg-slate-950/45 backdrop-blur-sm z-50 flex items-center justify-center p-4 overflow-y-auto animate-in fade-in duration-200">
+      <div className="bg-card text-card-foreground rounded-xl border border-border shadow-xl max-w-lg w-full overflow-hidden my-8 animate-in fade-in zoom-in-95 duration-200 ease-out">
         <div className="px-6 py-4 border-b border-border flex items-center justify-between no-print">
           <h2 className="text-base font-bold text-foreground">
             POS Receipt &amp; Fulfillment Ticket

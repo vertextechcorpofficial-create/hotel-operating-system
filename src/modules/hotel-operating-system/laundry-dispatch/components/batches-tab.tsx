@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { BedDouble, Plus, RefreshCw, Truck } from "lucide-react";
 import type { LinenStockItem, VendorBatch } from "../types";
 
@@ -86,15 +87,23 @@ export function BatchesTab({
             Live par counts across Clean Ready, Wash Cycle, and Soiled Queues
           </p>
         </div>
-        <button
-          type="button"
-          disabled={mutating}
-          onClick={onSyncCounts}
-          className="px-3 py-1.5 rounded-xl bg-blue-50 dark:bg-blue-950/50 hover:bg-blue-100 dark:hover:bg-blue-900/50 text-xs font-semibold text-blue-700 dark:text-blue-300 flex items-center gap-1.5 transition cursor-pointer self-start sm:self-center disabled:opacity-50"
-        >
-          <RefreshCw className="w-3.5 h-3.5" />
-          <span>Sync Counts</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2 self-start sm:self-center">
+          <Link
+            href="/hos/housekeeping-inventory"
+            className="px-3 py-1.5 rounded-xl bg-card border border-border hover:bg-muted text-xs font-semibold text-foreground transition"
+          >
+            View Linen Inventory
+          </Link>
+          <button
+            type="button"
+            disabled={mutating}
+            onClick={onSyncCounts}
+            className="px-3 py-1.5 rounded-xl bg-blue-50 dark:bg-blue-950/50 hover:bg-blue-100 dark:hover:bg-blue-900/50 text-xs font-semibold text-blue-700 dark:text-blue-300 flex items-center gap-1.5 transition cursor-pointer disabled:opacity-50"
+          >
+            <RefreshCw className="w-3.5 h-3.5" />
+            <span>Sync Counts</span>
+          </button>
+        </div>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">

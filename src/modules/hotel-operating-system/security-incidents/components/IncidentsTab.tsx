@@ -470,12 +470,12 @@ export function IncidentsTab({
           role="dialog"
           aria-modal="true"
           aria-label="File Incident Report"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 backdrop-blur-xs p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/45 backdrop-blur-sm p-4 animate-in fade-in duration-200"
           onClick={(e) => {
             if (e.target === e.currentTarget) setFileModalOpen(false);
           }}
         >
-          <div className="bg-card border border-border rounded-2xl shadow-xl w-full max-w-lg overflow-hidden">
+          <div className="bg-card border border-border rounded-2xl shadow-xl w-full max-w-lg overflow-hidden animate-in fade-in zoom-in-95 duration-200 ease-out">
             <div className="px-5 py-4 border-b border-border flex items-center justify-between">
               <h3 className="text-base font-bold text-foreground">
                 File Formal Incident Report
@@ -661,12 +661,12 @@ export function IncidentsTab({
           role="dialog"
           aria-modal="true"
           aria-label={`Incident ${activeIncident.incidentCode}`}
-          className="fixed inset-0 z-50 flex justify-end bg-slate-950/50 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex justify-end bg-slate-950/45 backdrop-blur-sm animate-in fade-in duration-200"
           onClick={(e) => {
             if (e.target === e.currentTarget) setSelectedIncidentId(null);
           }}
         >
-          <div className="bg-card border-l border-border w-full max-w-xl h-full flex flex-col shadow-2xl">
+          <div className="bg-card border-l border-border w-full max-w-xl h-full flex flex-col shadow-2xl animate-in slide-in-from-right duration-200 ease-out">
             <div className="px-5 py-4 border-b border-border flex items-center justify-between shrink-0">
               <div>
                 <div className="flex items-center gap-2">

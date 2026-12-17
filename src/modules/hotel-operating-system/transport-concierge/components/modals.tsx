@@ -109,6 +109,52 @@ export function BookingModal({
   if (!open) return null;
 
   const selectedRes = reservations.find((r) => r.id === reservationId);
+  const activeReservations = reservations.filter(
+    (r) =>
+      r.id === "WALK-IN" ||
+      r.id === reservationId ||
+      !["cancelled", "canceled", "checked-out", "checked out"].includes(
+        r.status.toLowerCase()
+      )
+  );
+  const safePax = typeof pax === "number" && pax > 0 ? pax : 1;
+  const safeDuration =
+    typeof durationMins === "number" && durationMins > 0 ? durationMins : 60;
+  const eligibleVehicles = vehicles
+    .filter((v) => v.active && v.capacity >= safePax)
+    .sort((a, b) => a.capacity - b.capacity);
+
+  const handlePaxChange = (rawInput: string) => {
+    const raw = rawInput.replace(/\D/g, "").slice(0, 2);
+    if (raw === "") {
+      setPax("");
+      return;
+    }
+    const nextPax = Math.min(15, Number(raw));
+    setPax(nextPax);
+    if (nextPax < 1) return;
+
+    const fitting = vehicles
+      .filter((v) => v.active && v.capacity >= nextPax)
+      .sort((a, b) => a.capacity - b.capacity);
+    const currentStillFits = fitting.some((v) => v.id === vehicleId);
+    if (!currentStillFits || !vehicleId) {
+      const bestAvailable = fitting.find((v) =>
+        checkResourceConflicts({
+          excludeBookingId: editingBooking?.id || null,
+          date,
+          pickupTime,
+          durationMins: safeDuration,
+          vehicleId: v.id,
+          pax: nextPax,
+          bookings,
+          vehicles,
+          drivers,
+        }).valid
+      );
+      setVehicleId((bestAvailable ?? fitting[0])?.id || "");
+    }
+  };
 
   const handleReservationChange = (newResId: string) => {
     setReservationId(newResId);
@@ -297,8 +343,8 @@ export function BookingModal({
   };
 
   return (
-    <div className="fixed inset-0 bg-black/60 backdrop-blur-2xs z-50 flex items-center justify-center p-4 overflow-y-auto">
-      <div className="bg-card text-card-foreground rounded-2xl border border-border shadow-xl max-w-2xl w-full overflow-hidden my-8">
+    <div className="fixed inset-0 bg-slate-950/45 backdrop-blur-sm z-50 flex items-center justify-center p-4 overflow-y-auto animate-in fade-in duration-200">
+      <div className="bg-card text-card-foreground rounded-2xl border border-border shadow-xl max-w-2xl w-full overflow-hidden my-8 animate-in fade-in zoom-in-95 duration-200 ease-out">
         <div className="px-6 py-4 border-b border-border flex items-center justify-between">
           <div>
             <h2 className="text-base font-bold text-foreground">
@@ -343,7 +389,7 @@ export function BookingModal({
                 className="w-full rounded-lg border border-border bg-background text-foreground px-3 py-2 text-xs focus:outline-none focus:border-[#1a73e8] dark:[&>option]:bg-card dark:[&>option]:text-foreground"
               >
                 <option value="">-- Select Reservation or Walk-In --</option>
-                {reservations.map((r) => (
+                {activeReservations.map((r) => (
                   <option key={r.id} value={r.id}>
                     {r.id} • {r.guestName} ({r.room}) [{r.status}]
                   </option>
@@ -359,10 +405,19 @@ export function BookingModal({
                 required
                 minLength={2}
                 maxLength={80}
+                readOnly={Boolean(selectedRes && selectedRes.id !== "WALK-IN")}
                 value={guestName}
                 onChange={(e) => setGuestName(e.target.value)}
-                placeholder="Enter guest name"
-                className="w-full rounded-lg border border-border bg-background text-foreground px-3 py-2 text-xs focus:outline-none focus:border-[#1a73e8] dark:[&>option]:bg-card dark:[&>option]:text-foreground"
+                placeholder={
+                  selectedRes && selectedRes.id !== "WALK-IN"
+                    ? "Auto-filled from reservation"
+                    : "Enter walk-in guest name"
+                }
+                className={`w-full rounded-lg border border-border px-3 py-2 text-xs focus:outline-none focus:border-[#1a73e8] ${
+                  selectedRes && selectedRes.id !== "WALK-IN"
+                    ? "bg-muted/60 text-foreground cursor-default"
+                    : "bg-background text-foreground"
+                }`}
               />
             </div>
           </div>
@@ -456,7 +511,7 @@ export function BookingModal({
             </div>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>
               <label className="block font-semibold text-foreground mb-1">
                 Pickup Date <span className="text-red-500 dark:text-red-400">*</span>
@@ -518,23 +573,6 @@ export function BookingModal({
                 className="w-full rounded-lg border border-border bg-background text-foreground px-3 py-2 text-xs focus:outline-none focus:border-[#1a73e8] dark:[&>option]:bg-card dark:[&>option]:text-foreground"
               />
             </div>
-            <div>
-              <label className="block font-semibold text-foreground mb-1">
-                Passengers <span className="text-red-500 dark:text-red-400">*</span>
-              </label>
-              <input
-                type="number"
-                required
-                min={1}
-                max={15}
-                value={pax}
-                onChange={(e) => {
-                  const raw = e.target.value.replace(/\D/g, "").slice(0, 2);
-                  setPax(raw === "" ? "" : Number(raw));
-                }}
-                className="w-full rounded-lg border border-border bg-background text-foreground px-3 py-2 text-xs focus:outline-none focus:border-[#1a73e8] dark:[&>option]:bg-card dark:[&>option]:text-foreground"
-              />
-            </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -587,8 +625,25 @@ export function BookingModal({
                 Checks overlap + 30m turnaround
               </span>
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
+            <div className="grid grid-cols-1 sm:grid-cols-5 gap-3">
+              <div className="sm:col-span-1">
+                <label className="block font-semibold text-foreground mb-1">
+                  Passengers <span className="text-red-500 dark:text-red-400">*</span>
+                </label>
+                <input
+                  type="number"
+                  required
+                  min={1}
+                  max={15}
+                  value={pax}
+                  onChange={(e) => handlePaxChange(e.target.value)}
+                  onBlur={() => {
+                    if (pax === "" || pax < 1) handlePaxChange("1");
+                  }}
+                  className="w-full rounded-lg border border-border bg-background text-foreground px-3 py-2 text-xs tabular-nums focus:outline-none focus:border-[#1a73e8]"
+                />
+              </div>
+              <div className="sm:col-span-2">
                 <label className="block font-semibold text-foreground mb-1">
                   Vehicle
                 </label>
@@ -598,9 +653,7 @@ export function BookingModal({
                   className="w-full rounded-lg border border-border bg-background text-foreground px-3 py-2 text-xs focus:outline-none focus:border-[#1a73e8] dark:[&>option]:bg-card dark:[&>option]:text-foreground"
                 >
                   <option value="">-- Assign Later (Requested) --</option>
-                  {vehicles.map((v) => {
-                    const safeDuration = Number(durationMins) || 60;
-                    const safePax = Number(pax) || 1;
+                  {eligibleVehicles.map((v) => {
                     const check = checkResourceConflicts({
                       excludeBookingId: editingBooking?.id || null,
                       date,
@@ -612,13 +665,7 @@ export function BookingModal({
                       vehicles,
                       drivers,
                     });
-                    const tag = !v.active
-                      ? " [MAINTENANCE]"
-                      : safePax > v.capacity
-                        ? ` [CAP MAX ${v.capacity}]`
-                        : !check.valid
-                          ? " [CONFLICT]"
-                          : "";
+                    const tag = !check.valid ? " [CONFLICT]" : "";
 
                     return (
                       <option key={v.id} value={v.id}>
@@ -627,8 +674,13 @@ export function BookingModal({
                     );
                   })}
                 </select>
+                {eligibleVehicles.length === 0 ? (
+                  <p className="mt-1 text-[11px] text-amber-600 dark:text-amber-400">
+                    No active vehicle fits {safePax} passengers.
+                  </p>
+                ) : null}
               </div>
-              <div>
+              <div className="sm:col-span-2">
                 <label className="block font-semibold text-foreground mb-1">
                   Chauffeur
                 </label>
@@ -760,8 +812,8 @@ export function CancelExceptionModal({
   };
 
   return (
-    <div className="fixed inset-0 bg-black/60 backdrop-blur-2xs z-50 flex items-center justify-center p-4">
-      <div className="bg-card text-card-foreground rounded-2xl border border-border shadow-xl max-w-md w-full overflow-hidden">
+    <div className="fixed inset-0 bg-slate-950/45 backdrop-blur-sm z-50 flex items-center justify-center p-4 animate-in fade-in duration-200">
+      <div className="bg-card text-card-foreground rounded-2xl border border-border shadow-xl max-w-md w-full overflow-hidden animate-in fade-in zoom-in-95 duration-200 ease-out">
         <div className="px-6 py-4 border-b border-border">
           <h2 className="text-base font-bold text-foreground">
             Mark {bookingId} as {targetState}
@@ -835,8 +887,8 @@ export function ManifestModal({
     .sort((a, b) => a.pickupTime.localeCompare(b.pickupTime));
 
   return (
-    <div className="fixed inset-0 bg-black/60 backdrop-blur-2xs z-50 flex items-center justify-center p-4 overflow-y-auto">
-      <div className="bg-card text-card-foreground rounded-2xl border border-border shadow-xl max-w-4xl w-full overflow-hidden my-8">
+    <div className="fixed inset-0 bg-slate-950/45 backdrop-blur-sm z-50 flex items-center justify-center p-4 overflow-y-auto animate-in fade-in duration-200">
+      <div className="bg-card text-card-foreground rounded-2xl border border-border shadow-xl max-w-4xl w-full overflow-hidden my-8 animate-in fade-in zoom-in-95 duration-200 ease-out">
         <div className="px-6 py-4 border-b border-border flex items-center justify-between no-print">
           <div>
             <h2 className="text-base font-bold text-foreground">
@@ -964,8 +1016,8 @@ export function FleetRosterModal({
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 bg-black/60 backdrop-blur-2xs z-50 flex items-center justify-center p-4 overflow-y-auto">
-      <div className="bg-card text-card-foreground rounded-2xl border border-border shadow-xl max-w-3xl w-full overflow-hidden my-8">
+    <div className="fixed inset-0 bg-slate-950/45 backdrop-blur-sm z-50 flex items-center justify-center p-4 overflow-y-auto animate-in fade-in duration-200">
+      <div className="bg-card text-card-foreground rounded-2xl border border-border shadow-xl max-w-3xl w-full overflow-hidden my-8 animate-in fade-in zoom-in-95 duration-200 ease-out">
         <div className="px-6 py-4 border-b border-border flex items-center justify-between">
           <div>
             <h2 className="text-base font-bold text-foreground">

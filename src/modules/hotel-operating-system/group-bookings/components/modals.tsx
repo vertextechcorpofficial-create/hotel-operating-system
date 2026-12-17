@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { X } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Plus, X } from "lucide-react";
 import { toast } from "sonner";
 import type { GroupBlock } from "../types";
 
@@ -73,8 +73,8 @@ export function CsvImportModal({
   };
 
   return (
-    <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4">
-      <div className="bg-card text-card-foreground rounded-2xl border border-border shadow-xl max-w-2xl w-full p-6 space-y-4 max-h-[90vh] overflow-y-auto">
+    <div className="fixed inset-0 bg-slate-950/45 backdrop-blur-sm z-50 flex items-center justify-center p-4 animate-in fade-in duration-200">
+      <div className="bg-card text-card-foreground rounded-2xl border border-border shadow-xl max-w-2xl w-full p-6 space-y-4 max-h-[90vh] overflow-y-auto animate-in fade-in zoom-in-95 duration-200 ease-out">
         <div className="flex items-center justify-between pb-3 border-b border-border">
           <div>
             <h3 className="text-base font-bold text-foreground">
@@ -208,11 +208,82 @@ export function NewGroupBlockModal({
   const [status, setStatus] = useState<
     "Inquiry" | "Tentative Hold" | "Definite / Confirmed"
   >("Definite / Confirmed");
-  const [allottedRooms, setAllottedRooms] = useState<number | "">(12);
+  const [allottedRooms, setAllottedRooms] = useState<number | "">(5);
   const [negotiatedRate, setNegotiatedRate] = useState<number | "">(4200);
-  const [roomTypeMix, setRoomTypeMix] = useState(
-    "8 Deluxe King, 4 Twin Executive"
+  const [roomTypeMix, setRoomTypeMix] = useState("");
+  const FALLBACK_ROOM_TYPES = [
+    "Standard Room",
+    "Deluxe Ocean Room",
+    "Luxury Suite",
+    "Private Pool Villa",
+    "Deluxe King",
+    "Twin Executive",
+  ];
+  const [availableRoomTypes, setAvailableRoomTypes] =
+    useState<string[]>(FALLBACK_ROOM_TYPES);
+  const [mixEntries, setMixEntries] = useState<
+    { typeName: string; count: number }[]
+  >([]);
+  const [mixSelectedType, setMixSelectedType] = useState<string>(
+    FALLBACK_ROOM_TYPES[0]
   );
+  const [mixCountInput, setMixCountInput] = useState<number | "">(5);
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/hos/room-type", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => {
+        if (!active || !json) return;
+        const rows = Array.isArray(json.data) ? json.data : [];
+        const names: string[] = rows
+          .map((r: Record<string, unknown>) =>
+            typeof r.name === "string" ? r.name.trim() : ""
+          )
+          .filter(Boolean);
+        if (names.length > 0) {
+          const unique = Array.from(new Set(names));
+          setAvailableRoomTypes(unique);
+          setMixSelectedType((prev) =>
+            unique.includes(prev) ? prev : unique[0]
+          );
+        }
+      })
+      .catch(() => {
+        // Use fallback room types
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const syncMix = (next: { typeName: string; count: number }[]) => {
+    setMixEntries(next);
+    if (next.length > 0) {
+      setRoomTypeMix(next.map((m) => `${m.count} ${m.typeName}`).join(", "));
+      const total = next.reduce((s, m) => s + m.count, 0);
+      setAllottedRooms(Math.min(500, total));
+      clearFieldError("roomTypeMix");
+      clearFieldError("allottedRooms");
+    } else {
+      setRoomTypeMix("");
+    }
+  };
+
+  const handleAddMix = () => {
+    const qty = typeof mixCountInput === "number" ? mixCountInput : 0;
+    if (!mixSelectedType || qty < 1) return;
+    const existing = mixEntries.find((m) => m.typeName === mixSelectedType);
+    const next = existing
+      ? mixEntries.map((m) =>
+          m.typeName === mixSelectedType
+            ? { ...m, count: Math.min(500, m.count + qty) }
+            : m
+        )
+      : [...mixEntries, { typeName: mixSelectedType, count: Math.min(500, qty) }];
+    syncMix(next);
+  };
+
   const getOffsetDate = (days: number) => {
     const manilaNow = new Date(Date.now() + 8 * 60 * 60 * 1000 + days * 86_400_000);
     return manilaNow.toISOString().split("T")[0];
@@ -322,8 +393,8 @@ export function NewGroupBlockModal({
   };
 
   return (
-    <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4">
-      <div className="bg-card text-card-foreground rounded-2xl border border-border shadow-xl max-w-lg w-full p-6 space-y-4 max-h-[90vh] overflow-y-auto">
+    <div className="fixed inset-0 bg-slate-950/45 backdrop-blur-sm z-50 flex items-center justify-center p-4 animate-in fade-in duration-200">
+      <div className="bg-card text-card-foreground rounded-2xl border border-border shadow-xl max-w-lg w-full p-6 space-y-4 max-h-[90vh] overflow-y-auto animate-in fade-in zoom-in-95 duration-200 ease-out">
         <div className="flex items-center justify-between pb-3 border-b border-border">
           <h3 className="text-base font-bold text-foreground">
             Create New Group Block
@@ -447,24 +518,81 @@ export function NewGroupBlockModal({
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block font-semibold text-foreground mb-1">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-start">
+            <div className="sm:col-span-2 space-y-2">
+              <label className="block font-semibold text-foreground">
                 Room Type Mix <span className="text-red-500 dark:text-red-400">*</span>
               </label>
-              <input
-                type="text"
-                required
-                maxLength={160}
-                value={roomTypeMix}
-                onChange={(e) => {
-                  setRoomTypeMix(e.target.value);
-                  clearFieldError("roomTypeMix");
-                }}
-                className={`w-full rounded-lg border bg-background text-foreground px-3 py-2 focus:outline-none focus:border-[#1a68ff] ${
-                  fieldErrors.roomTypeMix ? "border-red-500" : "border-border"
-                }`}
-              />
+              <div className="flex items-center gap-2">
+                <select
+                  value={mixSelectedType}
+                  onChange={(e) => setMixSelectedType(e.target.value)}
+                  className="flex-1 min-w-0 rounded-lg border border-border bg-background text-foreground px-2.5 py-2 text-xs focus:outline-none focus:border-[#1a68ff] dark:[&>option]:bg-card dark:[&>option]:text-foreground"
+                >
+                  {availableRoomTypes.map((rt) => (
+                    <option key={rt} value={rt}>
+                      {rt}
+                    </option>
+                  ))}
+                </select>
+                <input
+                  type="number"
+                  min={1}
+                  max={500}
+                  value={mixCountInput}
+                  onChange={(e) => {
+                    const raw = e.target.value.replace(/\D/g, "").slice(0, 3);
+                    setMixCountInput(
+                      raw === "" ? "" : Math.min(500, Number(raw))
+                    );
+                  }}
+                  onBlur={() => {
+                    if (mixCountInput === "" || mixCountInput < 1) {
+                      setMixCountInput(1);
+                    }
+                  }}
+                  placeholder="Qty"
+                  className="w-16 rounded-lg border border-border bg-background text-foreground px-2 py-2 text-xs text-center tabular-nums focus:outline-none focus:border-[#1a68ff]"
+                />
+                <button
+                  type="button"
+                  onClick={handleAddMix}
+                  className="inline-flex items-center gap-1 px-2.5 py-2 rounded-lg bg-[#1a68ff] hover:bg-[#1557d6] text-white text-xs font-semibold shrink-0 cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Add</span>
+                </button>
+              </div>
+              {mixEntries.length > 0 ? (
+                <div className="flex flex-wrap gap-1.5">
+                  {mixEntries.map((m) => (
+                    <span
+                      key={m.typeName}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800 text-[11px] font-semibold"
+                    >
+                      <span>
+                        {m.count} × {m.typeName}
+                      </span>
+                      <button
+                        type="button"
+                        aria-label={`Remove ${m.typeName}`}
+                        onClick={() =>
+                          syncMix(
+                            mixEntries.filter((x) => x.typeName !== m.typeName)
+                          )
+                        }
+                        className="hover:text-rose-600 cursor-pointer"
+                      >
+                        <X className="w-3 h-3" />
+                      </button>
+                    </span>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-[10px] text-muted-foreground">
+                  Pick a room type, enter quantity, and click Add to mix multiple room types.
+                </p>
+              )}
               {fieldErrors.roomTypeMix ? (
                 <p className="mt-1 text-[11px] text-red-600 dark:text-red-400">
                   {fieldErrors.roomTypeMix}
@@ -652,8 +780,8 @@ export function OverrideModal({
   };
 
   return (
-    <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4">
-      <div className="bg-card text-card-foreground rounded-2xl border border-border shadow-xl max-w-md w-full p-6 space-y-4">
+    <div className="fixed inset-0 bg-slate-950/45 backdrop-blur-sm z-50 flex items-center justify-center p-4 animate-in fade-in duration-200">
+      <div className="bg-card text-card-foreground rounded-2xl border border-border shadow-xl max-w-md w-full p-6 space-y-4 animate-in fade-in zoom-in-95 duration-200 ease-out">
         <div className="flex items-center justify-between pb-2 border-b border-border">
           <h3 className="text-base font-bold text-foreground">{title}</h3>
           <button

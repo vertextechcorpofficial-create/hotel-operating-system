@@ -188,8 +188,8 @@ export function RoomDetailDrawer({
       }}
       className={
         isCenteredModal
-          ? "fixed inset-0 bg-slate-900/40 dark:bg-black/60 backdrop-blur-xs z-50 flex items-center justify-center p-4 overflow-y-auto"
-          : "fixed inset-0 bg-black/50 backdrop-blur-2xs z-50 flex justify-end"
+          ? "fixed inset-0 bg-slate-900/40 dark:bg-black/60 backdrop-blur-xs z-50 flex items-center justify-center p-4 overflow-y-auto animate-in fade-in duration-200"
+          : "fixed inset-0 bg-slate-950/45 backdrop-blur-sm z-50 flex justify-end animate-in fade-in duration-200"
       }
     >
       <div
@@ -199,7 +199,7 @@ export function RoomDetailDrawer({
         className={
           isCenteredModal
             ? "bg-card text-card-foreground border border-border rounded-2xl w-full max-w-lg max-h-[90vh] my-auto flex flex-col shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-200"
-            : "bg-card text-card-foreground border-l border-border w-full max-w-[520px] h-full flex flex-col shadow-2xl"
+            : "bg-card text-card-foreground border-l border-border w-full max-w-[520px] h-full flex flex-col shadow-2xl animate-in slide-in-from-right duration-200 ease-out"
         }
       >
         <div
