@@ -1,7 +1,7 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>HOS RFID Keycard &amp; Room Power Control</title><meta name="claude:search" content="Simulated hotel operations module for RFID keycards and room power control. Issue guest, housekeeping, maintenance and master cards, insert them into a room power slot, and watch grace delay, eco setback, override and offline states. Looks like a navy sidebar admin dashboard. Also called hotel keycard system or GRMS demo."><style>
 :root{font:15px Inter,system-ui,sans-serif;color:#172640;background:#f3f6fb;--navy:#111d35;--blue:#244ddc;--line:#dce4ef;--muted:#596982}*{box-sizing:border-box}body{margin:0;display:grid;grid-template-columns:244px minmax(0,1fr);min-height:100vh}aside{background:var(--navy);color:#e9efff;position:sticky;top:0;height:100vh;padding:27px 16px;display:flex;flex-direction:column}a{color:inherit;text-decoration:none}.brand{display:flex;gap:11px;align-items:center;margin:0 8px 45px;font-weight:750}.brand b{display:grid;place-items:center;background:#4568fc;width:35px;height:35px;border-radius:9px;color:white}.brand small{display:block;color:#adbbd4;font-size:12px;font-weight:500;margin-top:3px}.nav-label{font-size:12px;letter-spacing:.13em;color:#a9bad6;margin:0 12px 12px}nav a{display:flex;align-items:center;gap:11px;padding:12px;border-radius:9px;margin-bottom:6px;font-size:14px}nav a.active{background:#293e71;color:white}nav span{font-size:20px}.sidefoot{margin-top:auto;border-top:1px solid #35425b;padding:18px 8px 0;font-size:13px}.dot{display:inline-block;width:8px;height:8px;background:#5cdbb4;border-radius:50%;margin-right:7px}header{padding:19px 32px;background:white;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:12px;font-size:14px}.muted,.timezone,small{color:var(--muted)}.content{max-width:1450px;margin:auto;padding:30px 32px 56px}.hero{background:linear-gradient(110deg,#142855,#224bad);color:white;border-radius:17px;padding:27px 30px;display:flex;justify-content:space-between;align-items:center;gap:14px}.hero p{color:#e2eaff;margin:8px 0 0}.hero .tag{white-space:nowrap;background:#ffffff24;color:white}h1,h2,h3,p{margin-top:0}h1{font-size:32px;letter-spacing:-.035em;margin-bottom:0}h2{font-size:20px;margin-bottom:10px}h3{font-size:15px;margin-bottom:8px}.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:13px;margin:17px 0 23px}.stat,.box,.room{background:white;border:1px solid var(--line);border-radius:13px}.stat{padding:14px 17px}.stat strong{font-size:26px;display:block;margin-top:5px}.stat span{color:var(--muted);font-size:14px}.bar,.actions,.tabs{display:flex;flex-wrap:wrap;gap:9px;align-items:center}.bar{margin-bottom:15px}.bar input{flex:1;min-width:150px}.tabs{margin-bottom:15px}input,select,button{font:inherit;border:1px solid #ccd7e8;border-radius:8px;padding:9px 11px;background:white;color:#182844}button{cursor:pointer;font-weight:650}button:hover,.room:hover{border-color:#4568fc}button.primary,.tabs .active{color:white;background:var(--blue);border-color:var(--blue)}button:disabled{opacity:.46;cursor:default}.floor{margin:20px 0}.floor h2{display:flex;align-items:center;gap:12px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}.room{text-align:left;padding:13px;min-height:105px;display:flex;flex-direction:column;align-items:flex-start;gap:8px}.room strong{font-size:21px}.room .meta{font-size:13px;color:var(--muted);font-weight:500}.tag{display:inline-block;border-radius:20px;padding:4px 8px;font-size:12px;font-weight:700;background:#e9eef7;color:#405676}.tag.good{color:#09614c;background:#dff6ee}.tag.warn{color:#804600;background:#ffedcd}.tag.bad{color:#a12a40;background:#ffe7ee}.box{padding:16px;margin:12px 0}.table{overflow:auto}table{border-collapse:collapse;width:100%;min-width:520px}th,td{text-align:left;padding:11px;border-bottom:1px solid var(--line);font-size:14px}th{color:#475b78}dialog{width:min(540px,100%);height:100%;max-height:100%;margin:0 0 0 auto;border:0;padding:0;box-shadow:0 0 40px #14274845}dialog::backdrop{background:#10234566}.dialog-top{display:flex;justify-content:space-between;align-items:center;padding:19px 22px;background:#f4f7fd;border-bottom:1px solid var(--line)}.dialog-top h2{margin:0}#panel-body{padding:17px 22px}form{display:flex;flex-wrap:wrap;align-items:end;gap:9px;margin-top:10px}label{display:grid;gap:5px;font-size:14px}form input,form select{max-width:100%}#toast{display:none;position:fixed;bottom:18px;right:22px;padding:12px 16px;color:white;background:#152a52;border-radius:8px;z-index:3}#toast.show{display:block}@media(max-width:800px){body{display:block}aside{position:static;height:auto;padding:12px}.brand{margin:2px 8px 12px}.nav-label,.sidefoot{display:none}nav{display:flex;flex-wrap:wrap}nav a{margin:0}header,.content{padding:15px}.stats{grid-template-columns:repeat(2,1fr)}}@media(max-width:520px){.hero{align-items:flex-start;flex-direction:column;padding:18px}h1{font-size:26px}.timezone{display:none}}
 
-[hidden]{display:none!important}header{flex-wrap:wrap;align-items:center}.hctl{display:flex;flex-wrap:wrap;gap:12px;align-items:center}.hctl label{display:flex;flex-direction:row;align-items:center;gap:6px}code{font-size:13px}.nl2{margin-top:14px}nav{overflow:auto}@media(max-width:800px){nav{flex-wrap:nowrap;overflow-x:auto}nav a{white-space:nowrap}.nav-label{display:none}.timezone{display:none}}@media(max-width:520px){.hctl{width:100%}.hctl label{flex:1}.hctl select{min-width:0;width:100%}}.hctl{display:none!important}.stats .stat{--ac:#2563eb;--tint:37,99,235;position:relative;overflow:hidden;border-radius:16px;padding:18px 20px;display:flex;flex-direction:column;justify-content:space-between;gap:14px;background-image:linear-gradient(135deg,transparent 0%,rgba(var(--tint),.06) 65%,rgba(var(--tint),.16) 100%);border:1px solid rgba(var(--tint),.28);box-shadow:0 1px 2px rgba(0,0,0,.04);transition:box-shadow .2s}
+[hidden]{display:none!important}.stats .stat[data-go]{cursor:pointer}.stats .stat[data-go]:focus-visible{outline:2px solid var(--blue);outline-offset:2px}#confirm{width:min(420px,92%);height:auto;margin:auto;border:1px solid var(--line);border-radius:13px;padding:20px}header{flex-wrap:wrap;align-items:center}.hctl{display:flex;flex-wrap:wrap;gap:12px;align-items:center}.hctl label{display:flex;flex-direction:row;align-items:center;gap:6px}code{font-size:13px}.nl2{margin-top:14px}nav{overflow:auto}@media(max-width:800px){nav{flex-wrap:nowrap;overflow-x:auto}nav a{white-space:nowrap}.nav-label{display:none}.timezone{display:none}}@media(max-width:520px){.hctl{width:100%}.hctl label{flex:1}.hctl select{min-width:0;width:100%}}.hctl{display:none!important}.stats .stat{--ac:#2563eb;--tint:37,99,235;position:relative;overflow:hidden;border-radius:16px;padding:18px 20px;display:flex;flex-direction:column;justify-content:space-between;gap:14px;background-image:linear-gradient(135deg,transparent 0%,rgba(var(--tint),.06) 65%,rgba(var(--tint),.16) 100%);border:1px solid rgba(var(--tint),.28);box-shadow:0 1px 2px rgba(0,0,0,.04);transition:box-shadow .2s}
 .stats .stat:hover{box-shadow:0 6px 18px rgba(var(--tint),.18)}
 .sc-green{--ac:#10b981;--tint:16,185,129}.sc-orange{--ac:#f97316;--tint:249,115,22}.sc-rose{--ac:#f43f5e;--tint:244,63,94}
 .sc-top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
@@ -42,7 +42,7 @@ try{const top=parent.document.documentElement,sync=()=>document.documentElement.
 </script></head><body>
 <aside><a class="brand" href="#rooms"><b>H</b><div>HOS Operations<small>Hotel operating system</small></div></a><nav id="nav"></nav><div class="sidefoot"><span class="dot"></span> Simulation, no real hardware</div></aside>
 <main><header><div>Hotel Operations <span class="muted">/</span> <strong id="crumb"></strong></div><div class="hctl"><label>Demo speed<select id="speed"><option value="1">1x (real time)</option><option value="10">10x</option><option value="60">60x</option></select></label><span class="timezone">Asia/Manila · UTC+8</span></div></header><div class="content" id="content"></div></main>
-<dialog id="panel"><div class="dialog-top"><div id="panel-title"></div><button id="close" aria-label="Close details">✕</button></div><div id="panel-body"></div></dialog><div id="toast" role="status"></div>
+<dialog id="panel"><div class="dialog-top"><div id="panel-title"></div><button id="close" aria-label="Close details">✕</button></div><div id="panel-body"></div></dialog><dialog id="confirm"></dialog><div id="toast" role="status"></div>
 <script>
 const $=id=>document.getElementById(id);
 const KEY='hos-operations-v3';
@@ -68,7 +68,7 @@ const seed=()=>{
   return{rooms,cards,logs:[],cleans:seedCleans(),cfg:{},next:2,speed:1};
 };
 let state;try{state=JSON.parse(localStorage.getItem(KEY))||seed();}catch{state=seed();}
-let selected,toastTimer,query='',floor='',filter='',lf={room:'',event:''};
+let selected,toastTimer,slotMsg=null,rstat='active',cfil='',query='',floor='',filter='',lf={room:'',event:''};
 if(!state.cfg)state.cfg={};Object.assign(CFG,state.cfg);
 state.rooms.forEach(r=>{if(r.lp===undefined)r.lp=powerState(r);});
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(state));}catch{}};
@@ -263,7 +263,7 @@ const cardRow=c=>[esc(c.id),'<code>'+c.uid+'</code>',tag(c.type),c.room||'—',h
 const views={
   rooms:()=>'<h2>Floor directory</h2><div class="bar"><input id="search" aria-label="Search rooms" placeholder="Search room, type, or guest" value="'+esc(query)+'"><select id="floor" aria-label="Floor">'+options([2,3,4],floor,'All floors')+'</select><select id="filter" aria-label="Room status">'+options(['Ready','Occupied','Turnaround','Out of order'],filter,'All statuses')+'</select></div><div id="floors"></div>',
   issuance:()=>'<form data-form="issue" class="box"><h3 style="width:100%">Encoder (simulated USB reader/writer)</h3><label>Card type<select name="type" id="ctype">'+['guest','housekeeping','maintenance','master'].map(t=>'<option>'+t+'</option>').join('')+'</select></label><label data-for="guest">Room<select name="room">'+options(state.rooms.map(r=>r.id),'','Choose room')+'</select></label><label data-for="staff">Staff name<input name="name" maxlength="60"></label><label data-for="maintenance">Ticket / approval<input name="ticket" maxlength="30" placeholder="WO-1234"></label><label>Card UID<input name="uid" id="uid" maxlength="8" placeholder="Tap blank card" autocomplete="off"></label><button type="button" data-fill="1">Tap blank card</button><button class="primary">Issue and encode</button></form><p class="muted">Guest cards bind to the room reservation and key generation, up to '+CFG.guestMax+' per room.</p>'+table(['Room','Guest','Clean','Out of order','Controller','Guest cards','Can issue'],state.rooms.map(r=>[r.id,esc(r.stay?r.stay.guest:'—'),r.clean,r.hold?esc(r.hold):'No',r.online?'Online':'Offline',guestCards(r).length+'/'+CFG.guestMax,guestBlock(r)?tag(guestBlock(r),'warn'):tag('Yes','good')]),''),
-  registry:()=>table(cardCols.concat(['']),state.cards.filter(c=>c.status==='active').map(c=>cardRow(c).concat(['<div class="actions">'+(c.room?cbtn('Room','room',c.id):'')+cbtn('Revoke','revoke',c.id)+(c.type==='guest'?cbtn('Lost','lost',c.id):'')+cbtn('Expire now (demo)','expire',c.id)+'</div>'])),'No active cards.'),
+  registry:()=>'<div class="bar"><select id="rstat" aria-label="Card status">'+[['active','Active'],['revoked','Revoked'],['lost','Lost'],['expired','Expired'],['all','All statuses']].map(o=>'<option value="'+o[0]+'" '+(o[0]===rstat?'selected':'')+'>'+o[1]+'</option>').join('')+'</select><a class="tag" href="#blacklist">Open Lost/Revoked Blacklist →</a><a class="tag" href="#logs">Open Access &amp; Power Logs →</a></div>'+table(cardCols.concat(['']),state.cards.filter(c=>rstat==='all'||cardStatus(c)===rstat).map(c=>cardRow(c).concat([c.status==='active'?'<div class="actions">'+(c.room?cbtn('Room','room',c.id):'')+cbtn('Revoke','revoke',c.id)+(c.type==='guest'?cbtn('Lost','lost',c.id):'')+cbtn('Expire now (demo)','expire',c.id)+'</div>':''])),'No '+(rstat==='all'?'':rstat+' ')+'cards.'),
   blacklist:()=>table(['Card','UID','Type','Room','Holder','Status','Reason','When (Manila)','By'],state.cards.filter(c=>c.status!=='active').map(c=>[esc(c.id),'<code>'+c.uid+'</code>',tag(c.type),c.room||'—',holder(c),cardTag(c),esc(c.reason||''),date(c.revokedAt),esc(c.revokedBy||'System')]),'No revoked, lost or expired cards yet.'),
   'staff-cards':()=>'<p class="muted">Master cards active: '+state.cards.filter(c=>c.type==='master'&&c.status==='active').length+' of '+CFG.masterMax+'. Use Keycard Issuance & Encoder.</p>'+table(cardCols.concat(['']),state.cards.filter(c=>c.type!=='guest').map(c=>cardRow(c).concat([c.status==='active'?cbtn('Revoke','revoke',c.id):''])),'No staff cards.'),
   logs:()=>{
@@ -271,7 +271,7 @@ const views={
     return '<div class="bar"><select id="lroom" aria-label="Room">'+options(state.rooms.map(r=>r.id),lf.room,'All rooms')+'</select><select id="levent" aria-label="Event">'+options(ev,lf.event,'All events')+'</select><span class="muted">Read-only. Logs cannot be deleted or edited. Showing '+Math.min(rows.length,300)+' of '+rows.length+'.</span></div>'+table(['Time (Manila)','Room','Event','Card','UID','Detail','Actor'],rows.slice(0,300).map(l=>[date(l.t),l.room,esc(l.event),esc(l.card),esc(l.uid),esc(l.detail),esc(l.actor)]),'No events yet.');
   },
   reports:()=>reportsView(),hardware:()=>hardwareView(),alerts:()=>table(['Severity','Team','Room','Alert','Since (Manila)'],alerts().map(a=>[tag(a.sev,a.sev==='High'?'bad':'warn'),a.cat,a.room||'—',esc(a.msg),date(a.t)]),'No open alerts.'),
-  controllers:()=>'<p class="muted">Defaults: grace '+CFG.grace+' s, checkout cutoff '+CFG.cutoff+' s, offline alert after '+CFG.offline/60+' min. Demo speed divides these timers.</p>'+table(['Room','Connection','Power state','Switched relay','In slot','Key generation','Sync',''],state.rooms.map(r=>[r.id,tag(r.online?'Online':'Offline',r.online?'good':'bad'),powerTag(r),relayOn(r)?'Closed (on)':'Open (off)',esc(r.slot.join(', ')||'—'),r.gen,r.syncPending?tag('Pending','bad'):tag('OK','good'),'<button data-room="'+r.id+'">Open controls</button>']),'')
+  controllers:()=>'<p class="muted">Defaults: grace '+CFG.grace+' s, checkout cutoff '+CFG.cutoff+' s, offline alert after '+CFG.offline/60+' min. Demo speed divides these timers.</p>'+(cfil?'<div class="bar">'+tag(cfil==='relay'?'Showing rooms with relay on':'Showing offline controllers','warn')+'<button type="button" data-cfil="all">Show all</button></div>':'')+table(['Room','Connection','Power state','Switched relay','In slot','Key generation','Sync',''],state.rooms.filter(r=>cfil==='relay'?relayOn(r):cfil==='offline'?!r.online:true).map(r=>[r.id,tag(r.online?'Online':'Offline',r.online?'good':'bad'),powerTag(r),relayOn(r)?'Closed (on)':'Open (off)',esc(r.slot.join(', ')||'—'),r.gen,r.syncPending?tag('Pending','bad'):tag('OK','good'),'<button data-room="'+r.id+'">Open controls</button>']),cfil==='relay'?'No rooms have the relay on.':cfil==='offline'?'No controllers are offline.':'')
 };
 let rep='cards',per='month',hw='encoder',lastTick=Date.now(),lastSave=0;
 function accrue(r,dt){
@@ -340,7 +340,15 @@ const SC_CFG={
 function hosStatCard([l,v],i){
   const f=SC_CFG[l],[ic,sub,tot,pill]=f?f(v):['card','',0,''];
   const pct=tot?Math.min(100,Math.round(v/tot*100)):0,ac=['blue','green','orange','rose'][i%4];
-  return '<div class="stat sc-'+ac+'"><div class="sc-top"><div><span>'+l+'</span><strong>'+v+'</strong><small>'+sub+'</small></div><i class="sc-ico"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'+SC_ICO[ic]+'</svg></i></div><div class="sc-bar"><b style="width:'+pct+'%"></b></div>'+(pill?'<em class="sc-pill">'+pill+'</em>':'')+'</div>';
+  return '<div class="stat sc-'+ac+'" data-go="'+l+'" role="button" tabindex="0"><div class="sc-top"><div><span>'+l+'</span><strong>'+v+'</strong><small>'+sub+'</small></div><i class="sc-ico"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'+SC_ICO[ic]+'</svg></i></div><div class="sc-bar"><b style="width:'+pct+'%"></b></div>'+(pill?'<em class="sc-pill">'+pill+'</em>':'')+'</div>';
+}
+/* What each summary card opens. */
+const GO={'Active cards':()=>{rstat='active';return'registry';},'Rooms with relay on':()=>{cfil='relay';return'controllers';},'Offline controllers':()=>{cfil='offline';return'controllers';},'Open alerts':()=>'alerts',
+ 'Total rooms':()=>{filter='';return'rooms';},'Ready to assign':()=>{filter='Ready';return'rooms';},'Occupied':()=>{filter='Occupied';return'rooms';},'Out of order':()=>{filter='Out of order';return'rooms';}};
+function go(label){
+  const to=GO[label]();query='';floor='';
+  if(page()!==to)location.hash=to;
+  setTimeout(()=>{render();const t=$('content').querySelector('.stats');if(t&&t.nextElementSibling)t.nextElementSibling.scrollIntoView({behavior:'smooth',block:'start'});},0);
 }
 function render(){
   const p=page(),rooms=state.rooms;
@@ -379,21 +387,34 @@ function details(r){
   }
   const now=Date.now(),cards=guestCards(r),blk=guestBlock(r);
   $('panel-body').innerHTML=ov+box('Guest cards ('+cards.length+'/'+CFG.guestMax+')',(cards.length?cards.map(c=>'<div class="box"><strong>'+esc(c.id)+'</strong> <small>gen '+c.gen+' · expires '+date(c.until)+'</small><div class="actions">'+cbtn('Report lost','lost',c.id)+cbtn('Revoke','revoke',c.id)+'</div></div>').join(''):'<p>No active guest cards.</p>')+'<p><small>Key generation '+r.gen+(blk?' · Issue blocked: '+blk:'')+'</small></p>'+btn('Issue guest card','issue',true,!!blk))
-  +box('Power slot','<form data-form="insert"><label>Card<select name="card" required><option value="">Choose a card</option>'+state.cards.map(c=>'<option value="'+esc(c.id)+'">'+esc(c.id)+' · '+c.type+' · '+(c.room?'Rm '+c.room:'staff')+' · '+cardStatus(c,now)+'</option>').join('')+'<option value="__dummy">Unregistered / dummy card</option></select></label><button class="primary">Insert card</button></form><p>'+(r.slot.length?r.slot.map(id=>esc(id)+' '+btn('Remove','remove/'+id)).join(' '):'<small>Slot is empty</small>')+'</p><p><small id="cd">'+countdown(r)+'</small></p>')
+  +box('Power slot','<form data-form="insert"><label>Card<select name="card" required><option value="">Choose a card</option>'+state.cards.map(c=>'<option value="'+esc(c.id)+'">'+esc(c.id)+' · '+c.type+' · '+(c.room?'Rm '+c.room:'staff')+' · '+cardStatus(c,now)+'</option>').join('')+'<option value="__dummy">Unregistered / dummy card</option></select></label><button class="primary">Insert card</button></form>'+(slotMsg&&slotMsg.room===r.id?'<p role="alert">'+tag(slotMsg.msg,slotMsg.ok?'good':'bad')+'</p>':'')+'<p>'+(r.slot.length?r.slot.map(id=>esc(id)+' '+btn('Remove','remove/'+id)).join(' '):'<small>Slot is empty</small>')+'</p><p><small id="cd">'+countdown(r)+'</small></p>')
   +box('Controller','<p>'+tag(r.online?'Online':'Offline',r.online?'good':'bad')+' '+tag(relayOn(r)?'Switched relay closed':'Switched relay open')+(r.syncPending?' '+tag('Sync pending','bad'):'')+'<br><small>Always-on circuits stay energized.</small></p><div class="actions">'+btn(r.online?'Simulate outage':'Reconnect','connection')+btn(r.fault?'Clear relay fault':'Simulate relay fault','fault')+'</div>')
   +box('Remote override','<p><small>'+(r.override?'Active: '+r.override.mode+' ('+esc(r.override.reason)+')':'')+'</small></p><div class="actions"><select id="ovr" aria-label="Override reason"><option value="">Reason</option><option>Pre-arrival cool</option><option>Emergency</option><option>Maintenance test</option><option>Guest request</option></select>'+['ON','OFF','PRE_COOL'].map(m=>btn(m,'override/'+m,false,!r.online)).join('')+btn('Cancel','cancelov',false,!r.override)+'</div>')
   +box('Room operations',btn('Open Room Controls','open-rooms'));
 }
-function openRoom(id){selected=R(id);if(!selected)return;details(selected);if(!$('panel').open)$('panel').showModal();}
-function notice(m){$('toast').textContent=m;$('toast').classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').classList.remove('show'),3600);}
+function openRoom(id){slotMsg=null;selected=R(id);if(!selected)return;details(selected);if(!$('panel').open)$('panel').showModal();}
+function notice(m){($('panel').open?$('panel'):document.body).appendChild($('toast'));$('toast').textContent=m;$('toast').classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').classList.remove('show'),3600);}
 function commit(m){save();render();if($('panel').open&&selected)details(selected);if(m)notice(m);}
 function cardDo(kind,id){
   const c=C(id);if(!c)return;
   if(kind==='room')return openRoom(c.room);
   if(kind==='expire'){c.until=Date.now()-1000;return commit('Card '+id+' set to expire (demo).');}
   if(c.status!=='active')return;
-  if(kind==='lost'){if(c.type!=='guest')return;lostCard(c);return commit('Card lost. Key generation increased; re-issue other cards for room '+c.room+'.');}
-  revokeCard(c,'manual');lg(R(c.room),'card_revoked',{card:c,detail:'manual'});afterAny(c);commit('Card '+id+' revoked.');
+  if(kind==='lost'&&c.type!=='guest')return;
+  askRevoke(c,kind==='lost');
+}
+const REASONS=[['manual','Manual'],['checkout','Checkout'],['room_transfer','Room transfer'],['expired','Expired'],['lost_card','Lost card']];
+function askRevoke(c,lost){
+  const d=$('confirm');
+  d.innerHTML='<h2>'+(lost?'Report card lost':'Revoke card')+' '+esc(c.id)+'?</h2><p class="muted">'+(c.type==='guest'?'Room '+c.room+' · ':'')+esc(c.name)+'. This cannot be undone.'+(c.type==='guest'?' A lost card also cancels the other cards of this room.':'')+'</p><form data-form="revoke" data-card="'+esc(c.id)+'"><label>Reason<select name="reason" required>'+(lost?'':'<option value="">Choose a reason</option>')+REASONS.filter(x=>!lost||x[0]==='lost_card').map(x=>'<option value="'+x[0]+'">'+x[1]+'</option>').join('')+'</select></label><button class="primary">Confirm</button><button type="button" data-close="1">Cancel</button></form>';
+  d.showModal();
+}
+function doRevoke(id,reason){
+  const c=C(id);
+  $('confirm').close();
+  if(!c||c.status!=='active'||!reason)return;
+  if(reason==='lost_card'&&c.type==='guest'){lostCard(c);return commit('Card lost. Key generation increased; re-issue other cards for room '+c.room+'.');}
+  revokeCard(c,reason);lg(R(c.room),'card_revoked',{card:c,detail:reason});afterAny(c);commit('Card '+id+' revoked ('+reason+').');
 }
 function action(v){
   const r=selected;if(!r)return;
@@ -423,6 +444,7 @@ function formAction(e){
   const f=e.target;if(!f.dataset.form)return;
   e.preventDefault();
   const d=new FormData(f),r=selected,k=f.dataset.form;let b;
+  if(k==='revoke')return doRevoke(f.dataset.card,d.get('reason'));
   if(k==='rules'){
     const n=x=>Number(d.get(x));
     state.cfg={grace:n('grace'),cutoff:n('cutoff'),ecoTemp:n('eco'),ooo:n('ooo')*3600,slotHours:n('slot')};
@@ -449,8 +471,10 @@ function formAction(e){
     if(r.stay||!reason)return notice('Room must be vacant and a reason is required.');
     r.hold=reason;r.holdSince=Date.now();lg(r,'ooo_placed',{detail:reason});
   }else if(k==='insert'){
-    const id=d.get('card');
-    return commit(insertCard(r,id==='__dummy'?'__dummy':id));
+    const msg=insertCard(r,d.get('card'));
+    slotMsg={room:r.id,msg,ok:!/rejected/.test(msg)};
+    if(!slotMsg.ok)slotMsg.msg='Access Denied. '+msg;
+    return commit(slotMsg.msg);
   }
   trans(r,b);commit('Room '+selected.id+' updated.');
 }
@@ -471,7 +495,10 @@ function tick(){
   else if($('panel').open&&selected&&$('cd'))$('cd').textContent=countdown(selected);
 }
 document.addEventListener('click',e=>{
+  const card=e.target.closest('[data-go]');if(card)return go(card.dataset.go);
   const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.close)return $('confirm').close();
+  if(b.dataset.cfil){cfil='';return render();}
   if(b.dataset.room)openRoom(b.dataset.room);
   else if(b.dataset.action)action(b.dataset.action);
   else if(b.dataset.do)cardDo(b.dataset.do,b.dataset.card);
@@ -482,9 +509,11 @@ document.addEventListener('click',e=>{
   else if(b.dataset.csv){const d=repData();download('hos-'+rep+'-report.csv',csv(d.cols,d.rows));}
 });
 document.addEventListener('submit',formAction);
+document.addEventListener('keydown',e=>{const card=e.target.closest&&e.target.closest('[data-go]');if(card&&(e.key==='Enter'||e.key===' ')){e.preventDefault();go(card.dataset.go);}});
 $('content').addEventListener('input',e=>{if(e.target.id==='search'){query=e.target.value;renderFloors();}});
 $('content').addEventListener('change',e=>{
   const {id,value}=e.target;
+  if(id==='rstat'){rstat=value;render();}
   if(id==='floor'){floor=value;renderFloors();}
   if(id==='filter'){filter=value;renderFloors();}
   if(id==='ctype')syncFields();
@@ -493,7 +522,7 @@ $('content').addEventListener('change',e=>{
 });
 $('speed').onchange=e=>{state.speed=Number(e.target.value);commit('Demo speed applies to new timers.');};
 $('close').onclick=()=>$('panel').close();
-window.addEventListener('hashchange',()=>{render();if($('panel').open&&selected)details(selected);});
+window.addEventListener('hashchange',()=>{if(page()!=='controllers')cfil='';render();if($('panel').open&&selected)details(selected);});
 render();tick();setInterval(tick,1000);
 
 </script>
