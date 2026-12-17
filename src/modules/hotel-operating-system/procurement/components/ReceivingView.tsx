@@ -9,6 +9,18 @@ import type {
   VendorRecord,
 } from "../types";
 
+function fmtDate(iso: string): string {
+  if (!iso || !/^\d{4}-\d{2}-\d{2}/.test(iso)) return iso || "—";
+  const d = new Date(`${iso.slice(0, 10)}T00:00:00Z`);
+  if (Number.isNaN(d.getTime())) return iso;
+  return d.toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+}
+
 interface ReceivingViewProps {
   purchaseOrders: PurchaseOrder[];
   goodsReceipts: GoodsReceiptRecord[];
@@ -131,8 +143,8 @@ export function ReceivingView({
                     <div className="font-bold text-foreground mt-1.5">
                       {po.itemName}
                     </div>
-                    <div className="text-[11px] text-muted-foreground mt-0.5">
-                      {vendor?.name ?? ""} • ETA {po.expectedDeliveryDate}
+                    <div className="text-[11px] text-muted-foreground mt-0.5 whitespace-nowrap">
+                      {vendor?.name ?? ""} • ETA {fmtDate(po.expectedDeliveryDate)}
                     </div>
                     <div className="mt-3">
                       <div className="flex justify-between text-[11px] font-semibold mb-1">

@@ -67,8 +67,11 @@ const postActionSchema = z.discriminatedUnion("action", [
       .min(2, "Location must be at least 2 characters.")
       .max(80, "Location cannot exceed 80 characters.")
       .refine(
-        (v) => /[A-Za-z]{2,}/.test(v) && !/(.)\1{5,}/.test(v),
-        "Location must contain meaningful text (e.g. Room 304 or Main Lobby)."
+        (v) =>
+          /^[A-Za-z0-9][A-Za-z0-9\s.,'&()/#-]{1,79}$/.test(v) &&
+          /[A-Za-z]{2,}/.test(v) &&
+          !/(.)\1{5,}/.test(v),
+        "Location must start with a letter or number and contain meaningful text (e.g. Room 304 or Main Lobby)."
       ),
     finderId: z
       .string()

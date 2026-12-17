@@ -8,6 +8,17 @@ import {
   getProcurementStore,
   syncProcurementRecordToDirectus,
 } from "@/modules/hotel-operating-system/procurement/lib/procurement-store";
+import {
+  fetchDirectusPosCatalog,
+  getPosStore,
+  syncDirectusPosCatalogItem,
+} from "@/modules/hotel-operating-system/pos-services/lib/pos-store";
+import {
+  fetchDirectusInventory,
+  getLinenStore,
+  syncDirectusInventoryItem,
+} from "@/modules/hotel-operating-system/linen-inventory/lib/linen-store";
+import { recomputeInvStatus } from "@/modules/hotel-operating-system/linen-inventory/lib/linen-engine";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -109,6 +120,77 @@ export async function POST(request: NextRequest) {
         status: "completed",
         payload: tr as unknown as Record<string, unknown>,
       });
+
+      // Sync transferred stock to destination module (POS Service Catalog or Linen Inventory)
+      const normName = stock.itemName.toLowerCase().split("(")[0].trim();
+      if (stock.targetModule === "POS Services") {
+        const posStore = getPosStore();
+        const memMatch = posStore.catalog.find(
+          (c) =>
+            c.sku.toLowerCase() === stock.sku.toLowerCase() ||
+            c.name.toLowerCase().includes(normName) ||
+            normName.includes(c.name.toLowerCase())
+        );
+        if (memMatch) {
+          memMatch.tracked = true;
+          memMatch.stock = (memMatch.stock ?? 0) + d.qtyIssued;
+        }
+        const liveCat = await fetchDirectusPosCatalog(auth.token);
+        if (liveCat.ok) {
+          const liveMatch = liveCat.items.find(
+            (c) =>
+              c.sku.toLowerCase() === stock.sku.toLowerCase() ||
+              c.name.toLowerCase().includes(normName) ||
+              normName.includes(c.name.toLowerCase())
+          );
+          if (liveMatch) {
+            const rowId = liveCat.rowIdsBySku.get(liveMatch.sku);
+            if (rowId !== undefined) {
+              await syncDirectusPosCatalogItem(
+                rowId,
+                {
+                  ...liveMatch,
+                  tracked: true,
+                  stock: (liveMatch.stock ?? 0) + d.qtyIssued,
+                },
+                auth.token
+              );
+            }
+          }
+        }
+      } else if (stock.targetModule === "Linen & Inventory") {
+        const linenStore = getLinenStore();
+        const memInv = linenStore.inventory.find(
+          (i) =>
+            i.sku.toLowerCase() === stock.sku.toLowerCase() ||
+            i.name.toLowerCase().includes(normName) ||
+            normName.includes(i.name.toLowerCase())
+        );
+        if (memInv) {
+          memInv.cleanStock += d.qtyIssued;
+          memInv.status = recomputeInvStatus(memInv);
+        }
+        const liveInv = await fetchDirectusInventory(auth.token);
+        if (liveInv.ok) {
+          const liveMatch = liveInv.items.find(
+            (i) =>
+              i.sku.toLowerCase() === stock.sku.toLowerCase() ||
+              i.name.toLowerCase().includes(normName) ||
+              normName.includes(i.name.toLowerCase())
+          );
+          if (liveMatch) {
+            const rowId = liveInv.rowIdsBySku.get(liveMatch.sku);
+            if (rowId !== undefined) {
+              const updatedInv = {
+                ...liveMatch,
+                cleanStock: liveMatch.cleanStock + d.qtyIssued,
+              };
+              updatedInv.status = recomputeInvStatus(updatedInv);
+              await syncDirectusInventoryItem(rowId, updatedInv, auth.token);
+            }
+          }
+        }
+      }
       const snapshot = await buildProcurementSnapshot();
       return NextResponse.json(
         { success: true, data: snapshot, transfer: tr },

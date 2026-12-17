@@ -2,6 +2,18 @@
 
 import { useState } from "react";
 import Link from "next/link";
+
+function fmtDate(iso: string): string {
+  if (!iso || !/^\d{4}-\d{2}-\d{2}/.test(iso)) return iso || "—";
+  const d = new Date(`${iso.slice(0, 10)}T00:00:00Z`);
+  if (Number.isNaN(d.getTime())) return iso;
+  return d.toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+}
 import {
   AlertCircle,
   AlertOctagon,
@@ -368,14 +380,14 @@ export function GuidedWizardView({
               <div className="p-4 rounded-xl bg-muted/40 border border-border space-y-2">
                 <div className="flex justify-between">
                   <span>Closing Business Date</span>
-                  <strong className="font-mono">
-                    {snapshot.preview.businessDate}
+                  <strong className="whitespace-nowrap">
+                    {fmtDate(snapshot.preview.businessDate)}
                   </strong>
                 </div>
                 <div className="flex justify-between">
                   <span>Next Open Business Date</span>
-                  <strong className="font-mono text-blue-600 dark:text-blue-400">
-                    {snapshot.preview.nextBusinessDate}
+                  <strong className="text-blue-600 dark:text-blue-400 whitespace-nowrap">
+                    {fmtDate(snapshot.preview.nextBusinessDate)}
                   </strong>
                 </div>
                 <div className="flex justify-between">

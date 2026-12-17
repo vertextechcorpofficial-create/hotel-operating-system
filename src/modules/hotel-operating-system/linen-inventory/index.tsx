@@ -586,7 +586,7 @@ export default function LinenInventoryModule({
                           <th className="py-3 px-4">Location &amp; Guest</th>
                           <th className="py-3 px-4">Storage / Vault</th>
                           <th className="py-3 px-4">Retention</th>
-                          <th className="py-3 px-4">Status</th>
+                          <th className="py-3 px-4 text-left">Status</th>
                           <th className="py-3 px-4 text-right">Details</th>
                         </tr>
                       </thead>
@@ -620,8 +620,18 @@ export default function LinenInventoryModule({
                                 <div className="font-semibold text-foreground">
                                   {item.description}
                                 </div>
-                                <div className="font-mono text-[11px] text-muted-foreground mt-0.5">
-                                  {item.id} • Found {item.foundDate}
+                                <div className="font-mono text-[11px] text-muted-foreground mt-0.5 whitespace-nowrap">
+                                  {item.id} • Found{" "}
+                                  {/^\d{4}-\d{2}-\d{2}/.test(item.foundDate)
+                                    ? new Date(
+                                        `${item.foundDate.slice(0, 10)}T00:00:00Z`
+                                      ).toLocaleDateString("en-US", {
+                                        month: "short",
+                                        day: "numeric",
+                                        year: "numeric",
+                                        timeZone: "UTC",
+                                      })
+                                    : item.foundDate}
                                 </div>
                               </td>
                               <td className="py-3 px-4 align-top">
@@ -656,7 +666,7 @@ export default function LinenInventoryModule({
                                   </span>
                                 )}
                               </td>
-                              <td className="py-3 px-4 align-top whitespace-nowrap">
+                              <td className="py-3 px-4 text-left align-top whitespace-nowrap">
                                 {isClosed ? (
                                   <span className="text-muted-foreground">
                                     —
@@ -680,7 +690,7 @@ export default function LinenInventoryModule({
                                   </>
                                 )}
                               </td>
-                              <td className="py-3 px-4 align-top whitespace-nowrap">
+                              <td className="py-3 px-4 text-left align-top whitespace-nowrap">
                                 <span
                                   className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold border whitespace-nowrap shrink-0 ${getStatusBadgeClasses(
                                     item.status
@@ -737,7 +747,7 @@ export default function LinenInventoryModule({
                           </th>
                           <th className="py-3 px-4 text-right">Soiled</th>
                           <th className="py-3 px-4 text-right">Par Level</th>
-                          <th className="py-3 px-4">Status</th>
+                          <th className="py-3 px-4 text-left">Status</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-border text-xs">
@@ -781,7 +791,7 @@ export default function LinenInventoryModule({
                               <td className="py-3 px-4 text-right font-medium text-muted-foreground tabular-nums whitespace-nowrap">
                                 {item.parLevel}
                               </td>
-                              <td className="py-3 px-4 whitespace-nowrap">
+                              <td className="py-3 px-4 text-left whitespace-nowrap">
                                 <span
                                   className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold border whitespace-nowrap shrink-0 ${getStatusBadgeClasses(
                                     item.status

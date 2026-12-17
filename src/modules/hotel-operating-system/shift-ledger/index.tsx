@@ -105,18 +105,19 @@ export default function ShiftLedgerModule() {
     // Date display
     const today = new Date();
     const dateStr = today.toLocaleDateString("en-US", {
-        weekday: "long",
-        month: "long",
+        month: "short",
         day: "numeric",
+        year: "numeric",
     });
 
     const fmtTime = (iso: string) => {
         try {
             const dateStr = iso.endsWith("Z") || iso.includes("+") ? iso : `${iso}Z`;
-            return new Date(dateStr).toLocaleString("en-PH", {
+            return new Date(dateStr).toLocaleString("en-US", {
                 timeZone: "Asia/Manila",
                 month: "short",
                 day: "numeric",
+                year: "numeric",
                 hour: "2-digit",
                 minute: "2-digit",
                 hour12: true,

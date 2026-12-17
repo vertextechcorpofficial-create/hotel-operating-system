@@ -35,6 +35,7 @@ export async function getProcurementAuthActor(): Promise<{
   authenticated: boolean;
   userId: number | null;
   actorName: string;
+  token?: string;
 }> {
   const cookieStore = await cookies();
   const token = cookieStore.get(COOKIE_NAME)?.value;
@@ -71,7 +72,7 @@ export async function getProcurementAuthActor(): Promise<{
     (typeof payload.email === "string" && payload.email) ||
     "Purchasing Officer";
 
-  return { authenticated: true, userId, actorName };
+  return { authenticated: true, userId, actorName, token };
 }
 
 export function getDirectusHeaders(): Record<string, string> {

@@ -5,6 +5,18 @@ import { Plus, TicketPercent, X } from "lucide-react";
 import { addDaysIso, formatPhp } from "../lib/rate-engine";
 import type { PromoCode, PromoDiscountType } from "../types";
 
+function fmtDate(iso: string): string {
+  if (!iso || !/^\d{4}-\d{2}-\d{2}/.test(iso)) return iso || "—";
+  const d = new Date(`${iso.slice(0, 10)}T00:00:00Z`);
+  if (Number.isNaN(d.getTime())) return iso;
+  return d.toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+}
+
 interface PromoCodesTabProps {
   baseStartDate: string;
   promoCodes: PromoCode[];
@@ -136,9 +148,9 @@ export function PromoCodesTab({
                 </div>
 
                 <div className="text-[11px] text-muted-foreground space-y-0.5">
-                  <div>
-                    Valid: <strong className="text-foreground">{p.validFrom}</strong>{" "}
-                    → <strong className="text-foreground">{p.validUntil}</strong>
+                  <div className="whitespace-nowrap">
+                    Valid: <strong className="text-foreground">{fmtDate(p.validFrom)}</strong>{" "}
+                    → <strong className="text-foreground">{fmtDate(p.validUntil)}</strong>
                   </div>
                   <div>
                     Min Stay:{" "}

@@ -773,7 +773,7 @@ export function BookingForm() {
                                         value={checkInDate}
                                         onChange={(e) => setCheckInDate(e.target.value)}
                                         disabled={isWalkIn}
-                                        className="rounded-xl border border-muted-foreground/20 disabled:bg-muted disabled:text-muted-foreground font-medium"
+                                        className="h-10 rounded-xl border border-muted-foreground/20 disabled:bg-muted disabled:text-muted-foreground font-medium"
                                     />
                                     {isWalkIn && (
                                         <p className="text-xs text-muted-foreground italic mt-1">
@@ -791,7 +791,7 @@ export function BookingForm() {
                                         type="date"
                                         value={checkOutDate}
                                         onChange={(e) => setCheckOutDate(e.target.value)}
-                                        className="rounded-xl border border-muted-foreground/20 font-medium"
+                                        className="h-10 rounded-xl border border-muted-foreground/20 font-medium"
                                         min={checkInDate || getTodayStr()}
                                         max={getManilaDateString(new Date(Date.now() + 365 * 86_400_000))}
                                     />
@@ -800,9 +800,9 @@ export function BookingForm() {
 
                             {/* Inner gray bg card for room selections */}
                             <div className="bg-muted/40 border border-muted/70 rounded-xl p-5 space-y-4">
-                                <div className="grid grid-cols-1 xl:grid-cols-3 gap-4 xl:gap-5">
+                                <div className="grid grid-cols-1 xl:grid-cols-3 gap-4 xl:gap-5 items-start">
                                     <div className="space-y-1.5">
-                                        <Label htmlFor="roomsCount" className="text-sm font-semibold">
+                                        <Label htmlFor="roomsCount" className="text-sm font-semibold min-h-[20px] flex items-center gap-1">
                                             Number of Rooms <span className="text-red-500 dark:text-red-400">*</span>
                                         </Label>
                                         <Input
@@ -815,7 +815,7 @@ export function BookingForm() {
                                                 const next = Math.min(50, Math.max(1, Math.floor(Number(e.target.value) || 1)));
                                                 setRoomsCount(next);
                                             }}
-                                            className="rounded-xl border border-muted-foreground/20 bg-background text-foreground tabular-nums"
+                                            className="h-10 rounded-xl border border-muted-foreground/20 bg-background text-foreground tabular-nums"
                                         />
                                         <p className="text-[11px] text-muted-foreground">
                                             {roomsCount >= 5
@@ -824,7 +824,7 @@ export function BookingForm() {
                                         </p>
                                     </div>
                                     <div className="space-y-1.5">
-                                        <Label className="text-sm font-semibold">
+                                        <Label className="text-sm font-semibold min-h-[20px] flex items-center gap-1">
                                             Room Type <span className="text-destructive">*</span>
                                         </Label>
                                         <Select
@@ -833,7 +833,7 @@ export function BookingForm() {
                                                 if (val) setSelectedRoomTypeId(val);
                                             }}
                                         >
-                                            <SelectTrigger className="rounded-xl border border-muted-foreground/20 bg-background text-foreground">
+                                            <SelectTrigger className="!h-10 w-full rounded-xl border border-muted-foreground/20 bg-background text-foreground truncate">
                                                 <SelectValue placeholder={loadingTypes ? "Loading types..." : "Select room type..."} />
                                             </SelectTrigger>
                                             <SelectContent>
@@ -847,7 +847,7 @@ export function BookingForm() {
                                     </div>
 
                                     <div className="space-y-1.5">
-                                        <Label className="text-sm font-semibold flex items-center gap-1">
+                                        <Label className="text-sm font-semibold min-h-[20px] flex items-center gap-1">
                                             Assign Specific Room
                                             {isWalkIn && <span className="text-destructive font-bold text-xs">Required</span>}
                                         </Label>
@@ -858,7 +858,7 @@ export function BookingForm() {
                                             }}
                                             disabled={!selectedRoomTypeId || loadingRooms}
                                         >
-                                            <SelectTrigger className="rounded-xl border border-muted-foreground/20 bg-background text-foreground">
+                                            <SelectTrigger className="!h-10 w-full rounded-xl border border-muted-foreground/20 bg-background text-foreground truncate">
                                                 <SelectValue
                                                     placeholder={
                                                         loadingRooms
@@ -866,15 +866,15 @@ export function BookingForm() {
                                                             : !selectedRoomTypeId
                                                             ? "Select type first..."
                                                             : isWalkIn
-                                                            ? "Select Available Room Now..."
-                                                            : "Leave Unassigned (Assign at Check-in)"
+                                                            ? "Select available room..."
+                                                            : "Unassigned (At Check-in)"
                                                     }
                                                 />
                                             </SelectTrigger>
                                             <SelectContent>
                                                 {!isWalkIn && (
                                                     <SelectItem value="unassigned">
-                                                        Leave Unassigned (Assign at Check-in)
+                                                        Unassigned (At Check-in)
                                                     </SelectItem>
                                                 )}
                                                 {availableRooms.length === 0 ? (
@@ -930,17 +930,19 @@ export function BookingForm() {
 
                             {/* Booking Source (Advance Only) */}
                             {!isWalkIn && (
-                                <div className="space-y-1.5 max-w-[280px]">
-                                    <Label className="text-sm font-semibold">Booking Source</Label>
-                                    <Select value={bookingSource} onValueChange={setBookingSource}>
-                                        <SelectTrigger className="rounded-xl border border-muted-foreground/20">
-                                            <SelectValue />
-                                        </SelectTrigger>
-                                        <SelectContent>
-                                            <SelectItem value="Website">Website</SelectItem>
-                                            <SelectItem value="Phone">Phone Call</SelectItem>
-                                        </SelectContent>
-                                    </Select>
+                                <div className="grid grid-cols-1 xl:grid-cols-2 gap-4 xl:gap-6">
+                                    <div className="space-y-1.5">
+                                        <Label className="text-sm font-semibold">Booking Source</Label>
+                                        <Select value={bookingSource} onValueChange={setBookingSource}>
+                                            <SelectTrigger className="!h-10 w-full rounded-xl border border-muted-foreground/20 bg-background text-foreground">
+                                                <SelectValue />
+                                            </SelectTrigger>
+                                            <SelectContent>
+                                                <SelectItem value="Website">Website</SelectItem>
+                                                <SelectItem value="Phone">Phone Call</SelectItem>
+                                            </SelectContent>
+                                        </Select>
+                                    </div>
                                 </div>
                             )}
                         </CardContent>

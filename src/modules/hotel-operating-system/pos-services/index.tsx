@@ -1,14 +1,18 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   AlertCircle,
   AlertOctagon,
   BookOpen,
+  Check,
   ClipboardList,
   Info,
   Lock,
+  Minus,
+  Pencil,
   Plus,
   Receipt,
   RefreshCw,
@@ -17,6 +21,7 @@ import {
   ShoppingCart,
   Trash2,
   Wallet,
+  X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { POS_ROLE_EVENT } from "./components/header-role-switcher";
@@ -34,6 +39,7 @@ import {
   canManageCatalog,
   canSubmitPos,
   formatPhp,
+  getNextOrderStep,
   getOrderStatusBadgeClasses,
   POS_CATEGORIES,
   SERVICE_CHARGE_RATE,
@@ -53,7 +59,8 @@ interface CartLine {
   qty: number;
 }
 
-const QUEUE_STATUS_FILTERS: ("All" | ServiceOrderStatus)[] = [
+const QUEUE_STATUS_FILTERS: ("Active" | "All" | ServiceOrderStatus)[] = [
+  "Active",
   "All",
   "Ordered",
   "Preparing",
@@ -118,7 +125,7 @@ export default function PosServicesModule({
 
   // Queue state
   const [queueSearch, setQueueSearch] = useState("");
-  const [queueStatus, setQueueStatus] = useState<string>("All");
+  const [queueStatus, setQueueStatus] = useState<string>("Active");
   const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
 
   // Modals
@@ -363,7 +370,13 @@ export default function PosServicesModule({
     if (!data) return [];
     const q = queueSearch.toLowerCase().trim();
     return data.orders.filter((o) => {
-      if (queueStatus !== "All" && o.status !== queueStatus) return false;
+      if (queueStatus === "Active") {
+        if (!["Ordered", "Preparing", "Out for Delivery"].includes(o.status)) {
+          return false;
+        }
+      } else if (queueStatus !== "All" && o.status !== queueStatus) {
+        return false;
+      }
       if (q) {
         const itemsTxt = o.items.map((i) => i.name).join(" ");
         const hay =
@@ -578,8 +591,13 @@ export default function PosServicesModule({
             <div className="pb-2.5 text-[11px] text-muted-foreground hidden md:flex items-center gap-2">
               <span>
                 Business Date:{" "}
-                <strong className="text-foreground">
-                  {data?.businessDate || "2026-12-01"}
+                <strong className="text-foreground whitespace-nowrap">
+                  {new Date(`${(data?.businessDate || "2026-12-17").slice(0, 10)}T00:00:00Z`).toLocaleDateString("en-US", {
+                    month: "short",
+                    day: "numeric",
+                    year: "numeric",
+                    timeZone: "UTC",
+                  })}
                 </strong>
               </span>
               <span>•</span>
@@ -1027,6 +1045,16 @@ export default function PosServicesModule({
               <div className="flex flex-wrap gap-1.5">
                 {QUEUE_STATUS_FILTERS.map((st) => {
                   const isAct = st === queueStatus;
+                  const count =
+                    st === "All"
+                      ? data?.orders.length ?? 0
+                      : st === "Active"
+                      ? data?.orders.filter((o) =>
+                          ["Ordered", "Preparing", "Out for Delivery"].includes(
+                            o.status
+                          )
+                        ).length ?? 0
+                      : data?.orders.filter((o) => o.status === st).length ?? 0;
                   return (
                     <button
                       key={st}
@@ -1038,7 +1066,7 @@ export default function PosServicesModule({
                           : "bg-card text-muted-foreground border-border hover:bg-muted hover:text-foreground"
                       }`}
                     >
-                      {st}
+                      {st} ({count})
                     </button>
                   );
                 })}
@@ -1065,7 +1093,7 @@ export default function PosServicesModule({
                       </button>
                     </div>
                   ) : (
-                    <table className="w-full min-w-[660px] text-left border-collapse">
+                    <table className="w-full min-w-[720px] text-left border-collapse">
                       <thead>
                         <tr className="bg-muted/60 border-b border-border text-xs font-semibold text-muted-foreground whitespace-nowrap">
                           <th className="py-3 px-4">Order / Time</th>
@@ -1073,11 +1101,21 @@ export default function PosServicesModule({
                           <th className="py-3 px-4">Settlement</th>
                           <th className="py-3 px-4">Status</th>
                           <th className="py-3 px-4 text-right">Total</th>
+                          <th className="py-3 px-4 text-right">Quick Action</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-border text-xs">
                         {filteredOrders.map((o) => {
                           const isSelected = o.id === selectedOrderId;
+                          const nextStep = getNextOrderStep(o.status);
+                          const quickLabel =
+                            nextStep === "Preparing"
+                              ? "Prepare"
+                              : nextStep === "Out for Delivery"
+                              ? "Dispatch"
+                              : nextStep === "Delivered to Room"
+                              ? "Deliver"
+                              : null;
                           return (
                             <tr
                               key={o.id}
@@ -1139,6 +1177,29 @@ export default function PosServicesModule({
                               >
                                 {formatPhp(o.total)}
                               </td>
+                              <td className="py-3 px-4 align-top text-right whitespace-nowrap">
+                                {nextStep && quickLabel ? (
+                                  <button
+                                    type="button"
+                                    disabled={mutating}
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      setSelectedOrderId(o.id);
+                                      void runPatchOrder(o.id, {
+                                        action: "advance",
+                                        targetStatus: nextStep,
+                                      });
+                                    }}
+                                    className="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-[#1a68ff] hover:bg-[#1557d6] text-white transition disabled:opacity-50 cursor-pointer"
+                                  >
+                                    {quickLabel} →
+                                  </button>
+                                ) : (
+                                  <span className="text-[11px] text-muted-foreground">
+                                    —
+                                  </span>
+                                )}
+                              </td>
                             </tr>
                           );
                         })}
@@ -1194,18 +1255,26 @@ export default function PosServicesModule({
                   pricing is preserved automatically.
                 </p>
               </div>
-              <button
-                type="button"
-                disabled={!canManageCatalog(activeRole)}
-                onClick={() => {
-                  setEditCatalogItem(null);
-                  setCatalogModalOpen(true);
-                }}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold bg-[#1a68ff] text-white hover:bg-[#1557d6] transition shadow-xs disabled:bg-muted disabled:text-muted-foreground disabled:cursor-not-allowed shrink-0"
-              >
-                <Plus className="w-3.5 h-3.5" />
-                <span>Add Catalog Item</span>
-              </button>
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <Link
+                  href="/hos/procurement-transfers"
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold border border-border bg-card text-foreground hover:bg-muted transition"
+                >
+                  <span>Restock via Transfers</span>
+                </Link>
+                <button
+                  type="button"
+                  disabled={!canManageCatalog(activeRole)}
+                  onClick={() => {
+                    setEditCatalogItem(null);
+                    setCatalogModalOpen(true);
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold bg-[#1a68ff] text-white hover:bg-[#1557d6] transition shadow-xs disabled:bg-muted disabled:text-muted-foreground disabled:cursor-not-allowed shrink-0"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Add Catalog Item</span>
+                </button>
+              </div>
             </div>
 
             <div className="border border-border rounded-xl overflow-hidden">
@@ -1279,30 +1348,97 @@ export default function PosServicesModule({
                             )}
                           </td>
                           <td className="py-3 px-4 text-right whitespace-nowrap">
-                            <div className="inline-flex items-center gap-1.5">
+                            <div className="inline-flex items-center gap-1">
+                              {item.tracked ? (
+                                <>
+                                  <button
+                                    type="button"
+                                    disabled={
+                                      !allowed ||
+                                      mutating ||
+                                      (item.stock ?? 0) <= 0
+                                    }
+                                    title="Decrease stock by 1"
+                                    aria-label={`Decrease stock for ${item.name}`}
+                                    onClick={() =>
+                                      void runPostAction({
+                                        action: "save_catalog_item",
+                                        editSku: item.sku,
+                                        name: item.name,
+                                        category: item.category,
+                                        price: item.price,
+                                        tracked: true,
+                                        stock: Math.max(
+                                          0,
+                                          (item.stock ?? 0) - 1
+                                        ),
+                                        active: item.active,
+                                      })
+                                    }
+                                    className="p-1.5 rounded-md border border-border text-foreground hover:bg-muted disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                                  >
+                                    <Minus className="w-3.5 h-3.5" />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={!allowed || mutating}
+                                    title="Increase stock by 1"
+                                    aria-label={`Increase stock for ${item.name}`}
+                                    onClick={() =>
+                                      void runPostAction({
+                                        action: "save_catalog_item",
+                                        editSku: item.sku,
+                                        name: item.name,
+                                        category: item.category,
+                                        price: item.price,
+                                        tracked: true,
+                                        stock: (item.stock ?? 0) + 1,
+                                        active: item.active,
+                                      })
+                                    }
+                                    className="p-1.5 rounded-md border border-border text-foreground hover:bg-muted disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                                  >
+                                    <Plus className="w-3.5 h-3.5" />
+                                  </button>
+                                </>
+                              ) : null}
                               <button
                                 type="button"
                                 disabled={!allowed || mutating}
+                                title="Edit Price / Stock"
+                                aria-label={`Edit ${item.name}`}
                                 onClick={() => {
                                   setEditCatalogItem(item);
                                   setCatalogModalOpen(true);
                                 }}
-                                className="px-2.5 py-1 rounded-md text-[11px] font-medium border border-border text-foreground hover:bg-muted disabled:opacity-40 disabled:cursor-not-allowed"
+                                className="p-1.5 rounded-md border border-border text-foreground hover:bg-muted disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
                               >
-                                Edit Price / Stock
+                                <Pencil className="w-3.5 h-3.5" />
                               </button>
                               <button
                                 type="button"
                                 disabled={!allowed || mutating}
+                                title={
+                                  item.active ? "Deactivate" : "Activate"
+                                }
+                                aria-label={`${item.active ? "Deactivate" : "Activate"} ${item.name}`}
                                 onClick={() =>
                                   void runPostAction({
                                     action: "toggle_catalog_active",
                                     sku: item.sku,
                                   })
                                 }
-                                className="px-2.5 py-1 rounded-md text-[11px] font-medium border border-border text-foreground hover:bg-muted disabled:opacity-40 disabled:cursor-not-allowed"
+                                className={`p-1.5 rounded-md border disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer ${
+                                  item.active
+                                    ? "border-border text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40"
+                                    : "border-border text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40"
+                                }`}
                               >
-                                {item.active ? "Deactivate" : "Activate"}
+                                {item.active ? (
+                                  <X className="w-3.5 h-3.5" />
+                                ) : (
+                                  <Check className="w-3.5 h-3.5" />
+                                )}
                               </button>
                             </div>
                           </td>

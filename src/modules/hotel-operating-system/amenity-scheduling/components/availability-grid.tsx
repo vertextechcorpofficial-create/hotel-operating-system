@@ -378,11 +378,11 @@ export function AvailabilityGrid({
                                 : "bg-muted border-border text-muted-foreground"
                             }`}
                           >
-                            {occ.state === "offshift"
-                              ? "Off Shift"
-                              : occ.state === "past"
-                                ? "Closed"
-                                : "Inactive"}
+                            {occ.state === "inactive"
+                              ? "Inactive"
+                              : res.category === "Therapist"
+                                ? "Off Shift"
+                                : "Closed"}
                           </div>
                         </td>
                       );

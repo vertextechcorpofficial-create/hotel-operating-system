@@ -7,6 +7,18 @@ import {
 } from "../lib/group-engine";
 import type { GroupBlock, GroupBlockStatus } from "../types";
 
+function fmtDate(iso: string): string {
+  if (!iso || !/^\d{4}-\d{2}-\d{2}/.test(iso)) return iso || "—";
+  const d = new Date(`${iso.slice(0, 10)}T00:00:00Z`);
+  if (Number.isNaN(d.getTime())) return iso;
+  return d.toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+}
+
 interface BlocksWorkspaceProps {
   groupBlocks: GroupBlock[];
   selectedGroupId: string;
@@ -172,8 +184,8 @@ export function BlocksWorkspace({
                         <span className="font-mono text-[11px] font-bold text-muted-foreground">
                           {g.id}
                         </span>
-                        <span className="text-[10px] text-muted-foreground">
-                          • Arr: {g.arrivalDate}
+                        <span className="text-[10px] text-muted-foreground whitespace-nowrap">
+                          • Arr: {fmtDate(g.arrivalDate)}
                         </span>
                       </div>
                       <h3 className="text-xs font-bold text-foreground mt-0.5">
@@ -198,13 +210,13 @@ export function BlocksWorkspace({
                       <span>
                         Cutoff:{" "}
                         <strong
-                          className={
+                          className={`whitespace-nowrap ${
                             cutoffPassed
                               ? "text-red-600 dark:text-red-400"
                               : "text-foreground"
-                          }
+                          }`}
                         >
-                          {g.cutoffDate}
+                          {fmtDate(g.cutoffDate)}
                         </strong>
                       </span>
                     </div>
@@ -247,12 +259,12 @@ export function BlocksWorkspace({
               </div>
               <p className="text-xs text-muted-foreground">
                 Stay:{" "}
-                <strong className="text-foreground">
-                  {selectedGroup.arrivalDate}
+                <strong className="text-foreground whitespace-nowrap">
+                  {fmtDate(selectedGroup.arrivalDate)}
                 </strong>{" "}
                 to{" "}
-                <strong className="text-foreground">
-                  {selectedGroup.departureDate}
+                <strong className="text-foreground whitespace-nowrap">
+                  {fmtDate(selectedGroup.departureDate)}
                 </strong>{" "}
                 • Mix:{" "}
                 <strong className="text-foreground">
@@ -349,8 +361,8 @@ export function BlocksWorkspace({
           {isCutoffExpired ? (
             <div className="rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-800 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-amber-900 dark:text-amber-200">
               <div>
-                <strong>
-                  Cutoff Date Passed ({selectedGroup.cutoffDate}):
+                <strong className="whitespace-nowrap">
+                  Cutoff Date Passed ({fmtDate(selectedGroup.cutoffDate)}):
                 </strong>{" "}
                 {Math.max(
                   0,

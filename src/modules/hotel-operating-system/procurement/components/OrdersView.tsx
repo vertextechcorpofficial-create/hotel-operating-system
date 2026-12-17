@@ -14,6 +14,18 @@ import type {
   VendorRecord,
 } from "../types";
 
+function fmtDate(iso: string): string {
+  if (!iso || !/^\d{4}-\d{2}-\d{2}/.test(iso)) return iso || "—";
+  const d = new Date(`${iso.slice(0, 10)}T00:00:00Z`);
+  if (Number.isNaN(d.getTime())) return iso;
+  return d.toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+}
+
 interface OrdersViewProps {
   todayIso: string;
   autoApproveThreshold: number;
@@ -268,13 +280,13 @@ export function OrdersView({
                         {vendor?.name ?? "Vendor"}
                       </div>
                       <div
-                        className={`text-[11px] ${
+                        className={`text-[11px] whitespace-nowrap ${
                           overdue
                             ? "text-rose-600 dark:text-rose-400 font-bold"
                             : "text-muted-foreground"
                         }`}
                       >
-                        ETA: {po.expectedDeliveryDate}{" "}
+                        ETA: {fmtDate(po.expectedDeliveryDate)}{" "}
                         {overdue ? "(OVERDUE)" : ""}
                       </div>
                     </td>

@@ -140,8 +140,8 @@ export function GuestFolioSheet({
     const formatDate = (dateStr: string) => {
         if (!dateStr) return "-";
         const d = new Date(dateStr);
-        return d.toLocaleDateString("en-US", { month: "short", day: "numeric" }) +
-            ", " +
+        return d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) +
+            " • " +
             d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
     };
 
@@ -267,7 +267,7 @@ export function GuestFolioSheet({
             body:
                 charges.length > 0
                     ? charges.map((c) => [
-                          new Date(c.charge_date).toLocaleDateString("en-PH"),
+                          new Date(c.charge_date).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }),
                           c.charge_type,
                           c.description,
                           fmt(parseFloat(String(c.amount)) || 0),
@@ -285,7 +285,7 @@ export function GuestFolioSheet({
             body:
                 payments.length > 0
                     ? payments.map((p) => [
-                          new Date(p.payment_date).toLocaleDateString("en-PH"),
+                          new Date(p.payment_date).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }),
                           p.payment_method,
                           p.reference_number || p.notes || "-",
                           fmt(parseFloat(String(p.amount)) || 0),
@@ -627,7 +627,15 @@ export function GuestFolioSheet({
                     <div className="space-y-4 py-4">
                         <div className="space-y-1.5">
                             <Label className="text-sm font-semibold">Charge Type</Label>
-                            <Select value={chargeType} onValueChange={setChargeType}>
+                            <Select
+                                value={chargeType}
+                                onValueChange={(val) => {
+                                    setChargeType(val);
+                                    if (val === "Overstaying" && !chargeDescription.trim()) {
+                                        setChargeDescription("Overstaying / Extra Night Charge");
+                                    }
+                                }}
+                            >
                                 <SelectTrigger className="rounded-xl">
                                     <SelectValue />
                                 </SelectTrigger>
@@ -635,6 +643,7 @@ export function GuestFolioSheet({
                                     <SelectItem value="Room Service">Room Service</SelectItem>
                                     <SelectItem value="Minibar">Minibar</SelectItem>
                                     <SelectItem value="Spa">Spa</SelectItem>
+                                    <SelectItem value="Overstaying">Overstaying / Extra Night Fee</SelectItem>
                                     <SelectItem value="Late Checkout">Late Checkout Fee</SelectItem>
                                     <SelectItem value="Damage">Damage Fee</SelectItem>
                                     <SelectItem value="Other">Other</SelectItem>

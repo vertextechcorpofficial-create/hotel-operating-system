@@ -105,7 +105,7 @@ function BookingWidgetInner({ dynamicBadges = [] }: BookingWidgetProps) {
 
   const formatDisplayDate = (date: Date | undefined) => {
     if (!date) return "Add date";
-    return date.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+    return date.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
   };
 
   const currentBadgeLabel = roomBadges.find((b) => b.id === selectedBadge)?.label || "All Rooms";

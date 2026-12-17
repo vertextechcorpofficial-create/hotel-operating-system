@@ -401,7 +401,7 @@ export function TimelineGrid({ data, startDate, numDays, scrollResetTick = 0 }: 
                             : "GU";
 
                         const styles = getBarStyles(resInfo.status || "", resInfo.isOverdue);
-                        const checkInLabel = format(new Date(`${resInfo.checkIn}T00:00:00`), "MMM d");
+                        const checkInLabel = format(new Date(`${resInfo.checkIn}T00:00:00`), "MMM d, yyyy");
                         const isCompact = spanCols === 1;
 
                         return (

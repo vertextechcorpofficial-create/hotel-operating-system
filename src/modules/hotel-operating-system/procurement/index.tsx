@@ -3,7 +3,6 @@
 import { useCallback, useMemo, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import {
-  AlertTriangle,
   CheckCircle2,
   Clock,
   TrendingUp,
@@ -41,10 +40,6 @@ function ProcurementShell({
   onDismissToast: () => void;
   children: ReactNode;
 }) {
-  const uncoveredAlerts = useMemo(
-    () => snapshot.lowParAlerts.filter((a) => a.status === "uncovered"),
-    [snapshot.lowParAlerts]
-  );
   const overdueOrders = useMemo(
     () =>
       snapshot.purchaseOrders.filter((po) =>
@@ -99,26 +94,8 @@ function ProcurementShell({
         </div>
       )}
 
-      {(uncoveredAlerts.length > 0 ||
-        overdueOrders.length > 0 ||
-        varianceOrders.length > 0) && (
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-          {uncoveredAlerts.length > 0 && (
-            <div className="flex items-start gap-2.5 px-3.5 py-2.5 rounded-xl border border-rose-200 dark:border-rose-800/80 bg-rose-50/70 dark:bg-rose-950/30 text-xs text-rose-800 dark:text-rose-200">
-              <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-rose-600 dark:text-rose-400" />
-              <div>
-                <div className="font-semibold">
-                  Critical Stockout Risk ({uncoveredAlerts.length})
-                </div>
-                <div className="opacity-90">
-                  {uncoveredAlerts[0].itemName} is below par level (
-                  {uncoveredAlerts[0].currentUnits}/
-                  {uncoveredAlerts[0].parLevel} units).
-                </div>
-              </div>
-            </div>
-          )}
-
+      {(overdueOrders.length > 0 || varianceOrders.length > 0) && (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
           {overdueOrders.length > 0 && (
             <div className="flex items-start gap-2.5 px-3.5 py-2.5 rounded-xl border border-amber-200 dark:border-amber-800/80 bg-amber-50/70 dark:bg-amber-950/30 text-xs text-amber-900 dark:text-amber-200">
               <Clock className="w-4 h-4 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
@@ -437,14 +414,19 @@ export function ProcurementTransfersModule({
       <TransfersView
         storeroomStock={snapshot.storeroomStock}
         stockTransfers={snapshot.stockTransfers}
-        onIssueTransfer={async (payload) =>
-          mutate(
+        onIssueTransfer={async (payload) => {
+          const ok = await mutate(
             "/api/hos/procurement/requisitions",
             "POST",
             { action: "issue_transfer", ...payload },
-            "Stock issued from central storeroom to destination sub-store."
-          )
-        }
+            "Stock issued from central storeroom and synced to destination inventory."
+          );
+          if (ok) {
+            broadcastHosSync("pos");
+            broadcastHosSync("linen-inventory");
+          }
+          return ok;
+        }}
       />
     </ProcurementShell>
   );

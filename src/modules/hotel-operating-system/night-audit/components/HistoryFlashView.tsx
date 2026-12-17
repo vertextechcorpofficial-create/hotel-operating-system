@@ -5,6 +5,18 @@ import { Download, FileBarChart2, Mail } from "lucide-react";
 import { formatPhp } from "../lib/night-audit-engine";
 import type { NightAuditConfig, NightAuditRunRecord } from "../types";
 
+function fmtDate(iso: string): string {
+  if (!iso || !/^\d{4}-\d{2}-\d{2}/.test(iso)) return iso || "—";
+  const d = new Date(`${iso.slice(0, 10)}T00:00:00Z`);
+  if (Number.isNaN(d.getTime())) return iso;
+  return d.toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+}
+
 interface HistoryFlashViewProps {
   config: NightAuditConfig;
   runs: NightAuditRunRecord[];
@@ -107,8 +119,8 @@ export function HistoryFlashView({
                   }`}
                 >
                   <div className="flex items-center justify-between">
-                    <span className="font-mono font-extrabold text-sm text-foreground">
-                      {r.businessDate}
+                    <span className="font-extrabold text-sm text-foreground whitespace-nowrap">
+                      {fmtDate(r.businessDate)}
                     </span>
                     <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 dark:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300 uppercase">
                       COMPLETED
@@ -137,8 +149,8 @@ export function HistoryFlashView({
                   <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-900 dark:bg-blue-600 text-white uppercase">
                     Manager Flash Report
                   </span>
-                  <h2 className="text-xl font-extrabold text-foreground mt-1.5 font-mono">
-                    Business Date: {activeRun.businessDate}
+                  <h2 className="text-xl font-extrabold text-foreground mt-1.5 whitespace-nowrap">
+                    Business Date: {fmtDate(activeRun.businessDate)}
                   </h2>
                   <p className="text-xs text-muted-foreground mt-0.5">
                     Audited by {activeRun.auditor} • {activeRun.completedAt}

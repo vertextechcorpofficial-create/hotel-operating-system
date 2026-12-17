@@ -132,9 +132,13 @@ export function LogFoundItemModal({
     if (
       !loc ||
       (locType === "Public Area" &&
-        (!/[A-Za-z]{2,}/.test(loc) || hasSpamRepeat(loc)))
+        (!/^[A-Za-z0-9][A-Za-z0-9\s.,'&()/#-]{1,79}$/.test(loc) ||
+          !/[A-Za-z]{2,}/.test(loc) ||
+          hasSpamRepeat(loc)))
     ) {
-      setFormErr("Please enter a valid room or public area location (e.g. Main Lobby).");
+      setFormErr(
+        "Area / Location must start with a letter or number and contain valid location text (e.g. Main Lobby)."
+      );
       return;
     }
     if (

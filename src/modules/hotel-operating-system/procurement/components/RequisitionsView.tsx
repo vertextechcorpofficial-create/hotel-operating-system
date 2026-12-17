@@ -14,6 +14,18 @@ import {
 } from "lucide-react";
 import type { LowParAlert, PurchaseRequisition } from "../types";
 
+function fmtDate(iso: string): string {
+  if (!iso || !/^\d{4}-\d{2}-\d{2}/.test(iso)) return iso || "—";
+  const d = new Date(`${iso.slice(0, 10)}T00:00:00Z`);
+  if (Number.isNaN(d.getTime())) return iso;
+  return d.toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+}
+
 interface RequisitionsViewProps {
   lowParAlerts: LowParAlert[];
   requisitions: PurchaseRequisition[];
@@ -52,6 +64,7 @@ export function RequisitionsView({
 }: RequisitionsViewProps) {
   const [deptFilter, setDeptFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
+  const [alertsModalOpen, setAlertsModalOpen] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
@@ -125,6 +138,18 @@ export function RequisitionsView({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setAlertsModalOpen(true)}
+            className={`inline-flex items-center gap-1.5 px-3.5 py-2 border text-xs font-semibold rounded-xl transition cursor-pointer ${
+              stats.uncoveredCount > 0
+                ? "bg-rose-50 dark:bg-rose-950/40 border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 hover:bg-rose-100 dark:hover:bg-rose-950/60"
+                : "bg-card hover:bg-muted border-border text-foreground"
+            }`}
+          >
+            <AlertTriangle className="w-3.5 h-3.5" />
+            <span>Stockout &amp; Low-Par Alerts ({stats.uncoveredCount})</span>
+          </button>
           <Link
             href="/hos/procurement-orders"
             className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-card hover:bg-muted border border-border text-foreground text-xs font-semibold rounded-xl transition"
@@ -145,147 +170,217 @@ export function RequisitionsView({
 
       {/* KPIs */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="rounded-2xl border border-rose-200/80 dark:border-rose-900/60 bg-gradient-to-br from-white via-rose-50/40 to-rose-100/50 dark:from-card dark:via-rose-950/20 dark:to-rose-950/40 p-5 shadow-xs">
+        <button
+          type="button"
+          onClick={() => setAlertsModalOpen(true)}
+          className="text-left rounded-xl border border-border bg-card hover:border-rose-300 dark:hover:border-rose-800 p-4 shadow-2xs transition cursor-pointer"
+        >
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-rose-700 dark:text-rose-400">
+            <span className="text-xs font-semibold text-muted-foreground">
               Uncovered Low-Par Alerts
             </span>
-            <div className="w-8 h-8 rounded-xl bg-rose-600 text-white flex items-center justify-center">
+            <div className="w-8 h-8 rounded-lg bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400 flex items-center justify-center">
               <AlertTriangle className="w-4 h-4" />
             </div>
           </div>
-          <div className="text-3xl font-extrabold text-rose-600 dark:text-rose-400 mt-2">
+          <div className="text-2xl font-extrabold text-foreground tabular-nums mt-2">
             {stats.uncoveredCount}
           </div>
-          <div className="text-[11px] font-medium text-rose-700/80 dark:text-rose-300/80 mt-1">
-            Zero stockout SLA target
+          <div className="text-[11px] text-muted-foreground mt-1">
+            Click to view triggers &amp; create PR
           </div>
-        </div>
+        </button>
 
-        <div className="rounded-2xl border border-amber-200/80 dark:border-amber-900/60 bg-gradient-to-br from-white via-amber-50/40 to-amber-100/50 dark:from-card dark:via-amber-950/20 dark:to-amber-950/40 p-5 shadow-xs">
+        <button
+          type="button"
+          onClick={() =>
+            setStatusFilter((prev) =>
+              prev === "submitted" ? "all" : "submitted"
+            )
+          }
+          className={`text-left rounded-xl border bg-card p-4 shadow-2xs transition cursor-pointer ${
+            statusFilter === "submitted"
+              ? "border-amber-500 ring-1 ring-amber-500/30"
+              : "border-border hover:border-amber-300"
+          }`}
+        >
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-amber-700 dark:text-amber-400">
+            <span className="text-xs font-semibold text-muted-foreground">
               Pending Dept Approval
             </span>
-            <div className="w-8 h-8 rounded-xl bg-amber-500 text-white flex items-center justify-center">
+            <div className="w-8 h-8 rounded-lg bg-amber-50 dark:bg-amber-950/50 text-amber-600 dark:text-amber-400 flex items-center justify-center">
               <Clock className="w-4 h-4" />
             </div>
           </div>
-          <div className="text-3xl font-extrabold text-amber-900 dark:text-amber-100 mt-2">
+          <div className="text-2xl font-extrabold text-foreground tabular-nums mt-2">
             {stats.submittedCount}
           </div>
-          <div className="text-[11px] font-medium text-amber-700/80 dark:text-amber-300/80 mt-1">
+          <div className="text-[11px] text-muted-foreground mt-1">
             PR-to-PO Cycle SLA: &lt;24 hrs
           </div>
-        </div>
+        </button>
 
-        <div className="rounded-2xl border border-blue-200/80 dark:border-blue-900/60 bg-gradient-to-br from-white via-blue-50/40 to-blue-100/50 dark:from-card dark:via-blue-950/20 dark:to-blue-950/40 p-5 shadow-xs">
+        <button
+          type="button"
+          onClick={() =>
+            setStatusFilter((prev) =>
+              prev === "approved" ? "all" : "approved"
+            )
+          }
+          className={`text-left rounded-xl border bg-card p-4 shadow-2xs transition cursor-pointer ${
+            statusFilter === "approved"
+              ? "border-blue-500 ring-1 ring-blue-500/30"
+              : "border-border hover:border-blue-300"
+          }`}
+        >
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-blue-700 dark:text-blue-400">
+            <span className="text-xs font-semibold text-muted-foreground">
               Approved (Ready for PO)
             </span>
-            <div className="w-8 h-8 rounded-xl bg-blue-600 text-white flex items-center justify-center">
+            <div className="w-8 h-8 rounded-lg bg-blue-50 dark:bg-blue-950/50 text-blue-600 dark:text-blue-400 flex items-center justify-center">
               <CheckSquare className="w-4 h-4" />
             </div>
           </div>
-          <div className="text-3xl font-extrabold text-blue-950 dark:text-blue-100 mt-2">
+          <div className="text-2xl font-extrabold text-foreground tabular-nums mt-2">
             {stats.approvedCount}
           </div>
-          <div className="text-[11px] font-medium text-blue-700/80 dark:text-blue-300/80 mt-1">
+          <div className="text-[11px] text-muted-foreground mt-1">
             Convert directly into POs
           </div>
-        </div>
+        </button>
 
-        <div className="rounded-2xl border border-emerald-200/80 dark:border-emerald-900/60 bg-gradient-to-br from-white via-emerald-50/40 to-emerald-100/50 dark:from-card dark:via-emerald-950/20 dark:to-emerald-950/40 p-5 shadow-xs">
+        <button
+          type="button"
+          onClick={() =>
+            setStatusFilter((prev) =>
+              prev === "converted" ? "all" : "converted"
+            )
+          }
+          className={`text-left rounded-xl border bg-card p-4 shadow-2xs transition cursor-pointer ${
+            statusFilter === "converted"
+              ? "border-emerald-500 ring-1 ring-emerald-500/30"
+              : "border-border hover:border-emerald-300"
+          }`}
+        >
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+            <span className="text-xs font-semibold text-muted-foreground">
               Converted to PO
             </span>
-            <div className="w-8 h-8 rounded-xl bg-emerald-600 text-white flex items-center justify-center">
+            <div className="w-8 h-8 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
               <PackageCheck className="w-4 h-4" />
             </div>
           </div>
-          <div className="text-3xl font-extrabold text-emerald-700 dark:text-emerald-400 mt-2">
+          <div className="text-2xl font-extrabold text-foreground tabular-nums mt-2">
             {stats.convertedCount}
           </div>
-          <div className="text-[11px] font-medium text-emerald-700/80 dark:text-emerald-300/80 mt-1">
+          <div className="text-[11px] text-muted-foreground mt-1">
             Active supplier coverage
           </div>
-        </div>
+        </button>
       </div>
 
-      {/* Live Low-Par Triggers */}
-      <div className="bg-card rounded-2xl border border-border p-5 shadow-xs space-y-3">
-        <div>
-          <h2 className="text-sm font-bold text-foreground">
-            Live Low-Par Inventory Triggers
-          </h2>
-          <p className="text-[11px] text-muted-foreground">
-            Synced from Linen &amp; Inventory and POS Services — spawn a pre-filled PR in 1 click.
-          </p>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
-          {lowParAlerts.map((a) => {
-            const isUncovered = a.status === "uncovered";
-            const isReplenished = a.status === "replenished";
-            return (
-              <div
-                key={a.id}
-                className={`p-4 rounded-xl border flex flex-col justify-between gap-3 ${
-                  isUncovered
-                    ? "border-rose-200 dark:border-rose-800/70 bg-rose-50/40 dark:bg-rose-950/20"
-                    : isReplenished
-                    ? "border-emerald-200 dark:border-emerald-800/70 bg-emerald-50/40 dark:bg-emerald-950/20"
-                    : "border-border bg-muted/40"
-                }`}
+      {/* Low-Par & Stockout Triggers Modal */}
+      {alertsModalOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Stockout & Low-Par Inventory Triggers"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 backdrop-blur-xs p-4"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setAlertsModalOpen(false);
+          }}
+        >
+          <div className="bg-card rounded-2xl border border-border shadow-xl max-w-3xl w-full p-5 space-y-4 max-h-[85vh] overflow-y-auto">
+            <div className="flex items-start justify-between gap-3 border-b border-border pb-3">
+              <div>
+                <h2 className="text-sm font-bold text-foreground">
+                  Stockout Risk &amp; Live Low-Par Inventory Triggers
+                </h2>
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  Synced from Linen &amp; Inventory and POS Services — spawn a
+                  pre-filled PR in 1 click.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setAlertsModalOpen(false)}
+                className="p-1.5 rounded-lg hover:bg-muted text-muted-foreground cursor-pointer"
               >
-                <div>
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-mono text-[10px] font-bold px-1.5 py-0.5 rounded bg-background border border-border">
-                      {a.sourceModule}
-                    </span>
-                    <span
-                      className={`text-[10px] font-bold uppercase ${
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {lowParAlerts.length === 0 ? (
+              <div className="p-8 text-center text-xs text-muted-foreground">
+                No low-par inventory alerts at this time.
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+                {lowParAlerts.map((a) => {
+                  const isUncovered = a.status === "uncovered";
+                  const isReplenished = a.status === "replenished";
+                  return (
+                    <div
+                      key={a.id}
+                      className={`p-4 rounded-xl border flex flex-col justify-between gap-3 ${
                         isUncovered
-                          ? "text-rose-600 dark:text-rose-400"
+                          ? "border-rose-200 dark:border-rose-800/70 bg-rose-50/40 dark:bg-rose-950/20"
                           : isReplenished
-                          ? "text-emerald-700 dark:text-emerald-400"
-                          : "text-blue-600 dark:text-blue-400"
+                          ? "border-emerald-200 dark:border-emerald-800/70 bg-emerald-50/40 dark:bg-emerald-950/20"
+                          : "border-border bg-muted/40"
                       }`}
                     >
-                      {a.status}
-                    </span>
-                  </div>
-                  <div className="font-bold text-foreground mt-1.5">
-                    {a.itemName}
-                  </div>
-                  <div className="text-[11px] text-muted-foreground mt-0.5">
-                    Stock: <strong>{a.currentUnits}</strong> / Par:{" "}
-                    <strong>{a.parLevel}</strong> units
-                  </div>
-                </div>
+                      <div>
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-mono text-[10px] font-bold px-1.5 py-0.5 rounded bg-background border border-border">
+                            {a.sourceModule}
+                          </span>
+                          <span
+                            className={`text-[10px] font-bold uppercase ${
+                              isUncovered
+                                ? "text-rose-600 dark:text-rose-400"
+                                : isReplenished
+                                ? "text-emerald-700 dark:text-emerald-400"
+                                : "text-blue-600 dark:text-blue-400"
+                            }`}
+                          >
+                            {a.status}
+                          </span>
+                        </div>
+                        <div className="font-bold text-foreground mt-1.5">
+                          {a.itemName}
+                        </div>
+                        <div className="text-[11px] text-muted-foreground mt-0.5">
+                          Stock: <strong>{a.currentUnits}</strong> / Par:{" "}
+                          <strong>{a.parLevel}</strong> units
+                        </div>
+                      </div>
 
-                {isUncovered ? (
-                  <button
-                    type="button"
-                    onClick={() => onOneClickPr(a.id)}
-                    className="w-full py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-semibold cursor-pointer"
-                  >
-                    1-Click Create PR ({a.suggestedCases} Cases)
-                  </button>
-                ) : (
-                  <span className="text-[11px] font-semibold text-muted-foreground">
-                    {isReplenished
-                      ? "Replenished via GRN"
-                      : "Covered by active PR/PO"}
-                  </span>
-                )}
+                      {isUncovered ? (
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            await onOneClickPr(a.id);
+                          }}
+                          className="w-full py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-semibold cursor-pointer"
+                        >
+                          1-Click Create PR ({a.suggestedCases} Cases)
+                        </button>
+                      ) : (
+                        <span className="text-[11px] font-semibold text-muted-foreground">
+                          {isReplenished
+                            ? "Replenished via GRN"
+                            : "Covered by active PR/PO"}
+                        </span>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
-            );
-          })}
+            )}
+          </div>
         </div>
-      </div>
+      )}
 
       {/* PR Table */}
       <div className="bg-card rounded-2xl border border-border shadow-xs overflow-hidden">
@@ -365,8 +460,8 @@ export function RequisitionsView({
                       <div className="font-mono font-bold">
                         {r.qtyCases} Case(s)
                       </div>
-                      <div className="text-[11px] text-muted-foreground">
-                        Need by {r.neededByDate}
+                      <div className="text-[11px] text-muted-foreground whitespace-nowrap">
+                        Need by {fmtDate(r.neededByDate)}
                       </div>
                     </td>
                     <td className="px-4 py-3.5">

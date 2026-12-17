@@ -234,7 +234,10 @@ export function getSlotOccupancy(
   if (!entity) return { state: "inactive", label: "Inactive" };
   if (!entity.active) return { state: "inactive", label: "Deactivated Resource" };
   if (hour < entity.shiftStart || hour >= entity.shiftEnd) {
-    return { state: "offshift", label: "Off Shift" };
+    return {
+      state: "offshift",
+      label: entity.category === "Therapist" ? "Off Shift" : "Closed",
+    };
   }
 
   for (const b of bookings) {

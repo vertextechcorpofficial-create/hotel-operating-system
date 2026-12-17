@@ -17,6 +17,18 @@ import type {
   NightAuditPreview,
 } from "../types";
 
+function fmtDate(iso: string): string {
+  if (!iso || !/^\d{4}-\d{2}-\d{2}/.test(iso)) return iso || "—";
+  const d = new Date(`${iso.slice(0, 10)}T00:00:00Z`);
+  if (Number.isNaN(d.getTime())) return iso;
+  return d.toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+}
+
 interface PostingPreviewViewProps {
   config: NightAuditConfig;
   preview: NightAuditPreview;
@@ -262,8 +274,8 @@ export function PostingPreviewView({
                       <Unlock className="w-3.5 h-3.5 text-blue-600" />
                     )}
                     <span>{l.reference}</span>
-                    <span className="text-[10px] font-mono text-muted-foreground">
-                      {l.businessDate}
+                    <span className="text-[10px] text-muted-foreground whitespace-nowrap">
+                      {fmtDate(l.businessDate)}
                     </span>
                   </div>
                   <div className="text-[11px] text-muted-foreground mt-0.5">
