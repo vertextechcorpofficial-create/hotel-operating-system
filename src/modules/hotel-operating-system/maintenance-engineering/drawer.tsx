@@ -15,12 +15,19 @@ function shrink(file: File) {
     const img = new Image();
     const url = URL.createObjectURL(file);
     img.onload = () => {
-      const scale = Math.min(1, 1000 / Math.max(img.width, img.height));
+      // A plain database Text column holds 65,535 bytes, so keep shrinking until the photo fits.
       const canvas = document.createElement("canvas");
-      canvas.width = img.width * scale; canvas.height = img.height * scale;
-      canvas.getContext("2d")!.drawImage(img, 0, 0, canvas.width, canvas.height);
+      let size = 800;
+      let data = "";
+      do {
+        const scale = Math.min(1, size / Math.max(img.width, img.height));
+        canvas.width = img.width * scale; canvas.height = img.height * scale;
+        canvas.getContext("2d")!.drawImage(img, 0, 0, canvas.width, canvas.height);
+        data = canvas.toDataURL("image/jpeg", 0.6);
+        size *= 0.8;
+      } while (data.length > 60_000);
       URL.revokeObjectURL(url);
-      resolve(canvas.toDataURL("image/jpeg", 0.7));
+      resolve(data);
     };
     img.onerror = () => reject(new Error("Not an image"));
     img.src = url;
