@@ -2,16 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import {
-  AlertCircle,
-  CheckCircle2,
-  KeyRound,
-  Loader2,
-  RefreshCw,
-  ShieldAlert,
-  WifiOff,
-  Zap,
-} from "lucide-react";
+import { AlertCircle, KeyRound, Loader2, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { RoomDetailDrawer } from "../room-management/components/room-detail-drawer";
@@ -26,8 +17,6 @@ function getBadgeStyle(status: string): string {
     case "Online":
     case "POWER_ON":
       return "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800";
-    case "expired":
-      return "bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-800";
     case "revoked":
     case "lost":
     case "Offline":
@@ -112,7 +101,7 @@ export default function RfidPowerModule() {
     return (
       <div className="flex min-h-[360px] items-center justify-center">
         <div className="flex items-center gap-2 text-xs text-muted-foreground">
-          <Loader2 className="h-4 w-4 animate-spin text-[#1a73e8] dark:text-blue-400" />
+          <Loader2 className="h-4 w-4 animate-spin text-[#244ddc]" />
           <span>Loading RFID &amp; Power Control...</span>
         </div>
       </div>
@@ -121,16 +110,16 @@ export default function RfidPowerModule() {
 
   if (error && !workspace) {
     return (
-      <div className="max-w-xl mx-auto mt-10 p-6 rounded-xl border border-red-200 dark:border-red-900 bg-red-50 dark:bg-red-950/40 text-center space-y-3">
-        <AlertCircle className="w-6 h-6 text-red-600 dark:text-red-400 mx-auto" />
-        <h2 className="text-sm font-bold text-red-900 dark:text-red-200">
-          Unable to load RFID &amp; Power Control
+      <div className="max-w-xl mx-auto mt-10 p-6 rounded-xl border border-rose-200 dark:border-rose-900 bg-rose-50 dark:bg-rose-950/40 text-center space-y-3">
+        <AlertCircle className="w-6 h-6 text-rose-600 mx-auto" />
+        <h2 className="text-sm font-bold text-foreground">
+          Failed to Load RFID &amp; Power Control
         </h2>
-        <p className="text-xs text-red-700 dark:text-red-300">{error}</p>
+        <p className="text-xs text-muted-foreground">{error}</p>
         <button
           type="button"
           onClick={() => void fetchWorkspace()}
-          className="px-4 py-2 rounded-lg bg-red-600 text-white text-xs font-semibold hover:bg-red-700 cursor-pointer"
+          className="px-4 py-2 rounded-lg bg-[#244ddc] text-white text-xs font-semibold cursor-pointer"
         >
           Retry
         </button>
@@ -171,35 +160,17 @@ export default function RfidPowerModule() {
   const selectedRoom =
     workspace.rooms.find((r) => r.id === selectedRoomId) || null;
 
-  const tabs: { key: RfidTab; label: string; count: number }[] = [
-    { key: "Cards", label: "Issued Cards", count: workspace.cards.length },
-    { key: "Controllers", label: "Room Controllers", count: workspace.rooms.length },
-    { key: "Audit log", label: "Audit Log", count: workspace.logs.length },
-  ];
-
-  const tableWrap = "border border-border rounded-xl overflow-hidden";
-  const theadRow =
-    "bg-muted/60 border-b border-border text-xs font-semibold text-foreground whitespace-nowrap";
-  const rowBtn =
-    "px-3 py-1.5 rounded-lg border border-border bg-card hover:bg-muted text-xs font-semibold text-foreground transition cursor-pointer";
-  const kpiBase =
-    "text-left bg-card text-card-foreground border border-border rounded-xl p-4 shadow-2xs flex items-start justify-between transition cursor-pointer";
-
   return (
-    <div className="max-w-[1440px] w-full mx-auto px-2 sm:px-4 py-2 space-y-6">
-      {/* Page Title & Metadata Header (aligned with the other HOS modules) */}
-      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+    <div className="max-w-[1440px] w-full mx-auto p-2 sm:p-4 lg:p-6 space-y-6">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <div className="flex flex-wrap items-center gap-2.5">
-            <span className="w-8 h-8 rounded-lg bg-blue-50 dark:bg-blue-950/50 border border-blue-100 dark:border-blue-900 text-[#1a68ff] dark:text-blue-400 flex items-center justify-center">
+          <div className="flex items-center gap-2.5">
+            <span className="w-8 h-8 rounded-lg bg-blue-50 border border-blue-100 text-[#244ddc] dark:bg-blue-950/50 dark:border-blue-800 flex items-center justify-center shrink-0">
               <KeyRound className="w-4 h-4" />
             </span>
-            <h1 className="text-2xl font-extrabold tracking-tight text-foreground">
+            <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-foreground">
               RFID &amp; Power Control
             </h1>
-            <span className="px-2 py-0.5 text-[11px] font-semibold rounded-full bg-blue-50 dark:bg-blue-950/50 text-[#1a68ff] dark:text-blue-300 border border-blue-200 dark:border-blue-800">
-              {workspace.rooms.length} Rooms • {workspace.cards.length} Cards
-            </span>
           </div>
           <p className="text-xs sm:text-sm text-muted-foreground mt-1">
             Manage guest RFID credentials, in-room power slots, controller
@@ -207,405 +178,289 @@ export default function RfidPowerModule() {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5 self-start lg:self-center shrink-0 whitespace-nowrap">
+        <div className="flex items-center gap-2">
           <button
             type="button"
             onClick={() => void fetchWorkspace()}
-            className="inline-flex items-center gap-1.5 bg-card hover:bg-muted text-foreground border border-border text-xs font-semibold px-3.5 py-2.5 rounded-xl shadow-2xs transition cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-border bg-card hover:bg-muted text-xs font-semibold text-foreground cursor-pointer"
           >
-            <RefreshCw
-              className={`w-3.5 h-3.5 text-muted-foreground ${
-                loading ? "animate-spin" : ""
-              }`}
-            />
-            Refresh
+            <RefreshCw className="w-3.5 h-3.5" />
+            Sync
           </button>
           <Link
             href="/hos/room-management"
-            className="inline-flex items-center gap-1.5 bg-slate-950 hover:bg-slate-800 dark:bg-[#1a68ff] dark:hover:bg-[#1557d6] text-white text-xs font-semibold px-4 py-2.5 rounded-xl shadow-2xs transition"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-border bg-card hover:bg-muted text-xs font-semibold text-foreground"
           >
             Room Management
           </Link>
         </div>
       </div>
 
-      {/* Controller health banner */}
-      {offlineCount > 0 ? (
-        <div className="bg-[#fffbeb] dark:bg-amber-950/30 border border-[#fde68a] dark:border-amber-800/60 rounded-xl px-4 py-3 flex flex-wrap items-center gap-3 text-xs">
-          <span className="px-2.5 py-0.5 rounded-full whitespace-nowrap shrink-0 bg-amber-100 dark:bg-amber-900/60 text-amber-800 dark:text-amber-200 font-semibold border border-amber-300 dark:border-amber-700">
-            Attention
+      {/* 4 KPI Cards */}
+      <section className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+        <button type="button" onClick={() => setSummary("Active Cards")} className="text-left cursor-pointer hover:border-[#244ddc] bg-card text-card-foreground rounded-xl border border-border p-4 shadow-xs">
+          <span className="text-xs font-medium text-muted-foreground">
+            Active Cards
           </span>
-          <span className="text-foreground/90">
-            <strong>{offlineCount}</strong> of {workspace.rooms.length} room
-            controllers are offline. Cards and power switching in those rooms
-            will not respond until they reconnect.
-          </span>
-        </div>
-      ) : (
-        <div className="bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/60 rounded-xl px-4 py-3 flex flex-wrap items-center gap-3 text-xs">
-          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full whitespace-nowrap shrink-0 bg-emerald-100 dark:bg-emerald-900/60 text-emerald-800 dark:text-emerald-200 font-semibold border border-emerald-300 dark:border-emerald-700">
-            <CheckCircle2 className="w-3 h-3" />
-            All Online
-          </span>
-          <span className="text-foreground/90">
-            All {workspace.rooms.length} room controllers are connected.
-          </span>
-        </div>
-      )}
-
-      {/* KPI Cards */}
-      <section
-        aria-label="KPI Summary"
-        className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4"
-      >
-        <button
-          type="button"
-          onClick={() => setSummary("Active Cards")}
-          className={`${kpiBase} hover:border-[#1a68ff]`}
-        >
-          <div>
-            <span className="text-xs font-semibold text-[#1a68ff] dark:text-blue-400">
-              Active Cards
-            </span>
-            <div className="text-2xl font-bold text-foreground mt-1 tabular-nums">
-              {activeCardsCount}
-            </div>
-            <span className="text-[11px] text-muted-foreground mt-0.5 block">
-              Valid and not yet expired
-            </span>
-          </div>
-          <div className="w-9 h-9 rounded-lg bg-blue-50 dark:bg-blue-950/50 text-[#1a68ff] dark:text-blue-400 flex items-center justify-center shrink-0">
-            <KeyRound className="w-4 h-4" />
-          </div>
+          <strong className="block text-2xl font-extrabold text-foreground mt-1 tabular-nums">
+            {activeCardsCount}
+          </strong>
         </button>
-
-        <button
-          type="button"
-          onClick={() => setSummary("Powered Rooms")}
-          className={`${kpiBase} hover:border-emerald-500`}
-        >
-          <div>
-            <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">
-              Powered Rooms
-            </span>
-            <div className="text-2xl font-bold text-foreground mt-1 tabular-nums">
-              {poweredRoomsCount}
-            </div>
-            <span className="text-[11px] text-muted-foreground mt-0.5 block">
-              Switched power currently on
-            </span>
-          </div>
-          <div className="w-9 h-9 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
-            <Zap className="w-4 h-4" />
-          </div>
+        <button type="button" onClick={() => setSummary("Powered Rooms")} className="text-left cursor-pointer hover:border-[#244ddc] bg-card text-card-foreground rounded-xl border border-border p-4 shadow-xs">
+          <span className="text-xs font-medium text-muted-foreground">
+            Powered Rooms
+          </span>
+          <strong className="block text-2xl font-extrabold text-emerald-600 dark:text-emerald-400 mt-1 tabular-nums">
+            {poweredRoomsCount}
+          </strong>
         </button>
-
-        <button
-          type="button"
-          onClick={() => setSummary("Offline Controllers")}
-          className={`${kpiBase} hover:border-amber-500`}
-        >
-          <div>
-            <span className="text-xs font-semibold text-amber-700 dark:text-amber-400">
-              Offline Controllers
-            </span>
-            <div className="text-2xl font-bold text-foreground mt-1 tabular-nums">
-              {offlineCount}
-            </div>
-            <span className="text-[11px] text-muted-foreground mt-0.5 block">
-              Not reachable right now
-            </span>
-          </div>
-          <div className="w-9 h-9 rounded-lg bg-amber-50 dark:bg-amber-950/50 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
-            <WifiOff className="w-4 h-4" />
-          </div>
+        <button type="button" onClick={() => setSummary("Offline Controllers")} className="text-left cursor-pointer hover:border-[#244ddc] bg-card text-card-foreground rounded-xl border border-border p-4 shadow-xs">
+          <span className="text-xs font-medium text-muted-foreground">
+            Offline Controllers
+          </span>
+          <strong className="block text-2xl font-extrabold text-rose-600 dark:text-rose-400 mt-1 tabular-nums">
+            {offlineCount}
+          </strong>
         </button>
-
-        <button
-          type="button"
-          onClick={() => setSummary("Access Denials")}
-          className={`${kpiBase} hover:border-rose-500`}
-        >
-          <div>
-            <span className="text-xs font-semibold text-rose-700 dark:text-rose-400">
-              Access Denials
-            </span>
-            <div className="text-2xl font-bold text-foreground mt-1 tabular-nums">
-              {denialCount}
-            </div>
-            <span className="text-[11px] text-muted-foreground mt-0.5 block">
-              Rejected card taps in the log
-            </span>
-          </div>
-          <div className="w-9 h-9 rounded-lg bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0">
-            <ShieldAlert className="w-4 h-4" />
-          </div>
+        <button type="button" onClick={() => setSummary("Access Denials")} className="text-left cursor-pointer hover:border-[#244ddc] bg-card text-card-foreground rounded-xl border border-border p-4 shadow-xs">
+          <span className="text-xs font-medium text-muted-foreground">
+            Access Denials
+          </span>
+          <strong className="block text-2xl font-extrabold text-foreground mt-1 tabular-nums">
+            {denialCount}
+          </strong>
         </button>
       </section>
 
-      {/* Tabs + content card */}
-      <div className="bg-card text-card-foreground rounded-xl border border-border shadow-2xs overflow-hidden">
-        <div className="px-5 pt-3 border-b border-border flex items-center justify-between flex-wrap gap-4">
-          <nav className="flex space-x-6 overflow-x-auto" aria-label="Tabs">
-            {tabs.map((t) => (
-              <button
-                key={t.key}
-                type="button"
-                onClick={() => setTab(t.key)}
-                className={`border-b-2 pb-3 text-xs flex items-center gap-2 transition whitespace-nowrap cursor-pointer ${
-                  tab === t.key
-                    ? "border-[#1a73e8] dark:border-blue-400 font-semibold text-[#1a73e8] dark:text-blue-400"
-                    : "border-transparent font-medium text-muted-foreground hover:text-foreground"
-                }`}
-              >
-                <span>{t.label}</span>
-                <span
-                  className={`text-[11px] px-2 py-0.5 rounded-full font-semibold ${
-                    tab === t.key
-                      ? "bg-blue-50 dark:bg-blue-950/60 text-[#1a73e8] dark:text-blue-300"
-                      : "bg-muted text-muted-foreground"
-                  }`}
-                >
-                  {t.count}
-                </span>
-              </button>
-            ))}
-          </nav>
-
-          <div className="pb-3">
-            <select
-              value=""
-              onChange={(e) => {
-                if (e.target.value) setSelectedRoomId(Number(e.target.value));
-              }}
-              className="rounded-lg border border-border bg-background px-3 py-2 text-xs text-foreground focus:outline-none focus:border-[#1a73e8] dark:[color-scheme:dark] dark:[&>option]:bg-card dark:[&>option]:text-foreground"
+      {/* Segmented Tabs + Quick Room Picker */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="inline-flex items-center bg-muted p-1 rounded-xl border border-border">
+          {(["Cards", "Controllers", "Audit log"] as RfidTab[]).map((t) => (
+            <button
+              key={t}
+              type="button"
+              onClick={() => setTab(t)}
+              className={`px-3.5 py-1.5 rounded-lg text-xs transition shrink-0 whitespace-nowrap cursor-pointer ${
+                tab === t
+                  ? "font-semibold bg-[#244ddc] text-white shadow-xs"
+                  : "font-medium text-muted-foreground hover:text-foreground"
+              }`}
             >
-              <option value="">Manage cards by room...</option>
-              {workspace.rooms.map((rm) => (
-                <option key={rm.id} value={rm.id}>
-                  Room {rm.roomNumber} ({rm.roomType})
-                </option>
-              ))}
-            </select>
-          </div>
+              {t}
+            </button>
+          ))}
         </div>
 
-        <section className="p-5">
-          {tab === "Cards" ? (
-            <div className={tableWrap}>
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-[640px] text-left border-collapse">
-                  <thead>
-                    <tr className={theadRow}>
-                      <th className="py-3 px-4">Card</th>
-                      <th className="py-3 px-4">Room</th>
-                      <th className="py-3 px-4">Reservation</th>
-                      <th className="py-3 px-4">Expires (Manila)</th>
-                      <th className="py-3 px-4">Status</th>
-                      <th className="py-3 px-4 text-right">Action</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-border text-xs">
-                    {workspace.cards.length === 0 ? (
-                      <tr>
-                        <td
-                          colSpan={6}
-                          className="py-12 text-center text-muted-foreground"
-                        >
-                          No cards have been issued.
-                        </td>
-                      </tr>
-                    ) : (
-                      workspace.cards.map((c) => {
-                        const effStatus =
-                          c.status === "active" && c.validUntil <= now
-                            ? "expired"
-                            : c.status;
-                        return (
-                          <tr key={c.id} className="hover:bg-muted/40 transition">
-                            <td className="py-3 px-4 font-mono font-bold text-foreground">
-                              {c.id}
-                            </td>
-                            <td className="py-3 px-4 font-semibold text-foreground">
-                              Room {c.roomNumber}
-                            </td>
-                            <td className="py-3 px-4 font-mono text-[11px] text-muted-foreground">
-                              {c.reservationId}
-                            </td>
-                            <td className="py-3 px-4 text-muted-foreground whitespace-nowrap">
-                              {formatManilaDateTime(c.validUntil)}
-                            </td>
-                            <td className="py-3 px-4 whitespace-nowrap">
-                              <span
-                                className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold border capitalize ${getBadgeStyle(
-                                  effStatus
-                                )}`}
-                              >
-                                {effStatus}
-                              </span>
-                            </td>
-                            <td className="py-3 px-4 text-right">
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  const target = workspace.rooms.find(
-                                    (r) =>
-                                      r.id === c.roomId ||
-                                      r.roomNumber === c.roomNumber
-                                  );
-                                  if (target) {
-                                    setSelectedRoomId(target.id);
-                                  } else {
-                                    toast.error(
-                                      `Room ${c.roomNumber} was not found in the room list.`
-                                    );
-                                  }
-                                }}
-                                className={rowBtn}
-                              >
-                                Manage
-                              </button>
-                            </td>
-                          </tr>
-                        );
-                      })
-                    )}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          ) : null}
-
-          {tab === "Controllers" ? (
-            <div className={tableWrap}>
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-[600px] text-left border-collapse">
-                  <thead>
-                    <tr className={theadRow}>
-                      <th className="py-3 px-4">Room</th>
-                      <th className="py-3 px-4">Connection</th>
-                      <th className="py-3 px-4">Switched Power</th>
-                      <th className="py-3 px-4">Key Generation</th>
-                      <th className="py-3 px-4 text-right">Controls</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-border text-xs">
-                    {workspace.rooms.map((rm) => (
-                      <tr key={rm.id} className="hover:bg-muted/40 transition">
-                        <td className="py-3 px-4 align-top">
-                          <div className="font-bold text-foreground">
-                            Room {rm.roomNumber}
-                          </div>
-                          <div className="text-[11px] text-muted-foreground mt-0.5">
-                            {rm.roomType}
-                          </div>
-                        </td>
-                        <td className="py-3 px-4 whitespace-nowrap">
-                          <span
-                            className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${getBadgeStyle(
-                              rm.online ? "Online" : "Offline"
-                            )}`}
-                          >
-                            {rm.online ? "Online" : "Offline"}
-                          </span>
-                        </td>
-                        <td className="py-3 px-4 whitespace-nowrap">
-                          <span
-                            className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${getBadgeStyle(
-                              rm.powerStatus
-                            )}`}
-                          >
-                            {rm.powerStatus === "POWER_OFF"
-                              ? "Power Off"
-                              : rm.powerStatus === "POWER_ON"
-                              ? "Power On"
-                              : rm.powerStatus}
-                          </span>
-                        </td>
-                        <td className="py-3 px-4 font-mono text-[11px] text-muted-foreground">
-                          Gen {rm.keyGeneration}
-                        </td>
-                        <td className="py-3 px-4 text-right">
-                          <button
-                            type="button"
-                            onClick={() => setSelectedRoomId(rm.id)}
-                            className={rowBtn}
-                          >
-                            Open Controls
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          ) : null}
-
-          {tab === "Audit log" ? (
-            <div className={tableWrap}>
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-[640px] text-left border-collapse">
-                  <thead>
-                    <tr className={theadRow}>
-                      <th className="py-3 px-4">Time (Manila)</th>
-                      <th className="py-3 px-4">Room</th>
-                      <th className="py-3 px-4">Event</th>
-                      <th className="py-3 px-4">Details</th>
-                      <th className="py-3 px-4">Actor</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-border text-xs">
-                    {workspace.logs.length === 0 ? (
-                      <tr>
-                        <td
-                          colSpan={5}
-                          className="py-12 text-center text-muted-foreground"
-                        >
-                          No events yet. Card and power changes appear here.
-                        </td>
-                      </tr>
-                    ) : (
-                      workspace.logs.map((l) => (
-                        <tr key={l.id} className="hover:bg-muted/40 transition">
-                          <td className="py-3 px-4 font-mono text-[11px] text-muted-foreground whitespace-nowrap">
-                            {formatManilaDateTime(l.time)}
-                          </td>
-                          <td className="py-3 px-4 font-semibold text-foreground whitespace-nowrap">
-                            Room {l.roomNumber}
-                          </td>
-                          <td className="py-3 px-4 whitespace-nowrap">
-                            <span
-                              className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${
-                                l.event === "access_denied"
-                                  ? "bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/50 dark:text-rose-300 dark:border-rose-800"
-                                  : "bg-muted text-muted-foreground border-border"
-                              }`}
-                            >
-                              {l.event}
-                            </span>
-                          </td>
-                          <td className="py-3 px-4 text-muted-foreground">
-                            {l.details}
-                          </td>
-                          <td className="py-3 px-4 font-medium text-foreground whitespace-nowrap">
-                            {l.actor}
-                          </td>
-                        </tr>
-                      ))
-                    )}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          ) : null}
-        </section>
+        <select
+          value=""
+          onChange={(e) => {
+            if (e.target.value) setSelectedRoomId(Number(e.target.value));
+          }}
+          className="rounded-lg border border-border bg-card px-3 py-2 text-xs font-medium text-foreground dark:[&>option]:bg-card dark:[&>option]:text-foreground"
+        >
+          <option value="">Manage cards by room...</option>
+          {workspace.rooms.map((rm) => (
+            <option key={rm.id} value={rm.id}>
+              Room {rm.roomNumber} ({rm.roomType})
+            </option>
+          ))}
+        </select>
       </div>
 
-      <Dialog
-        open={summary !== null}
-        onOpenChange={(open) => !open && setSummary(null)}
-      >
+      {/* Tab Content */}
+      {tab === "Cards" ? (
+        <div className="bg-card text-card-foreground rounded-xl border border-border shadow-xs overflow-x-auto">
+          <table className="w-full text-left border-collapse min-w-[600px]">
+            <thead>
+              <tr className="border-b border-border bg-muted/50 text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
+                <th className="py-3 px-4">Card</th>
+                <th className="py-3 px-4">Room</th>
+                <th className="py-3 px-4">Reservation</th>
+                <th className="py-3 px-4">Expires (Manila)</th>
+                <th className="py-3 px-4">Status</th>
+                <th className="py-3 px-4 text-right">Action</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border text-xs">
+              {workspace.cards.length === 0 ? (
+                <tr>
+                  <td
+                    colSpan={6}
+                    className="py-8 text-center text-muted-foreground"
+                  >
+                    No cards have been issued.
+                  </td>
+                </tr>
+              ) : (
+                workspace.cards.map((c) => {
+                  const effStatus =
+                    c.status === "active" && c.validUntil <= now
+                      ? "expired"
+                      : c.status;
+                  return (
+                    <tr key={c.id} className="hover:bg-muted/40">
+                      <td className="py-3 px-4 font-mono font-bold text-foreground">
+                        {c.id}
+                      </td>
+                      <td className="py-3 px-4 font-semibold text-foreground">
+                        {c.roomNumber}
+                      </td>
+                      <td className="py-3 px-4 font-mono text-muted-foreground">
+                        {c.reservationId}
+                      </td>
+                      <td className="py-3 px-4 text-muted-foreground">
+                        {formatManilaDateTime(c.validUntil)}
+                      </td>
+                      <td className="py-3 px-4">
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-[11px] font-semibold border ${getBadgeStyle(
+                            effStatus
+                          )}`}
+                        >
+                          {effStatus}
+                        </span>
+                      </td>
+                      <td className="py-3 px-4 text-right">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const target = workspace.rooms.find(
+                              (r) =>
+                                r.id === c.roomId ||
+                                r.roomNumber === c.roomNumber
+                            );
+                            if (target) {
+                              setSelectedRoomId(target.id);
+                            } else {
+                              toast.error(
+                                `Room ${c.roomNumber} was not found in the room list.`
+                              );
+                            }
+                          }}
+                          className="px-2.5 py-1 rounded-md border border-border bg-background hover:bg-muted font-semibold text-foreground cursor-pointer"
+                        >
+                          Manage
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+      ) : null}
+
+      {tab === "Controllers" ? (
+        <div className="bg-card text-card-foreground rounded-xl border border-border shadow-xs overflow-x-auto">
+          <table className="w-full text-left border-collapse min-w-[560px]">
+            <thead>
+              <tr className="border-b border-border bg-muted/50 text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
+                <th className="py-3 px-4">Room</th>
+                <th className="py-3 px-4">Connection</th>
+                <th className="py-3 px-4">Switched Power</th>
+                <th className="py-3 px-4">Key Generation</th>
+                <th className="py-3 px-4 text-right">Controls</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border text-xs">
+              {workspace.rooms.map((rm) => (
+                <tr key={rm.id} className="hover:bg-muted/40">
+                  <td className="py-3 px-4 font-bold text-foreground">
+                    Room {rm.roomNumber}
+                  </td>
+                  <td className="py-3 px-4">
+                    <span
+                      className={`px-2 py-0.5 rounded-full text-[11px] font-semibold border ${getBadgeStyle(
+                        rm.online ? "Online" : "Offline"
+                      )}`}
+                    >
+                      {rm.online ? "Online" : "Offline"}
+                    </span>
+                  </td>
+                  <td className="py-3 px-4">
+                    <span
+                      className={`px-2 py-0.5 rounded-full text-[11px] font-semibold border ${getBadgeStyle(
+                        rm.powerStatus
+                      )}`}
+                    >
+                      {rm.powerStatus === "POWER_OFF"
+                        ? "Power Off"
+                        : rm.powerStatus === "POWER_ON"
+                        ? "Power On"
+                        : rm.powerStatus}
+                    </span>
+                  </td>
+                  <td className="py-3 px-4 font-mono text-muted-foreground">
+                    Gen {rm.keyGeneration}
+                  </td>
+                  <td className="py-3 px-4 text-right">
+                    <button
+                      type="button"
+                      onClick={() => setSelectedRoomId(rm.id)}
+                      className="px-2.5 py-1 rounded-md border border-border bg-background hover:bg-muted font-semibold text-foreground cursor-pointer"
+                    >
+                      Open Controls
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : null}
+
+      {tab === "Audit log" ? (
+        <div className="bg-card text-card-foreground rounded-xl border border-border shadow-xs overflow-x-auto">
+          <table className="w-full text-left border-collapse min-w-[600px]">
+            <thead>
+              <tr className="border-b border-border bg-muted/50 text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
+                <th className="py-3 px-4">Time (Manila)</th>
+                <th className="py-3 px-4">Room</th>
+                <th className="py-3 px-4">Event</th>
+                <th className="py-3 px-4">Details</th>
+                <th className="py-3 px-4">Actor</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border text-xs">
+              {workspace.logs.length === 0 ? (
+                <tr>
+                  <td
+                    colSpan={5}
+                    className="py-8 text-center text-muted-foreground"
+                  >
+                    No events yet. Card and power changes appear here.
+                  </td>
+                </tr>
+              ) : (
+                workspace.logs.map((l) => (
+                  <tr key={l.id} className="hover:bg-muted/40">
+                    <td className="py-2.5 px-4 font-mono text-[11px] text-muted-foreground">
+                      {formatManilaDateTime(l.time)}
+                    </td>
+                    <td className="py-2.5 px-4 font-semibold text-foreground">
+                      Room {l.roomNumber}
+                    </td>
+                    <td className="py-2.5 px-4">
+                      <span className="px-2 py-0.5 rounded bg-muted font-mono text-[10px] font-semibold text-foreground">
+                        {l.event}
+                      </span>
+                    </td>
+                    <td className="py-2.5 px-4 text-muted-foreground">
+                      {l.details}
+                    </td>
+                    <td className="py-2.5 px-4 font-medium text-foreground">
+                      {l.actor}
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      ) : null}
+
+      <Dialog open={summary !== null} onOpenChange={(open) => !open && setSummary(null)}>
         <DialogContent className="max-h-[80vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>
@@ -613,19 +468,15 @@ export default function RfidPowerModule() {
             </DialogTitle>
           </DialogHeader>
           {summary && summaries[summary].length === 0 ? (
-            <p className="text-xs text-muted-foreground py-6 text-center">
-              Nothing to show right now.
-            </p>
+            <p className="text-sm text-muted-foreground">Nothing to show right now.</p>
           ) : null}
-          {summary && summaries[summary].length > 0 ? (
-            <div className="border border-border rounded-xl divide-y divide-border">
-              {summaries[summary].map((line, i) => (
-                <p key={i} className="text-xs text-foreground px-3 py-2.5 break-words">
+          {summary
+            ? summaries[summary].map((line, i) => (
+                <p key={i} className="text-sm break-words">
                   {line}
                 </p>
-              ))}
-            </div>
-          ) : null}
+              ))
+            : null}
         </DialogContent>
       </Dialog>
 
