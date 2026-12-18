@@ -344,7 +344,6 @@ function hosStatCard([l,v],i){
   const pct=tot?Math.min(100,Math.round(v/tot*100)):0,ac=['blue','green','orange','rose'][i%4];
   return '<div class="stat sc-'+ac+'" data-go="'+l+'" role="button" tabindex="0"><div class="sc-top"><div><span>'+l+'</span><strong>'+v+'</strong><small>'+sub+'</small></div><i class="sc-ico"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'+SC_ICO[ic]+'</svg></i></div><div class="sc-bar"><b style="width:'+pct+'%"></b></div>'+(pill?'<em class="sc-pill">'+pill+'</em>':'')+'</div>';
 }
-/* Each summary card only shows information. It does not change page. */
 const roomLines=list=>list.map(r=>'Room '+r.id+' · '+r.type+' · '+status(r)+' · '+PW[powerState(r)][0]);
 const GO={
  'Active cards':()=>state.cards.filter(c=>cardStatus(c)==='active').map(c=>c.id+' · '+c.type+' · '+(c.room?'Room '+c.room:'Staff')+' · '+c.name+' · until '+date(c.until)),
@@ -353,7 +352,22 @@ const GO={
  'Open alerts':()=>alerts().map(a=>a.sev+' · '+a.cat+(a.room?' · Room '+a.room:'')+' · '+a.msg),
  'Total rooms':()=>roomLines(state.rooms),'Ready to assign':()=>roomLines(state.rooms.filter(r=>status(r)==='Ready')),
  'Occupied':()=>roomLines(state.rooms.filter(r=>r.stay)),'Out of order':()=>state.rooms.filter(r=>r.hold).map(r=>'Room '+r.id+' · '+r.hold)};
+const GO_VIEW={
+  'Active cards':{page:'registry',filter:'active'},
+  'Rooms with relay on':{page:'controllers',filter:'relay'},
+  'Offline controllers':{page:'controllers',filter:'offline'},
+  'Open alerts':{page:'alerts'}
+};
 function go(label){
+  const destination=GO_VIEW[label];
+  if(destination){
+    $('info').close();
+    if(destination.filter==='active')rstat='active';
+    if(destination.page==='controllers')cfil=destination.filter;
+    if(page()===destination.page)render();
+    else location.hash=destination.page;
+    return;
+  }
   const L=GO[label]();
   info(label+' ('+L.length+')',L.length?L.map(x=>'<p>'+esc(x)+'</p>').join(''):'<p class="muted">Nothing to show right now.</p>');
 }
