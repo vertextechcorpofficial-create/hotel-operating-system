@@ -142,11 +142,11 @@ export default function RoomManagementModule() {
         data?: RoomOpsWorkspace;
         error?: string;
       };
+      if (json.data) setWorkspace(json.data);
       if (!res.ok || !json.success || !json.data) {
         toast.error(json.error || "Failed to update credential.");
         return;
       }
-      setWorkspace(json.data);
     } catch {
       toast.error("Network error updating RFID control.");
     } finally {

@@ -179,6 +179,8 @@ function sweep(r,now=Date.now()){
 function insertCard(r,id){
   const now=Date.now(),c=C(id),w=wl(r).find(x=>x.id===id);
   if(r.slot.includes(id))return'Card already in slot.';
+  const other=state.rooms.find(x=>x!==r&&x.slot.includes(id));
+  if(other)return'Card is already in the slot of room '+other.id+'. Remove it there first.';
   const res=checkCard(w,r,now);
   if(!res.ok){lg(r,'access_denied',{card:c,uid:c?'':hex(),detail:res.why,actor:c?(c.name||c.type):'Unknown Card'});return'Card rejected: '+res.why+'.';}
   const b=powerState(r);

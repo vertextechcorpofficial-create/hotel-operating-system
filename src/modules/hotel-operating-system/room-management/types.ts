@@ -14,6 +14,27 @@ export type RoomPowerStatus =
 
 export type RfidCardStatus = "active" | "revoked" | "lost" | "expired";
 
+/** Why a card was cancelled. Matches revoked_reason in the module specification. */
+export type RfidRevokeReason =
+  | "manual"
+  | "checkout"
+  | "room_transfer"
+  | "expired"
+  | "lost_card";
+
+/** Reasons staff must pick before a remote power override. */
+export type PowerOverrideReason =
+  | "pre_arrival_cool"
+  | "emergency"
+  | "maintenance_test"
+  | "guest_request";
+
+/** Answer the room controller gives back after a card operation. */
+export interface RfidActionResult {
+  ok: boolean;
+  message: string;
+}
+
 export interface RoomStaySummary {
   guestName: string;
   reservationId: string;
@@ -51,6 +72,10 @@ export interface RfidCardRecord {
   validUntil: number;
   status: RfidCardStatus;
   issuedAt: number;
+  /** Filled when the card is revoked or reported lost. Kept forever for audit. */
+  revokedReason?: RfidRevokeReason | null;
+  revokedAt?: number | null;
+  revokedBy?: string | null;
 }
 
 export interface RoomOpsAuditEntry {

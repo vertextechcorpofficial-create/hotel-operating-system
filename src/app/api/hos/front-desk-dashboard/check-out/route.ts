@@ -218,6 +218,9 @@ export async function POST(request: Request) {
         for (const card of opsStore.cards) {
             if (card.roomId === roomId && card.cardType === 'Guest' && card.status === 'active') {
                 card.status = 'revoked';
+                card.revokedReason = 'checkout';
+                card.revokedAt = now;
+                card.revokedBy = 'System/Auto';
                 revokedCount += 1;
             }
         }

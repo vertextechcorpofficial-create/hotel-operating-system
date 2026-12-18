@@ -7,11 +7,17 @@ import {
   formatManilaDateTime,
   getActiveCardsForRoom,
   getRoomDisplayStatus,
+  MAX_GUEST_CARDS_PER_ROOM,
+  OVERRIDE_REASON_LABELS,
+  REVOKE_REASON_LABELS,
   validateGuestName,
   validateMeaningfulReason,
 } from "../lib/room-ops-engine";
 import type {
+  PowerOverrideReason,
+  RfidActionResult,
   RfidCardRecord,
+  RfidRevokeReason,
   RoomOpsRecord,
   RoomPowerStatus,
 } from "../types";
@@ -28,7 +34,9 @@ interface RoomDetailDrawerProps {
     roomId: number,
     payload: Record<string, unknown>
   ) => Promise<void>;
-  onRfidAction: (payload: Record<string, unknown>) => Promise<void>;
+  onRfidAction: (
+    payload: Record<string, unknown>
+  ) => Promise<RfidActionResult | void>;
 }
 
 function getStatusPillClass(status: string): string {
@@ -69,6 +77,17 @@ export function RoomDetailDrawer({
   const [oooUntil, setOooUntil] = useState("");
   const [selectedCardId, setSelectedCardId] = useState("");
   const [localError, setLocalError] = useState<string | null>(null);
+  // Card the staff member is about to revoke or report lost (asks first).
+  const [pendingCard, setPendingCard] = useState<{
+    card: RfidCardRecord;
+    lost: boolean;
+  } | null>(null);
+  const [revokeReason, setRevokeReason] = useState<RfidRevokeReason | "">("");
+  // Last answer of the power slot, shown right under the Insert button.
+  const [slotResult, setSlotResult] = useState<RfidActionResult | null>(null);
+  const [overrideReason, setOverrideReason] = useState<
+    PowerOverrideReason | ""
+  >("");
 
   if (!room) return null;
 
@@ -77,7 +96,51 @@ export function RoomDetailDrawer({
   const readyTransferRooms = allRooms.filter(
     (r) => r.id !== room.id && getRoomDisplayStatus(r) === "Ready"
   );
-  const eligibleSlotCards = allCards.filter((c) => c.status === "active");
+  // Every card can be tried in the slot. Lost, revoked, expired and
+  // wrong-room cards must be refused, so they have to be selectable.
+  const slotCards = allCards.filter(
+    (c) => c.roomId === room.id || c.status === "active"
+  );
+  // eslint-disable-next-line react-hooks/purity -- status as of this render; any action re-renders
+  const nowMs = Date.now();
+  const cardState = (c: RfidCardRecord): string =>
+    c.status === "active" && c.validUntil <= nowMs ? "expired" : c.status;
+  const guestCardLimitReached =
+    activeCards.length >= MAX_GUEST_CARDS_PER_ROOM;
+  // Plain-words reason why a button is greyed out, so it never looks broken.
+  const issueBlockedWhy = !room.stay
+    ? "No active reservation in this room."
+    : room.isOoo
+    ? "Room is out of order."
+    : room.cleanStatus !== "Clean"
+    ? "Room is dirty. Clean it first."
+    : !room.online
+    ? "Controller is offline."
+    : guestCardLimitReached
+    ? `Limit reached: ${MAX_GUEST_CARDS_PER_ROOM} active cards per room.`
+    : "";
+
+  const confirmRevoke = async () => {
+    if (!pendingCard) return;
+    const { card, lost } = pendingCard;
+    if (!lost && !revokeReason) {
+      setLocalError("Choose a reason before revoking.");
+      return;
+    }
+    setLocalError(null);
+    setPendingCard(null);
+    await onRfidAction(
+      lost
+        ? { action: "report_lost", roomId: room.id, cardId: card.id }
+        : {
+            action: "revoke_card",
+            roomId: room.id,
+            cardId: card.id,
+            reason: revokeReason,
+          }
+    );
+    setRevokeReason("");
+  };
 
   const handleCheckInSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -134,15 +197,93 @@ export function RoomDetailDrawer({
       return;
     }
     setLocalError(null);
-    await onRfidAction({
+    setSlotResult(null);
+    const result = await onRfidAction({
       action: "insert_card",
       roomId: room.id,
       cardId: selectedCardId,
     });
+    if (result) setSlotResult(result);
   };
 
   return (
     <div className="fixed inset-0 bg-black/50 backdrop-blur-2xs z-50 flex justify-end">
+      {pendingCard ? (
+        <div
+          className="fixed inset-0 z-[60] bg-black/40 flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label={pendingCard.lost ? "Report card lost" : "Revoke card"}
+        >
+          <div className="w-full max-w-sm rounded-xl border border-border bg-card text-card-foreground p-5 shadow-2xl space-y-3 text-xs">
+            <h3 className="text-sm font-bold text-foreground">
+              {pendingCard.lost ? "Report card lost" : "Revoke card"}{" "}
+              <span className="font-mono">{pendingCard.card.id}</span>?
+            </h3>
+            <p className="text-muted-foreground">
+              Room {pendingCard.card.roomNumber}. This cannot be undone.
+              {pendingCard.lost
+                ? " The room key generation goes up and every older guest card of this room stops working."
+                : " The card stops working at the door and the power slot right away."}
+            </p>
+            {pendingCard.lost ? (
+              <p className="font-semibold text-foreground">
+                Reason: Lost card
+              </p>
+            ) : (
+              <div>
+                <label className="block text-[11px] font-semibold text-muted-foreground mb-1">
+                  Reason (required)
+                </label>
+                <select
+                  autoFocus
+                  value={revokeReason}
+                  onChange={(e) =>
+                    setRevokeReason(e.target.value as RfidRevokeReason | "")
+                  }
+                  className="w-full rounded-lg border border-border bg-background px-2.5 py-1.5 text-xs text-foreground dark:[&>option]:bg-card dark:[&>option]:text-foreground"
+                >
+                  <option value="">Choose a reason</option>
+                  {(
+                    Object.keys(REVOKE_REASON_LABELS) as Array<
+                      keyof typeof REVOKE_REASON_LABELS
+                    >
+                  ).map((k) => (
+                    <option key={k} value={k}>
+                      {REVOKE_REASON_LABELS[k]}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+            {localError ? (
+              <p className="text-rose-600 dark:text-rose-400 font-semibold">
+                {localError}
+              </p>
+            ) : null}
+            <div className="flex justify-end gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => {
+                  setPendingCard(null);
+                  setLocalError(null);
+                }}
+                className="px-3 py-1.5 rounded-lg border border-border bg-card hover:bg-muted font-semibold text-foreground cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={() => void confirmRevoke()}
+                className="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 disabled:opacity-45 text-white font-semibold cursor-pointer"
+              >
+                Confirm
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
       <div className="bg-card text-card-foreground border-l border-border w-full max-w-[520px] h-full flex flex-col shadow-2xl">
         <div className="px-5 py-4 bg-muted/40 border-b border-border flex items-center justify-between">
           <div>
@@ -429,6 +570,12 @@ export function RoomDetailDrawer({
                 <h3 className="text-sm font-bold text-foreground">
                   Guest Cards
                 </h3>
+                {!room.online ? (
+                  <p className="px-3 py-2 rounded-lg border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/30 text-amber-800 dark:text-amber-200 font-medium">
+                    Controller is offline. Reconnect it to revoke cards or
+                    report a lost card.
+                  </p>
+                ) : null}
                 {activeCards.length === 0 ? (
                   <p className="text-muted-foreground">No active guest cards.</p>
                 ) : (
@@ -450,13 +597,11 @@ export function RoomDetailDrawer({
                           <button
                             type="button"
                             disabled={submitting || !room.online}
-                            onClick={() =>
-                              void onRfidAction({
-                                action: "report_lost",
-                                roomId: room.id,
-                                cardId: c.id,
-                              })
-                            }
+                            onClick={() => {
+                              setLocalError(null);
+                              setRevokeReason("");
+                              setPendingCard({ card: c, lost: true });
+                            }}
                             className="px-2.5 py-1 rounded-md border border-border hover:bg-muted disabled:opacity-40 font-semibold text-foreground cursor-pointer"
                           >
                             Report Lost
@@ -464,13 +609,11 @@ export function RoomDetailDrawer({
                           <button
                             type="button"
                             disabled={submitting || !room.online}
-                            onClick={() =>
-                              void onRfidAction({
-                                action: "revoke_card",
-                                roomId: room.id,
-                                cardId: c.id,
-                              })
-                            }
+                            onClick={() => {
+                              setLocalError(null);
+                              setRevokeReason("");
+                              setPendingCard({ card: c, lost: false });
+                            }}
                             className="px-2.5 py-1 rounded-md border border-rose-200 dark:border-rose-900 bg-rose-50 dark:bg-rose-950/40 disabled:opacity-40 font-semibold text-rose-700 dark:text-rose-300 cursor-pointer"
                           >
                             Revoke
@@ -489,8 +632,14 @@ export function RoomDetailDrawer({
                     Issue Credential
                   </h3>
                   <p className="text-muted-foreground">
-                    Key generation {room.keyGeneration}
+                    Key generation {room.keyGeneration} •{" "}
+                    {activeCards.length}/{MAX_GUEST_CARDS_PER_ROOM} guest cards
                   </p>
+                  {issueBlockedWhy ? (
+                    <p className="text-amber-700 dark:text-amber-300 font-medium mt-0.5">
+                      Cannot issue: {issueBlockedWhy}
+                    </p>
+                  ) : null}
                 </div>
                 <button
                   type="button"
@@ -499,7 +648,13 @@ export function RoomDetailDrawer({
                     !room.stay ||
                     room.isOoo ||
                     room.cleanStatus !== "Clean" ||
-                    !room.online
+                    !room.online ||
+                    guestCardLimitReached
+                  }
+                  title={
+                    guestCardLimitReached
+                      ? `Limit reached: ${MAX_GUEST_CARDS_PER_ROOM} active cards per room`
+                      : undefined
                   }
                   onClick={() =>
                     void onRfidAction({ action: "issue_card", roomId: room.id })
@@ -529,12 +684,14 @@ export function RoomDetailDrawer({
                       className="w-full rounded-lg border border-border bg-card px-2.5 py-1.5 text-xs text-foreground dark:[&>option]:bg-card dark:[&>option]:text-foreground"
                     >
                       <option value="">Choose a card</option>
-                      {eligibleSlotCards.map((c) => (
+                      {slotCards.map((c) => (
                         <option key={c.id} value={c.id}>
-                          {c.id} (Room {c.roomNumber})
+                          {c.id} · Room {c.roomNumber} · {cardState(c)}
                         </option>
                       ))}
-                      <option value="UNVERIFIED-CARD">Unverified card</option>
+                      <option value="UNVERIFIED-CARD">
+                        Unregistered / dummy card
+                      </option>
                     </select>
                   </div>
                   <button
@@ -545,6 +702,18 @@ export function RoomDetailDrawer({
                     Insert Card
                   </button>
                 </form>
+                {slotResult ? (
+                  <p
+                    role="alert"
+                    className={`px-3 py-2 rounded-lg border font-semibold ${
+                      slotResult.ok
+                        ? "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800"
+                        : "bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/50 dark:text-rose-300 dark:border-rose-800"
+                    }`}
+                  >
+                    {slotResult.message}
+                  </p>
+                ) : null}
                 <div className="flex items-center justify-between pt-1">
                   <span className="text-muted-foreground">
                     {room.insertedCardId
@@ -585,7 +754,9 @@ export function RoomDetailDrawer({
                   </span>
                 </div>
                 <p className="text-muted-foreground">
-                  Always-on circuits remain energized during outages.
+                  Always-on circuits (fire detectors, fridge, Wi-Fi) stay on
+                  during outages. Remote override needs a reason and is logged
+                  with your name.
                 </p>
                 <div className="flex flex-wrap gap-1.5">
                   <button
@@ -601,26 +772,55 @@ export function RoomDetailDrawer({
                   >
                     {room.online ? "Simulate Outage" : "Reconnect"}
                   </button>
+                  <select
+                    aria-label="Override reason"
+                    value={overrideReason}
+                    onChange={(e) =>
+                      setOverrideReason(e.target.value as PowerOverrideReason | "")
+                    }
+                    className="rounded-lg border border-border bg-card px-2.5 py-1.5 text-xs text-foreground dark:[&>option]:bg-card dark:[&>option]:text-foreground"
+                  >
+                    <option value="">Reason (required)</option>
+                    {(
+                      Object.keys(OVERRIDE_REASON_LABELS) as PowerOverrideReason[]
+                    ).map((k) => (
+                      <option key={k} value={k}>
+                        {OVERRIDE_REASON_LABELS[k]}
+                      </option>
+                    ))}
+                  </select>
                   {(["POWER_ON", "POWER_OFF", "ECO_SETBACK"] as RoomPowerStatus[]).map(
                     (pm) => (
                       <button
                         key={pm}
                         type="button"
                         disabled={submitting || !room.online}
-                        onClick={() =>
+                        title={
+                          overrideReason ? undefined : "Choose a reason first"
+                        }
+                        onClick={() => {
+                          if (!overrideReason) {
+                            setSlotResult({
+                              ok: false,
+                              message: "Choose a reason before overriding the power.",
+                            });
+                            return;
+                          }
+                          setSlotResult(null);
                           void onRfidAction({
                             action: "override_power",
                             roomId: room.id,
                             mode: pm,
-                          })
-                        }
+                            reason: overrideReason,
+                          });
+                        }}
                         className="px-2.5 py-1.5 rounded-lg border border-border bg-card hover:bg-muted disabled:opacity-40 font-semibold text-foreground cursor-pointer"
                       >
                         {pm === "POWER_ON"
-                          ? "ON"
+                          ? "Power ON"
                           : pm === "POWER_OFF"
-                          ? "OFF"
-                          : "PRE_COOL"}
+                          ? "Power OFF"
+                          : "Eco setback"}
                       </button>
                     )
                   )}

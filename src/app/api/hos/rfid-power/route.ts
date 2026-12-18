@@ -2,7 +2,9 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import {
   getActiveCardsForRoom,
+  getCardDenialReason,
   getRoomDisplayStatus,
+  MAX_GUEST_CARDS_PER_ROOM,
 } from "@/modules/hotel-operating-system/room-management/lib/room-ops-engine";
 import {
   getAuthActor,
@@ -28,6 +30,8 @@ const rfidPostSchema = z.discriminatedUnion("action", [
     action: z.literal("revoke_card"),
     roomId: z.coerce.number().int().positive(),
     cardId: z.string().min(1),
+    // Required by the module audit rules (revoked_reason).
+    reason: z.enum(["manual", "checkout", "room_transfer", "expired"]),
   }),
   z.object({
     action: z.literal("insert_card"),
@@ -46,6 +50,13 @@ const rfidPostSchema = z.discriminatedUnion("action", [
     action: z.literal("override_power"),
     roomId: z.coerce.number().int().positive(),
     mode: z.enum(["POWER_ON", "POWER_OFF", "ECO_SETBACK"]),
+    // Staff must say why they override the room power.
+    reason: z.enum([
+      "pre_arrival_cool",
+      "emergency",
+      "maintenance_test",
+      "guest_request",
+    ]),
   }),
 ]);
 
@@ -73,8 +84,15 @@ export async function POST(request: Request) {
 
   const parsed = rfidPostSchema.safeParse(body);
   if (!parsed.success) {
+    const missingReason = parsed.error.issues.some((i) =>
+      i.path.includes("reason")
+    );
     return NextResponse.json(
-      { error: "Invalid RFID/Power operation payload." },
+      {
+        error: missingReason
+          ? "Choose a reason before continuing."
+          : "Invalid RFID/Power operation payload.",
+      },
       { status: 400 }
     );
   }
@@ -91,6 +109,7 @@ export async function POST(request: Request) {
   }
 
   const now = Date.now();
+  let message = "RFID & Power state updated.";
 
   if (input.action === "issue_card") {
     if (
@@ -109,6 +128,18 @@ export async function POST(request: Request) {
       );
     }
 
+    if (
+      getActiveCardsForRoom(store.cards, room.id, now).length >=
+      MAX_GUEST_CARDS_PER_ROOM
+    ) {
+      return NextResponse.json(
+        {
+          error: `Cannot issue guest card: this room already has ${MAX_GUEST_CARDS_PER_ROOM} active cards.`,
+        },
+        { status: 409 }
+      );
+    }
+
     const cardId = `RF-${room.roomNumber}-${store.cardNextSeq++}`;
     store.cards.unshift({
       id: cardId,
@@ -122,6 +153,7 @@ export async function POST(request: Request) {
       issuedAt: now,
     });
     pushRoomOpsAudit(room, "card_issued", cardId, auth.actorName);
+    message = `Guest card ${cardId} issued.`;
   } else if (input.action === "report_lost" || input.action === "revoke_card") {
     if (!room.online) {
       return NextResponse.json(
@@ -135,12 +167,27 @@ export async function POST(request: Request) {
     if (!card) {
       return NextResponse.json({ error: "Card not found." }, { status: 404 });
     }
+    if (card.status !== "active") {
+      return NextResponse.json(
+        {
+          error: `Card ${card.id} is already ${card.status}. Nothing to change.`,
+        },
+        { status: 409 }
+      );
+    }
+    const reason = input.action === "report_lost" ? "lost_card" : input.reason;
     card.status = input.action === "report_lost" ? "lost" : "revoked";
+    card.revokedReason = reason;
+    card.revokedAt = now;
+    card.revokedBy = auth.actorName;
     if (input.action === "report_lost") {
       room.keyGeneration += 1;
       for (const other of store.cards) {
         if (other.roomId === room.id && other.status === "active") {
           other.status = "revoked";
+          other.revokedReason = "lost_card";
+          other.revokedAt = now;
+          other.revokedBy = auth.actorName;
         }
       }
       store.roomOverrides[room.id] = {
@@ -169,26 +216,47 @@ export async function POST(request: Request) {
     pushRoomOpsAudit(
       room,
       input.action === "report_lost" ? "card_lost" : "card_revoked",
-      `${card.id} (gen ${room.keyGeneration})`,
+      `${card.id} · reason: ${reason} · key generation ${room.keyGeneration}`,
       auth.actorName
     );
+    message =
+      input.action === "report_lost"
+        ? `Card ${card.id} reported lost. Key generation is now ${room.keyGeneration}; the other cards of this room were cancelled.`
+        : `Card ${card.id} revoked (${reason}).`;
   } else if (input.action === "insert_card") {
-    const validCard = getActiveCardsForRoom(store.cards, room.id, now).find(
-      (c) => c.id === input.cardId && c.keyGeneration === room.keyGeneration
-    );
-    if (!validCard) {
+    // Look the card up everywhere, so a lost, revoked, expired or wrong-room
+    // card is refused with its real reason instead of "not found".
+    const found = store.cards.find((c) => c.id === input.cardId);
+    const denial = getCardDenialReason(found, room, now);
+    if (denial || !found) {
       pushRoomOpsAudit(
         room,
         "access_denied",
-        `Rejected credential: ${input.cardId}`,
-        "Controller"
+        `${input.cardId}: ${denial ?? "unregistered card"}`,
+        found ? `Card ${found.id}` : "Unknown Card"
       );
       const data = await getRoomOpsWorkspace(auth.token);
       return NextResponse.json(
-        { error: "Credential rejected by room controller.", data },
+        {
+          error: `Access Denied: ${denial ?? "unregistered card"}.`,
+          reason: denial,
+          data,
+        },
         { status: 403 }
       );
     }
+    if (room.insertedCardId) {
+      return NextResponse.json(
+        {
+          error:
+            room.insertedCardId === found.id
+              ? `Card ${found.id} is already in the slot.`
+              : `Slot is busy with card ${room.insertedCardId}. Remove it first.`,
+        },
+        { status: 409 }
+      );
+    }
+    const validCard = found;
 
     room.insertedCardId = validCard.id;
     room.cutoffAt = null;
@@ -203,6 +271,7 @@ export async function POST(request: Request) {
     };
     pushRoomOpsAudit(room, "card_inserted", validCard.id, "Controller");
     pushRoomOpsAudit(room, "POWER_ON", "Switched circuits energized", "Controller");
+    message = `Card ${validCard.id} accepted. Switched power is on.`;
   } else if (input.action === "remove_card") {
     if (!room.insertedCardId) {
       return NextResponse.json(
@@ -223,6 +292,7 @@ export async function POST(request: Request) {
       lastPowerEventAt: now,
     };
     pushRoomOpsAudit(room, "card_removed", `${prev} (5s grace delay)`, "Controller");
+    message = `Card ${prev} removed. Power goes off after the grace delay.`;
   } else if (input.action === "toggle_connection") {
     room.online = !room.online;
     room.lastPowerEventAt = now;
@@ -265,9 +335,14 @@ export async function POST(request: Request) {
       powerStatus: input.mode,
       lastPowerEventAt: now,
     };
-    pushRoomOpsAudit(room, "remote_override", input.mode, auth.actorName);
+    pushRoomOpsAudit(
+      room,
+      "remote_override",
+      `${input.mode} · reason: ${input.reason}`,
+      auth.actorName
+    );
   }
 
   const data = await getRoomOpsWorkspace(auth.token);
-  return NextResponse.json({ success: true, data });
+  return NextResponse.json({ success: true, message, data });
 }

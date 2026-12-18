@@ -164,6 +164,9 @@ export async function POST(request: Request) {
     for (const c of store.cards) {
       if (c.roomId === room.id && c.status === "active") {
         c.status = "revoked";
+        c.revokedReason = "room_transfer";
+        c.revokedAt = Date.now();
+        c.revokedBy = auth.actorName;
       }
     }
     if (room.online && room.insertedCardId) {
@@ -240,6 +243,9 @@ export async function POST(request: Request) {
   for (const c of store.cards) {
     if (c.roomId === room.id && c.status === "active") {
       c.status = "revoked";
+      c.revokedReason = "checkout";
+      c.revokedAt = Date.now();
+      c.revokedBy = auth.actorName;
     }
   }
   if (room.online && room.insertedCardId) {

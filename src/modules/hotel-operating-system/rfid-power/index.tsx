@@ -15,10 +15,25 @@ import {
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { RoomDetailDrawer } from "../room-management/components/room-detail-drawer";
-import { formatManilaDateTime } from "../room-management/lib/room-ops-engine";
-import type { RoomOpsWorkspace } from "../room-management/types";
+import {
+  formatManilaDateTime,
+  getDenialAlerts,
+} from "../room-management/lib/room-ops-engine";
+import type {
+  RfidActionResult,
+  RoomOpsWorkspace,
+} from "../room-management/types";
 
 type RfidTab = "Cards" | "Controllers" | "Audit log";
+type CardFilter = "all" | "active" | "revoked" | "lost" | "expired";
+
+const REASON_TEXT: Record<string, string> = {
+  manual: "Manual",
+  checkout: "Checkout",
+  room_transfer: "Room transfer",
+  expired: "Expired",
+  lost_card: "Lost card",
+};
 
 function getBadgeStyle(status: string): string {
   switch (status) {
@@ -47,6 +62,8 @@ export default function RfidPowerModule() {
   const [tab, setTab] = useState<RfidTab>("Cards");
   const [selectedRoomId, setSelectedRoomId] = useState<number | null>(null);
   const [summary, setSummary] = useState<string | null>(null);
+  const [cardFilter, setCardFilter] = useState<CardFilter>("all");
+  const [eventFilter, setEventFilter] = useState("all");
 
   const fetchWorkspace = useCallback(async () => {
     setLoading(true);
@@ -82,7 +99,9 @@ export default function RfidPowerModule() {
     }
   }, [fetchWorkspace]);
 
-  const handleRfidAction = async (payload: Record<string, unknown>) => {
+  const handleRfidAction = async (
+    payload: Record<string, unknown>
+  ): Promise<RfidActionResult> => {
     setSubmitting(true);
     try {
       const res = await fetch("/api/hos/rfid-power", {
@@ -94,15 +113,21 @@ export default function RfidPowerModule() {
         success?: boolean;
         data?: RoomOpsWorkspace;
         error?: string;
+        message?: string;
       };
       if (json.data) setWorkspace(json.data);
       if (!res.ok || !json.success) {
-        toast.error(json.error || "RFID operation failed.");
-        return;
+        const message = json.error || "RFID operation failed.";
+        toast.error(message);
+        return { ok: false, message };
       }
-      toast.success("RFID & Power state updated.");
+      const message = json.message || "RFID & Power state updated.";
+      toast.success(message);
+      return { ok: true, message };
     } catch {
-      toast.error("Network error updating RFID & Power.");
+      const message = "Network error updating RFID & Power.";
+      toast.error(message);
+      return { ok: false, message };
     } finally {
       setSubmitting(false);
     }
@@ -151,6 +176,17 @@ export default function RfidPowerModule() {
   const denialCount = workspace.logs.filter(
     (l) => l.event === "access_denied"
   ).length;
+  // Security alert: 3 or more denied cards on one room within 5 minutes.
+  const denialAlerts = getDenialAlerts(workspace.logs, now);
+  const cardState = (c: { status: string; validUntil: number }) =>
+    c.status === "active" && c.validUntil <= now ? "expired" : c.status;
+  const visibleCards = workspace.cards.filter(
+    (c) => cardFilter === "all" || cardState(c) === cardFilter
+  );
+  const logEvents = [...new Set(workspace.logs.map((l) => l.event))].sort();
+  const visibleLogs = workspace.logs.filter(
+    (l) => eventFilter === "all" || l.event === eventFilter
+  );
 
   // What each summary card shows. Information only.
   const summaries: Record<string, string[]> = {
@@ -163,9 +199,15 @@ export default function RfidPowerModule() {
     "Offline Controllers": workspace.rooms
       .filter((r) => !r.online)
       .map((r) => `Room ${r.roomNumber} · ${r.roomType}`),
-    "Access Denials": workspace.logs
-      .filter((l) => l.event === "access_denied")
-      .map((l) => `${formatManilaDateTime(l.time)} · Room ${l.roomNumber} · ${l.details}`),
+    "Access Denials": [
+      ...denialAlerts.map(
+        (a) =>
+          `SECURITY ALERT · Room ${a.roomNumber} · ${a.count} denied cards in the last 5 minutes`
+      ),
+      ...workspace.logs
+        .filter((l) => l.event === "access_denied")
+        .map((l) => `${formatManilaDateTime(l.time)} · Room ${l.roomNumber} · ${l.details}`),
+    ],
   };
 
   const selectedRoom =
@@ -253,6 +295,31 @@ export default function RfidPowerModule() {
         </div>
       )}
 
+      {denialAlerts.length > 0 ? (
+        <div
+          role="alert"
+          className="bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800/60 rounded-xl px-4 py-3 flex flex-wrap items-center gap-3 text-xs"
+        >
+          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full whitespace-nowrap shrink-0 bg-rose-100 dark:bg-rose-900/60 text-rose-800 dark:text-rose-200 font-semibold border border-rose-300 dark:border-rose-700">
+            <ShieldAlert className="w-3 h-3" />
+            Security alert
+          </span>
+          <span className="text-foreground/90">
+            {denialAlerts
+              .map((a) => `Room ${a.roomNumber}: ${a.count} denied cards`)
+              .join(" · ")}{" "}
+            in the last 5 minutes.
+          </span>
+          <button
+            type="button"
+            onClick={() => setSummary("Access Denials")}
+            className="ml-auto font-semibold text-rose-700 dark:text-rose-300 underline cursor-pointer"
+          >
+            Review now
+          </button>
+        </div>
+      ) : null}
+
       {/* KPI Cards */}
       <section
         aria-label="KPI Summary"
@@ -334,7 +401,9 @@ export default function RfidPowerModule() {
               {denialCount}
             </div>
             <span className="text-[11px] text-muted-foreground mt-0.5 block">
-              Rejected card taps in the log
+              {denialAlerts.length > 0
+                ? `${denialAlerts.length} room(s) on security alert`
+                : "Rejected card taps in the log"}
             </span>
           </div>
           <div className="w-9 h-9 rounded-lg bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0">
@@ -392,6 +461,37 @@ export default function RfidPowerModule() {
 
         <section className="p-5">
           {tab === "Cards" ? (
+            <div className="space-y-3">
+            <div className="flex flex-wrap items-center gap-3 text-xs">
+              <label className="flex items-center gap-2 text-muted-foreground">
+                Show
+                <select
+                  aria-label="Filter cards by status"
+                  value={cardFilter}
+                  onChange={(e) => setCardFilter(e.target.value as CardFilter)}
+                  className="rounded-lg border border-border bg-background px-3 py-2 text-xs text-foreground dark:[color-scheme:dark] dark:[&>option]:bg-card dark:[&>option]:text-foreground"
+                >
+                  <option value="all">All cards</option>
+                  <option value="active">Active</option>
+                  <option value="revoked">Revoked</option>
+                  <option value="lost">Lost</option>
+                  <option value="expired">Expired</option>
+                </select>
+              </label>
+              <span className="text-muted-foreground">
+                {visibleCards.length} of {workspace.cards.length} cards
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  setEventFilter("all");
+                  setTab("Audit log");
+                }}
+                className="ml-auto font-semibold text-[#1a73e8] dark:text-blue-400 underline cursor-pointer"
+              >
+                Open Audit Log →
+              </button>
+            </div>
             <div className={tableWrap}>
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[640px] text-left border-collapse">
@@ -402,21 +502,24 @@ export default function RfidPowerModule() {
                       <th className="py-3 px-4">Reservation</th>
                       <th className="py-3 px-4">Expires (Manila)</th>
                       <th className="py-3 px-4">Status</th>
+                      <th className="py-3 px-4">Reason</th>
                       <th className="py-3 px-4 text-right">Action</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border text-xs">
-                    {workspace.cards.length === 0 ? (
+                    {visibleCards.length === 0 ? (
                       <tr>
                         <td
-                          colSpan={6}
+                          colSpan={7}
                           className="py-12 text-center text-muted-foreground"
                         >
-                          No cards have been issued.
+                          {workspace.cards.length === 0
+                            ? "No cards have been issued."
+                            : "No cards match this filter."}
                         </td>
                       </tr>
                     ) : (
-                      workspace.cards.map((c) => {
+                      visibleCards.map((c) => {
                         const effStatus =
                           c.status === "active" && c.validUntil <= now
                             ? "expired"
@@ -443,6 +546,17 @@ export default function RfidPowerModule() {
                               >
                                 {effStatus}
                               </span>
+                            </td>
+                            <td className="py-3 px-4 text-muted-foreground whitespace-nowrap">
+                              {c.revokedReason
+                                ? `${REASON_TEXT[c.revokedReason] ?? c.revokedReason}${
+                                    c.revokedAt
+                                      ? ` · ${formatManilaDateTime(c.revokedAt)}`
+                                      : ""
+                                  }`
+                                : effStatus === "expired"
+                                ? "Expired"
+                                : "—"}
                             </td>
                             <td className="py-3 px-4 text-right">
                               <button
@@ -473,6 +587,7 @@ export default function RfidPowerModule() {
                   </tbody>
                 </table>
               </div>
+            </div>
             </div>
           ) : null}
 
@@ -543,6 +658,29 @@ export default function RfidPowerModule() {
           ) : null}
 
           {tab === "Audit log" ? (
+            <div className="space-y-3">
+            <div className="flex flex-wrap items-center gap-3 text-xs">
+              <label className="flex items-center gap-2 text-muted-foreground">
+                Event
+                <select
+                  aria-label="Filter log by event"
+                  value={eventFilter}
+                  onChange={(e) => setEventFilter(e.target.value)}
+                  className="rounded-lg border border-border bg-background px-3 py-2 text-xs text-foreground dark:[color-scheme:dark] dark:[&>option]:bg-card dark:[&>option]:text-foreground"
+                >
+                  <option value="all">All events</option>
+                  {logEvents.map((ev) => (
+                    <option key={ev} value={ev}>
+                      {ev}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <span className="text-muted-foreground">
+                Read-only. Showing {visibleLogs.length} of {workspace.logs.length}{" "}
+                (latest 150 kept on the server).
+              </span>
+            </div>
             <div className={tableWrap}>
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[640px] text-left border-collapse">
@@ -556,17 +694,19 @@ export default function RfidPowerModule() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border text-xs">
-                    {workspace.logs.length === 0 ? (
+                    {visibleLogs.length === 0 ? (
                       <tr>
                         <td
                           colSpan={5}
                           className="py-12 text-center text-muted-foreground"
                         >
-                          No events yet. Card and power changes appear here.
+                          {workspace.logs.length === 0
+                            ? "No events yet. Card and power changes appear here."
+                            : "No events match this filter."}
                         </td>
                       </tr>
                     ) : (
-                      workspace.logs.map((l) => (
+                      visibleLogs.map((l) => (
                         <tr key={l.id} className="hover:bg-muted/40 transition">
                           <td className="py-3 px-4 font-mono text-[11px] text-muted-foreground whitespace-nowrap">
                             {formatManilaDateTime(l.time)}
@@ -597,6 +737,7 @@ export default function RfidPowerModule() {
                   </tbody>
                 </table>
               </div>
+            </div>
             </div>
           ) : null}
         </section>

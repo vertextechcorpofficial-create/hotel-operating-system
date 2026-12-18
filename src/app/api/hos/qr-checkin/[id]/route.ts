@@ -281,6 +281,9 @@ export async function PATCH(
             card.status === "active"
           ) {
             card.status = "revoked";
+            card.revokedReason = "checkout";
+            card.revokedAt = Date.now();
+            card.revokedBy = "System/Auto";
             revokedCount += 1;
           }
         }

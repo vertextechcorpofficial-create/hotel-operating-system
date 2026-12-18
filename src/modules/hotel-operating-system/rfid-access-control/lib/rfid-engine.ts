@@ -141,12 +141,18 @@ export function issueStaffCard(state: RfidState, type: Exclude<CardType, "guest"
 }
 
 /** Revoke a card. Reporting a guest card lost also raises the room key generation. */
-export function revokeCard(state: RfidState, cardId: string, lost: boolean, now: number): Result {
+export function revokeCard(
+    state: RfidState,
+    cardId: string,
+    lost: boolean,
+    now: number,
+    reason: NonNullable<Card["revokedReason"]> = "manual",
+): Result {
     const draft = structuredClone(state);
     const card = draft.cards.find((c) => c.id === cardId);
     if (!card || card.status !== "active") return { state, error: "Card is not active." };
     card.status = lost ? "lost" : "revoked";
-    card.revokedReason = lost ? "lost_card" : "manual";
+    card.revokedReason = lost ? "lost_card" : reason;
     const room = draft.rooms.find((r) => r.id === card.roomId);
     if (lost && room) {
         room.generation++;

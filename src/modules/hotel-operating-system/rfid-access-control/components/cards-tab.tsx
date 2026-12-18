@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { cardStatus, issueGuestCard, issueStaffCard, revokeCard, type Result } from "../lib/rfid-engine";
-import type { CardType, RfidState } from "../types";
+import type { Card as RfidCard, CardType, RfidState } from "../types";
 import { formatTime } from "./format";
 
 export function CardsTab({ state, run }: { state: RfidState; run: (action: (s: RfidState, now: number) => Result, done: string) => void }) {
@@ -17,6 +17,19 @@ export function CardsTab({ state, run }: { state: RfidState; run: (action: (s: R
     const [holder, setHolder] = useState("");
     const [ticket, setTicket] = useState("");
     const [filter, setFilter] = useState("all");
+    // Card waiting for the staff member to confirm a revoke / lost report.
+    const [pending, setPending] = useState<{ id: string; lost: boolean } | null>(null);
+    const [reason, setReason] = useState<NonNullable<RfidCard["revokedReason"]> | "">("");
+
+    const confirm = () => {
+        if (!pending) return;
+        if (!pending.lost && !reason) return;
+        const { id, lost } = pending;
+        const why = reason || "manual";
+        setPending(null);
+        setReason("");
+        run((s, t) => revokeCard(s, id, lost, t, why), lost ? "Card reported lost." : `Card ${id} revoked (${why}).`);
+    };
 
     const issue = () =>
         run(
@@ -56,6 +69,26 @@ export function CardsTab({ state, run }: { state: RfidState; run: (action: (s: R
                 </CardContent>
             </Card>
 
+            {pending && (
+                <Card role="alertdialog" aria-label="Confirm card change">
+                    <CardContent className="flex flex-wrap items-center gap-2 pt-4 text-sm">
+                        <span className="font-medium">
+                            {pending.lost ? "Report" : "Revoke"} card {pending.id}? This cannot be undone.
+                        </span>
+                        {!pending.lost && (
+                            <NativeSelect aria-label="Revoke reason" value={reason} onChange={(e) => setReason(e.target.value as typeof reason)}>
+                                <NativeSelectOption value="">Choose a reason</NativeSelectOption>
+                                {[["manual", "Manual"], ["checkout", "Checkout"], ["room_transfer", "Room transfer"], ["expired", "Expired"]].map(([v, l]) => (
+                                    <NativeSelectOption key={v} value={v}>{l}</NativeSelectOption>
+                                ))}
+                            </NativeSelect>
+                        )}
+                        <Button size="sm" disabled={!pending.lost && !reason} onClick={confirm}>Confirm</Button>
+                        <Button size="sm" variant="outline" onClick={() => { setPending(null); setReason(""); }}>Cancel</Button>
+                    </CardContent>
+                </Card>
+            )}
+
             <NativeSelect aria-label="Filter by status" value={filter} onChange={(e) => setFilter(e.target.value)}>
                 {["all", "active", "expired", "revoked", "lost"].map((f) => (
                     <NativeSelectOption key={f} value={f}>{f === "all" ? "All statuses" : f}</NativeSelectOption>
@@ -85,8 +118,8 @@ export function CardsTab({ state, run }: { state: RfidState; run: (action: (s: R
                                 <TableCell className="space-x-2 whitespace-nowrap text-right">
                                     {c.status === "active" && (
                                         <>
-                                            <Button size="sm" variant="outline" onClick={() => run((s, t) => revokeCard(s, c.id, false, t), "Card revoked.")}>Revoke</Button>
-                                            <Button size="sm" variant="outline" onClick={() => run((s, t) => revokeCard(s, c.id, true, t), "Card reported lost.")}>Lost</Button>
+                                            <Button size="sm" variant="outline" onClick={() => { setReason(""); setPending({ id: c.id, lost: false }); }}>Revoke</Button>
+                                            <Button size="sm" variant="outline" onClick={() => { setReason(""); setPending({ id: c.id, lost: true }); }}>Lost</Button>
                                         </>
                                     )}
                                 </TableCell>

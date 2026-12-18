@@ -12,7 +12,7 @@ export interface Card {
     generation: number;
     status: "active" | "revoked" | "lost";
     validUntil: number;
-    revokedReason: "checkout" | "lost_card" | "manual" | null;
+    revokedReason: "checkout" | "lost_card" | "manual" | "room_transfer" | "expired" | null;
 }
 
 export interface Room {
