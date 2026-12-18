@@ -85,6 +85,9 @@ export function RoomDetailDrawer({
   const [revokeReason, setRevokeReason] = useState<RfidRevokeReason | "">("");
   // Last answer of the power slot, shown right under the Insert button.
   const [slotResult, setSlotResult] = useState<RfidActionResult | null>(null);
+  const [drawerResult, setDrawerResult] = useState<RfidActionResult | null>(
+    null
+  );
   const [overrideReason, setOverrideReason] = useState<
     PowerOverrideReason | ""
   >("");
@@ -120,6 +123,12 @@ export function RoomDetailDrawer({
     ? `Limit reached: ${MAX_GUEST_CARDS_PER_ROOM} active cards per room.`
     : "";
 
+  const runDrawerRfidAction = async (payload: Record<string, unknown>) => {
+    setDrawerResult(null);
+    const result = await onRfidAction(payload);
+    if (result) setDrawerResult(result);
+  };
+
   const confirmRevoke = async () => {
     if (!pendingCard) return;
     const { card, lost } = pendingCard;
@@ -129,7 +138,7 @@ export function RoomDetailDrawer({
     }
     setLocalError(null);
     setPendingCard(null);
-    await onRfidAction(
+    await runDrawerRfidAction(
       lost
         ? { action: "report_lost", roomId: room.id, cardId: card.id }
         : {
@@ -197,6 +206,7 @@ export function RoomDetailDrawer({
       return;
     }
     setLocalError(null);
+    setDrawerResult(null);
     setSlotResult(null);
     const result = await onRfidAction({
       action: "insert_card",
@@ -305,6 +315,19 @@ export function RoomDetailDrawer({
         </div>
 
         <div className="flex-1 overflow-y-auto p-5 space-y-4 text-xs">
+          {drawerResult ? (
+            <p
+              role={drawerResult.ok ? "status" : "alert"}
+              className={`px-3 py-2 rounded-lg border font-semibold ${
+                drawerResult.ok
+                  ? "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800"
+                  : "bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/50 dark:text-rose-300 dark:border-rose-800"
+              }`}
+            >
+              {drawerResult.message}
+            </p>
+          ) : null}
+
           {/* Status Pills */}
           <div className="flex flex-wrap gap-2">
             <span
@@ -657,7 +680,10 @@ export function RoomDetailDrawer({
                       : undefined
                   }
                   onClick={() =>
-                    void onRfidAction({ action: "issue_card", roomId: room.id })
+                    void runDrawerRfidAction({
+                      action: "issue_card",
+                      roomId: room.id,
+                    })
                   }
                   className="px-3.5 py-1.5 rounded-lg bg-[#244ddc] hover:bg-[#1d3eb8] disabled:opacity-45 text-white font-semibold cursor-pointer"
                 >
@@ -727,7 +753,7 @@ export function RoomDetailDrawer({
                     type="button"
                     disabled={submitting || !room.insertedCardId}
                     onClick={() =>
-                      void onRfidAction({
+                      void runDrawerRfidAction({
                         action: "remove_card",
                         roomId: room.id,
                       })
@@ -763,7 +789,7 @@ export function RoomDetailDrawer({
                     type="button"
                     disabled={submitting}
                     onClick={() =>
-                      void onRfidAction({
+                      void runDrawerRfidAction({
                         action: "toggle_connection",
                         roomId: room.id,
                       })
@@ -800,14 +826,13 @@ export function RoomDetailDrawer({
                         }
                         onClick={() => {
                           if (!overrideReason) {
-                            setSlotResult({
+                            setDrawerResult({
                               ok: false,
                               message: "Choose a reason before overriding the power.",
                             });
                             return;
                           }
-                          setSlotResult(null);
-                          void onRfidAction({
+                          void runDrawerRfidAction({
                             action: "override_power",
                             roomId: room.id,
                             mode: pm,

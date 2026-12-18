@@ -13,7 +13,6 @@ import {
   Zap,
 } from "lucide-react";
 import { toast } from "sonner";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { RoomDetailDrawer } from "../room-management/components/room-detail-drawer";
 import {
   formatManilaDateTime,
@@ -24,8 +23,9 @@ import type {
   RoomOpsWorkspace,
 } from "../room-management/types";
 
-type RfidTab = "Cards" | "Controllers" | "Audit log";
+type RfidTab = "Cards" | "Controllers" | "Alerts" | "Audit log";
 type CardFilter = "all" | "active" | "revoked" | "lost" | "expired";
+type ControllerFilter = "all" | "relay-on" | "offline";
 
 const REASON_TEXT: Record<string, string> = {
   manual: "Manual",
@@ -61,8 +61,9 @@ export default function RfidPowerModule() {
 
   const [tab, setTab] = useState<RfidTab>("Cards");
   const [selectedRoomId, setSelectedRoomId] = useState<number | null>(null);
-  const [summary, setSummary] = useState<string | null>(null);
   const [cardFilter, setCardFilter] = useState<CardFilter>("all");
+  const [controllerFilter, setControllerFilter] =
+    useState<ControllerFilter>("all");
   const [eventFilter, setEventFilter] = useState("all");
 
   const fetchWorkspace = useCallback(async () => {
@@ -99,6 +100,20 @@ export default function RfidPowerModule() {
     }
   }, [fetchWorkspace]);
 
+  useEffect(() => {
+    if (!workspace) return;
+    const nextCutoffAt = workspace.rooms.reduce<number | null>((next, room) => {
+      if (!room.cutoffAt || room.cutoffAt <= Date.now()) return next;
+      return next === null ? room.cutoffAt : Math.min(next, room.cutoffAt);
+    }, null);
+    if (nextCutoffAt === null) return;
+    const timer = window.setTimeout(
+      () => void fetchWorkspace(),
+      Math.max(0, nextCutoffAt - Date.now() + 50)
+    );
+    return () => window.clearTimeout(timer);
+  }, [workspace, fetchWorkspace]);
+
   const handleRfidAction = async (
     payload: Record<string, unknown>
   ): Promise<RfidActionResult> => {
@@ -118,15 +133,17 @@ export default function RfidPowerModule() {
       if (json.data) setWorkspace(json.data);
       if (!res.ok || !json.success) {
         const message = json.error || "RFID operation failed.";
-        toast.error(message);
         return { ok: false, message };
       }
-      const message = json.message || "RFID & Power state updated.";
-      toast.success(message);
+      const message =
+        json.message === "RFID & Power state updated." &&
+        payload.action === "override_power" &&
+        typeof payload.mode === "string"
+          ? `Room power set to ${payload.mode.replaceAll("_", " ")}.`
+          : json.message || "RFID & Power state updated.";
       return { ok: true, message };
     } catch {
       const message = "Network error updating RFID & Power.";
-      toast.error(message);
       return { ok: false, message };
     } finally {
       setSubmitting(false);
@@ -169,9 +186,12 @@ export default function RfidPowerModule() {
   const activeCardsCount = workspace.cards.filter(
     (c) => c.status === "active" && c.validUntil > now
   ).length;
-  const poweredRoomsCount = workspace.rooms.filter(
-    (r) => r.powerStatus !== "POWER_OFF" && r.powerStatus !== "DEVICE_OFFLINE"
-  ).length;
+  const isRelayOn = (room: RoomOpsWorkspace["rooms"][number]) =>
+    room.online &&
+    (room.insertedCardId !== null ||
+      room.powerStatus === "POWER_ON" ||
+      room.powerStatus === "GRACE_DELAY");
+  const relayOnCount = workspace.rooms.filter(isRelayOn).length;
   const offlineCount = workspace.rooms.filter((r) => !r.online).length;
   const denialCount = workspace.logs.filter(
     (l) => l.event === "access_denied"
@@ -183,32 +203,15 @@ export default function RfidPowerModule() {
   const visibleCards = workspace.cards.filter(
     (c) => cardFilter === "all" || cardState(c) === cardFilter
   );
+  const visibleControllers = workspace.rooms.filter((room) => {
+    if (controllerFilter === "offline") return !room.online;
+    if (controllerFilter === "relay-on") return isRelayOn(room);
+    return true;
+  });
   const logEvents = [...new Set(workspace.logs.map((l) => l.event))].sort();
   const visibleLogs = workspace.logs.filter(
     (l) => eventFilter === "all" || l.event === eventFilter
   );
-
-  // What each summary card shows. Information only.
-  const summaries: Record<string, string[]> = {
-    "Active Cards": workspace.cards
-      .filter((c) => c.status === "active" && c.validUntil > now)
-      .map((c) => `${c.id} · Room ${c.roomNumber} · until ${formatManilaDateTime(c.validUntil)}`),
-    "Powered Rooms": workspace.rooms
-      .filter((r) => r.powerStatus !== "POWER_OFF" && r.powerStatus !== "DEVICE_OFFLINE")
-      .map((r) => `Room ${r.roomNumber} · ${r.roomType}`),
-    "Offline Controllers": workspace.rooms
-      .filter((r) => !r.online)
-      .map((r) => `Room ${r.roomNumber} · ${r.roomType}`),
-    "Access Denials": [
-      ...denialAlerts.map(
-        (a) =>
-          `SECURITY ALERT · Room ${a.roomNumber} · ${a.count} denied cards in the last 5 minutes`
-      ),
-      ...workspace.logs
-        .filter((l) => l.event === "access_denied")
-        .map((l) => `${formatManilaDateTime(l.time)} · Room ${l.roomNumber} · ${l.details}`),
-    ],
-  };
 
   const selectedRoom =
     workspace.rooms.find((r) => r.id === selectedRoomId) || null;
@@ -216,8 +219,19 @@ export default function RfidPowerModule() {
   const tabs: { key: RfidTab; label: string; count: number }[] = [
     { key: "Cards", label: "Issued Cards", count: workspace.cards.length },
     { key: "Controllers", label: "Room Controllers", count: workspace.rooms.length },
+    { key: "Alerts", label: "Alerts", count: denialAlerts.length },
     { key: "Audit log", label: "Audit Log", count: workspace.logs.length },
   ];
+
+  const showActiveCards = () => {
+    setCardFilter("active");
+    setTab("Cards");
+  };
+  const showControllers = (filter: Exclude<ControllerFilter, "all">) => {
+    setControllerFilter(filter);
+    setTab("Controllers");
+  };
+  const showAlerts = () => setTab("Alerts");
 
   const tableWrap = "border border-border rounded-xl overflow-hidden";
   const theadRow =
@@ -244,8 +258,8 @@ export default function RfidPowerModule() {
             </span>
           </div>
           <p className="text-xs sm:text-sm text-muted-foreground mt-1">
-            Manage guest RFID credentials, in-room power slots, controller
-            health, and hardware audit trails.
+            Simulate guest RFID credentials, in-room power slots, controller
+            availability, and audit events.
           </p>
         </div>
 
@@ -275,22 +289,25 @@ export default function RfidPowerModule() {
       {offlineCount > 0 ? (
         <div className="bg-[#fffbeb] dark:bg-amber-950/30 border border-[#fde68a] dark:border-amber-800/60 rounded-xl px-4 py-3 flex flex-wrap items-center gap-3 text-xs">
           <span className="px-2.5 py-0.5 rounded-full whitespace-nowrap shrink-0 bg-amber-100 dark:bg-amber-900/60 text-amber-800 dark:text-amber-200 font-semibold border border-amber-300 dark:border-amber-700">
-            Attention
+            Simulation
           </span>
           <span className="text-foreground/90">
-            <strong>{offlineCount}</strong> of {workspace.rooms.length} room
-            controllers are offline. Cards and power switching in those rooms
-            will not respond until they reconnect.
+            {offlineCount} of {workspace.rooms.length} simulated room
+            controllers are marked offline. No physical readers, locks, or
+            power controllers are connected; simulation state may reset when
+            the server restarts.
           </span>
         </div>
       ) : (
         <div className="bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/60 rounded-xl px-4 py-3 flex flex-wrap items-center gap-3 text-xs">
           <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full whitespace-nowrap shrink-0 bg-emerald-100 dark:bg-emerald-900/60 text-emerald-800 dark:text-emerald-200 font-semibold border border-emerald-300 dark:border-emerald-700">
             <CheckCircle2 className="w-3 h-3" />
-            All Online
+            Simulation
           </span>
           <span className="text-foreground/90">
-            All {workspace.rooms.length} room controllers are connected.
+            Controller status is simulated. No physical readers, locks, or
+            power controllers are connected; simulation state may reset when
+            the server restarts.
           </span>
         </div>
       )}
@@ -312,7 +329,7 @@ export default function RfidPowerModule() {
           </span>
           <button
             type="button"
-            onClick={() => setSummary("Access Denials")}
+            onClick={showAlerts}
             className="ml-auto font-semibold text-rose-700 dark:text-rose-300 underline cursor-pointer"
           >
             Review now
@@ -327,7 +344,7 @@ export default function RfidPowerModule() {
       >
         <button
           type="button"
-          onClick={() => setSummary("Active Cards")}
+          onClick={showActiveCards}
           className={`${kpiBase} hover:border-[#1a68ff]`}
         >
           <div>
@@ -348,18 +365,18 @@ export default function RfidPowerModule() {
 
         <button
           type="button"
-          onClick={() => setSummary("Powered Rooms")}
+          onClick={() => showControllers("relay-on")}
           className={`${kpiBase} hover:border-emerald-500`}
         >
           <div>
             <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">
-              Powered Rooms
+              Rooms with relay on
             </span>
             <div className="text-2xl font-bold text-foreground mt-1 tabular-nums">
-              {poweredRoomsCount}
+              {relayOnCount}
             </div>
             <span className="text-[11px] text-muted-foreground mt-0.5 block">
-              Switched power currently on
+              Open in filtered controller list
             </span>
           </div>
           <div className="w-9 h-9 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
@@ -369,7 +386,7 @@ export default function RfidPowerModule() {
 
         <button
           type="button"
-          onClick={() => setSummary("Offline Controllers")}
+          onClick={() => showControllers("offline")}
           className={`${kpiBase} hover:border-amber-500`}
         >
           <div>
@@ -390,20 +407,20 @@ export default function RfidPowerModule() {
 
         <button
           type="button"
-          onClick={() => setSummary("Access Denials")}
+          onClick={showAlerts}
           className={`${kpiBase} hover:border-rose-500`}
         >
           <div>
             <span className="text-xs font-semibold text-rose-700 dark:text-rose-400">
-              Access Denials
+              Open Alerts
             </span>
             <div className="text-2xl font-bold text-foreground mt-1 tabular-nums">
-              {denialCount}
+              {denialAlerts.length}
             </div>
             <span className="text-[11px] text-muted-foreground mt-0.5 block">
               {denialAlerts.length > 0
-                ? `${denialAlerts.length} room(s) on security alert`
-                : "Rejected card taps in the log"}
+                ? `${denialCount} denied attempts · review alert list`
+                : "No active security alerts"}
             </span>
           </div>
           <div className="w-9 h-9 rounded-lg bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0">
@@ -592,68 +609,147 @@ export default function RfidPowerModule() {
           ) : null}
 
           {tab === "Controllers" ? (
-            <div className={tableWrap}>
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-[600px] text-left border-collapse">
-                  <thead>
-                    <tr className={theadRow}>
-                      <th className="py-3 px-4">Room</th>
-                      <th className="py-3 px-4">Connection</th>
-                      <th className="py-3 px-4">Switched Power</th>
-                      <th className="py-3 px-4">Key Generation</th>
-                      <th className="py-3 px-4 text-right">Controls</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-border text-xs">
-                    {workspace.rooms.map((rm) => (
-                      <tr key={rm.id} className="hover:bg-muted/40 transition">
-                        <td className="py-3 px-4 align-top">
-                          <div className="font-bold text-foreground">
-                            Room {rm.roomNumber}
-                          </div>
-                          <div className="text-[11px] text-muted-foreground mt-0.5">
-                            {rm.roomType}
-                          </div>
-                        </td>
-                        <td className="py-3 px-4 whitespace-nowrap">
-                          <span
-                            className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${getBadgeStyle(
-                              rm.online ? "Online" : "Offline"
-                            )}`}
-                          >
-                            {rm.online ? "Online" : "Offline"}
-                          </span>
-                        </td>
-                        <td className="py-3 px-4 whitespace-nowrap">
-                          <span
-                            className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${getBadgeStyle(
-                              rm.powerStatus
-                            )}`}
-                          >
-                            {rm.powerStatus === "POWER_OFF"
-                              ? "Power Off"
-                              : rm.powerStatus === "POWER_ON"
-                              ? "Power On"
-                              : rm.powerStatus}
-                          </span>
-                        </td>
-                        <td className="py-3 px-4 font-mono text-[11px] text-muted-foreground">
-                          Gen {rm.keyGeneration}
-                        </td>
-                        <td className="py-3 px-4 text-right">
-                          <button
-                            type="button"
-                            onClick={() => setSelectedRoomId(rm.id)}
-                            className={rowBtn}
-                          >
-                            Open Controls
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+            <div className="space-y-3">
+              <div className="flex flex-wrap items-center gap-3 text-xs">
+                <label className="flex items-center gap-2 text-muted-foreground">
+                  Show
+                  <select
+                    aria-label="Filter controllers"
+                    value={controllerFilter}
+                    onChange={(e) =>
+                      setControllerFilter(e.target.value as ControllerFilter)
+                    }
+                    className="rounded-lg border border-border bg-background px-3 py-2 text-xs text-foreground dark:[color-scheme:dark] dark:[&>option]:bg-card dark:[&>option]:text-foreground"
+                  >
+                    <option value="all">All controllers</option>
+                    <option value="relay-on">Relay on</option>
+                    <option value="offline">Offline</option>
+                  </select>
+                </label>
+                <span className="text-muted-foreground">
+                  {visibleControllers.length} of {workspace.rooms.length}{" "}
+                  controllers
+                </span>
               </div>
+              <div className={tableWrap}>
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-[600px] text-left border-collapse">
+                    <thead>
+                      <tr className={theadRow}>
+                        <th className="py-3 px-4">Room</th>
+                        <th className="py-3 px-4">Connection</th>
+                        <th className="py-3 px-4">Switched Power</th>
+                        <th className="py-3 px-4">Key Generation</th>
+                        <th className="py-3 px-4 text-right">Controls</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-border text-xs">
+                      {visibleControllers.length === 0 ? (
+                        <tr>
+                          <td
+                            colSpan={5}
+                            className="py-12 text-center text-muted-foreground"
+                          >
+                            {workspace.rooms.length === 0
+                              ? "No room controllers are available."
+                              : "No controllers match this filter."}
+                          </td>
+                        </tr>
+                      ) : (
+                        visibleControllers.map((rm) => (
+                          <tr
+                            key={rm.id}
+                            className="hover:bg-muted/40 transition"
+                          >
+                            <td className="py-3 px-4 align-top">
+                              <div className="font-bold text-foreground">
+                                Room {rm.roomNumber}
+                              </div>
+                              <div className="text-[11px] text-muted-foreground mt-0.5">
+                                {rm.roomType}
+                              </div>
+                            </td>
+                            <td className="py-3 px-4 whitespace-nowrap">
+                              <span
+                                className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${getBadgeStyle(
+                                  rm.online ? "Online" : "Offline"
+                                )}`}
+                              >
+                                {rm.online ? "Online" : "Offline"}
+                              </span>
+                            </td>
+                            <td className="py-3 px-4 whitespace-nowrap">
+                              <span
+                                className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${getBadgeStyle(
+                                  rm.powerStatus
+                                )}`}
+                              >
+                                {rm.powerStatus === "POWER_OFF"
+                                  ? "Power Off"
+                                  : rm.powerStatus === "POWER_ON"
+                                  ? "Power On"
+                                  : rm.powerStatus}
+                              </span>
+                            </td>
+                            <td className="py-3 px-4 font-mono text-[11px] text-muted-foreground">
+                              Gen {rm.keyGeneration}
+                            </td>
+                            <td className="py-3 px-4 text-right">
+                              <button
+                                type="button"
+                                onClick={() => setSelectedRoomId(rm.id)}
+                                className={rowBtn}
+                              >
+                                Open Controls
+                              </button>
+                            </td>
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          ) : null}
+
+          {tab === "Alerts" ? (
+            <div className="space-y-3">
+              {denialAlerts.length === 0 ? (
+                <div className="border border-border rounded-xl px-4 py-10 text-center text-xs text-muted-foreground">
+                  No open alerts.
+                </div>
+              ) : (
+                denialAlerts.map((alert) => (
+                  <div
+                    key={alert.roomId}
+                    role="alert"
+                    className="flex flex-wrap items-center gap-3 rounded-xl border border-rose-200 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/30 px-4 py-3 text-xs"
+                  >
+                    <ShieldAlert className="h-4 w-4 shrink-0 text-rose-600 dark:text-rose-300" />
+                    <div className="min-w-0 flex-1">
+                      <p className="font-semibold text-rose-800 dark:text-rose-200">
+                        Security alert · Room {alert.roomNumber}
+                      </p>
+                      <p className="text-foreground/90">
+                        {alert.count} denied card attempts in the last five
+                        minutes. Last attempt:{" "}
+                        {formatManilaDateTime(alert.lastAt)}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEventFilter("access_denied");
+                        setTab("Audit log");
+                      }}
+                      className="font-semibold text-rose-700 dark:text-rose-300 underline cursor-pointer"
+                    >
+                      View denial log
+                    </button>
+                  </div>
+                ))
+              )}
             </div>
           ) : null}
 
@@ -742,33 +838,6 @@ export default function RfidPowerModule() {
           ) : null}
         </section>
       </div>
-
-      <Dialog
-        open={summary !== null}
-        onOpenChange={(open) => !open && setSummary(null)}
-      >
-        <DialogContent className="max-h-[80vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle>
-              {summary} ({summary ? summaries[summary].length : 0})
-            </DialogTitle>
-          </DialogHeader>
-          {summary && summaries[summary].length === 0 ? (
-            <p className="text-xs text-muted-foreground py-6 text-center">
-              Nothing to show right now.
-            </p>
-          ) : null}
-          {summary && summaries[summary].length > 0 ? (
-            <div className="border border-border rounded-xl divide-y divide-border">
-              {summaries[summary].map((line, i) => (
-                <p key={i} className="text-xs text-foreground px-3 py-2.5 break-words">
-                  {line}
-                </p>
-              ))}
-            </div>
-          ) : null}
-        </DialogContent>
-      </Dialog>
 
       <RoomDetailDrawer
         key={selectedRoom ? `rfid-${selectedRoom.id}` : "none"}

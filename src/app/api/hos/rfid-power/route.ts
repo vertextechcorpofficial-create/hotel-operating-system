@@ -7,14 +7,19 @@ import {
   MAX_GUEST_CARDS_PER_ROOM,
 } from "@/modules/hotel-operating-system/room-management/lib/room-ops-engine";
 import {
+  API_BASE_URL,
   getAuthActor,
+  getDirectusHeaders,
   getRoomOpsStore,
   getRoomOpsWorkspace,
   pushRoomOpsAudit,
 } from "@/modules/hotel-operating-system/room-management/lib/room-ops-store";
+import type { RoomOpsAuditEntry } from "@/modules/hotel-operating-system/room-management/types";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+
+const SIMULATED_GRACE_PERIOD_MS = 60_000;
 
 const rfidPostSchema = z.discriminatedUnion("action", [
   z.object({
@@ -59,6 +64,43 @@ const rfidPostSchema = z.discriminatedUnion("action", [
     ]),
   }),
 ]);
+
+async function persistAccessDenied(
+  entry: RoomOpsAuditEntry,
+  cardId: string,
+  reason: string,
+  userToken: string
+): Promise<{ status: number }> {
+  if (!API_BASE_URL) {
+    throw new Error("Directus API base URL is not configured.");
+  }
+
+  const response = await fetch(`${API_BASE_URL}/items/room_power_logs_hos`, {
+    method: "POST",
+    headers: getDirectusHeaders(userToken),
+    body: JSON.stringify({
+      event: entry.event,
+      room_number: entry.roomNumber,
+      card_id: cardId,
+      card_uid: null,
+      reason,
+      actor: entry.actor,
+      occurred_at: new Date(entry.time).toISOString(),
+    }),
+    cache: "no-store",
+    signal: AbortSignal.timeout(5000),
+  });
+  const responseText = await response.text();
+  if (!response.ok) {
+    throw new Error(
+      `Directus returned HTTP ${response.status} for room_power_logs_hos: ${
+        responseText || response.statusText
+      }`
+    );
+  }
+
+  return { status: response.status };
+}
 
 export async function GET() {
   const auth = await getAuthActor();
@@ -229,16 +271,38 @@ export async function POST(request: Request) {
     const found = store.cards.find((c) => c.id === input.cardId);
     const denial = getCardDenialReason(found, room, now);
     if (denial || !found) {
+      const denialReason = denial ?? "unregistered card";
       pushRoomOpsAudit(
         room,
         "access_denied",
-        `${input.cardId}: ${denial ?? "unregistered card"}`,
+        `${input.cardId}: ${denialReason}`,
         found ? `Card ${found.id}` : "Unknown Card"
       );
+      const denialEntry = store.logs[0];
+      if (denialEntry) {
+        try {
+          const persisted = await persistAccessDenied(
+            denialEntry,
+            input.cardId,
+            denialReason,
+            auth.token
+          );
+          console.info(
+            `[RFID Power] Persisted access_denied to room_power_logs_hos (HTTP ${persisted.status}).`
+          );
+        } catch (error) {
+          const message =
+            error instanceof Error ? error.message : String(error);
+          console.error(
+            "[RFID Power] Failed to persist access_denied to room_power_logs_hos:",
+            message
+          );
+        }
+      }
       const data = await getRoomOpsWorkspace(auth.token);
       return NextResponse.json(
         {
-          error: `Access Denied: ${denial ?? "unregistered card"}.`,
+          error: `Access Denied: ${denialReason}.`,
           reason: denial,
           data,
         },
@@ -281,7 +345,7 @@ export async function POST(request: Request) {
     }
     const prev = room.insertedCardId;
     room.insertedCardId = null;
-    room.cutoffAt = now + 5000;
+    room.cutoffAt = now + SIMULATED_GRACE_PERIOD_MS;
     room.powerStatus = "GRACE_DELAY";
     room.lastPowerEventAt = now;
     store.roomOverrides[room.id] = {
@@ -291,8 +355,13 @@ export async function POST(request: Request) {
       powerStatus: "GRACE_DELAY",
       lastPowerEventAt: now,
     };
-    pushRoomOpsAudit(room, "card_removed", `${prev} (5s grace delay)`, "Controller");
-    message = `Card ${prev} removed. Power goes off after the grace delay.`;
+    pushRoomOpsAudit(
+      room,
+      "card_removed",
+      `${prev} (60s simulated grace delay)`,
+      "Controller"
+    );
+    message = `Card ${prev} removed. Simulated power goes off after 60 seconds.`;
   } else if (input.action === "toggle_connection") {
     room.online = !room.online;
     room.lastPowerEventAt = now;
